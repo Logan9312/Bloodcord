@@ -1,0 +1,5 @@
+Package {
+    name: "context_menus"
+    entry: "context_menus.main"
+    deps: [Dep { name: "bloodcord", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+}

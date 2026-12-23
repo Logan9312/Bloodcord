@@ -1,0 +1,30 @@
+namespace context_menus
+
+pub fn show_avatar(command: bloodcord.UserCommand) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    match command.user.avatar {
+        .Some(avatar) => command.reply("https://cdn.discordapp.com/avatars/${command.user.id}/$avatar.png")?,
+        .None => command.reply("${command.user.username} has no avatar")?,
+    }
+}
+
+pub fn count_words(command: bloodcord.MessageCommand) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    command.reply("${command.message.content.split(" ").len()} words")?
+}
+
+pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.user_command("Show avatar", show_avatar)?
+        bot.message_command("Count words", count_words)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let config = bloodcord.Config.from_env()?
+        provide { bloodcord.Live(config), Bot } {
+            let app = bloodcord.get_my_application()?
+            let _ = app.overwrite_commands(.Global)?
+            bloodcord.run()?
+        }
+    }
+}

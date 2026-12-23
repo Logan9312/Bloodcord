@@ -1,0 +1,37 @@
+namespace embeds
+
+pub const REPORT: bloodcord.Command<()> = bloodcord.Command {
+    name: "report",
+    description: "Sends today's numbers",
+    options: bloodcord.no_options(),
+}
+
+pub fn report(command: bloodcord.SlashCommand<()>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    let embed = bloodcord.Embed {
+        title: "Today",
+        color: .Some(0xCC2233),
+        fields: [
+            bloodcord.EmbedField { name: "Orders", value: "12", inline: .Some(true) },
+            bloodcord.EmbedField { name: "Refunds", value: "1", inline: .Some(true) },
+        ],
+    }
+    let sheet = bloodcord.Upload.text("orders.csv", "item,count\ntea,8\ncake,4\n")
+    command.interaction.respond(bloodcord.MessageCreate { embeds: [embed] }, [sheet])?
+}
+
+pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.route(REPORT, report)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let config = bloodcord.Config.from_env()?
+        provide { bloodcord.Live(config), Bot } {
+            let app = bloodcord.get_my_application()?
+            let _ = app.overwrite_commands(.Global)?
+            bloodcord.run()?
+        }
+    }
+}

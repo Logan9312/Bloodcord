@@ -1,6 +1,6 @@
 Workspace {
     toolchain: "0.0.20"
-    members: [".", "examples/ping", "examples/options", "examples/subcommands", "examples/autocomplete"]
+    members: [".", "examples/ping", "examples/options", "examples/subcommands", "examples/autocomplete", "examples/components", "examples/context_menus", "examples/embeds", "examples/events"]
     grants: [
         Grant { via: ["http", "schedule"], caps: [.Clock] }
         Grant { via: ["http", "tls"], caps: [.Fs] }

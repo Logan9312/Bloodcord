@@ -1,0 +1,73 @@
+namespace components
+
+pub const FEEDBACK: bloodcord.Command<()> = bloodcord.Command {
+    name: "feedback",
+    description: "Tell us how we did",
+    options: bloodcord.no_options(),
+}
+
+pub fn ask(command: bloodcord.SlashCommand<()>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    let ratings: Vec<bloodcord.SelectOption> = [
+        bloodcord.SelectOption { label: "Great", value: "great" },
+        bloodcord.SelectOption { label: "Fine", value: "fine" },
+        bloodcord.SelectOption { label: "Bad", value: "bad" },
+    ]
+    command.interaction.respond(bloodcord.MessageCreate {
+        content: "How was it?",
+        components: [
+            .ActionRow(bloodcord.ActionRow { components: [
+                .StringSelect(bloodcord.StringSelect { custom_id: "rating", placeholder: "Pick one", options: ratings }),
+            ] }),
+            .ActionRow(bloodcord.ActionRow { components: [
+                .Button(bloodcord.Button { custom_id: "write:feedback", label: "Write a comment", style: .Primary }),
+                .Button(bloodcord.Button { custom_id: "dismiss", label: "Not now", style: .Secondary }),
+            ] }),
+        ],
+    })?
+}
+
+pub fn rate(menu: bloodcord.ComponentUse) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    menu.interaction.reply_privately("Thanks for rating us ${menu.values[0]}!")?
+}
+
+pub fn dismiss(button: bloodcord.ComponentUse) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    button.interaction.update_message(bloodcord.MessageEdit { content: .Set("Maybe next time."), components: .Set([]) })?
+}
+
+pub fn write(button: bloodcord.ComponentUse) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    button.interaction.show_modal(bloodcord.Modal {
+        custom_id: "comment:${button.argument}",
+        title: "Your comment",
+        components: [
+            .Label(bloodcord.Label {
+                label: "What should we change?",
+                component: .TextInput(bloodcord.TextInput { custom_id: "text", style: .Paragraph, max_length: .Some(500) }),
+            }),
+        ],
+    })?
+}
+
+pub fn comment(modal: bloodcord.ModalSubmit) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    modal.interaction.reply_privately("Saved your ${modal.argument}: ${modal.text("text")}")?
+}
+
+pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.route(FEEDBACK, ask)?
+        bot.component("rating", rate)?
+        bot.component("dismiss", dismiss)?
+        bot.component("write", write)?
+        bot.modal("comment", comment)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let config = bloodcord.Config.from_env()?
+        provide { bloodcord.Live(config), Bot } {
+            let app = bloodcord.get_my_application()?
+            let _ = app.overwrite_commands(.Global)?
+            bloodcord.run()?
+        }
+    }
+}

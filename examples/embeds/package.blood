@@ -1,0 +1,5 @@
+Package {
+    name: "embeds"
+    entry: "embeds.main"
+    deps: [Dep { name: "bloodcord", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+}

@@ -1,0 +1,29 @@
+namespace events
+
+pub fn set_status(_ready: bloodcord.ReadyEvent) needs { bloodcord.Gateway } {
+    bloodcord.Gateway.send_command(.UpdatePresence(bloodcord.PresenceEdit {
+        activities: [bloodcord.PresenceActivity { name: "for stars", type: .Watching }],
+    }))
+}
+
+pub fn thank(reaction: bloodcord.MessageReactionAddEvent) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    if (reaction.emoji.name ?? "") == "⭐" {
+        let _ = bloodcord.create_message(reaction.channel_id, bloodcord.MessageCreate { content: "Thanks for the star!" })?
+    }
+}
+
+pub layer Bot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.Gateway } {
+    fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
+        on.ready(set_status)
+        on.message_reaction_add(thank)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError } {
+    provide { bloodcord.Host } {
+        let config = bloodcord.Config.from_env()?
+        provide { bloodcord.Live(config), Bot } {
+            bloodcord.run()?
+        }
+    }
+}

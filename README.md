@@ -45,9 +45,9 @@ pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.Ap
     provide { bloodcord.Host } {
         let config = bloodcord.Config.from_env()?
         provide { bloodcord.Live(config), MyBot } {
-            let app = bloodcord.current_application()?
+            let app = bloodcord.get_my_application()?
             let _ = app.overwrite_commands(.Global)?
-            bloodcord.run(bloodcord.dispatch)?
+            bloodcord.run()?
         }
     }
 }
@@ -63,24 +63,47 @@ More examples, each a complete bot in one `main.blood`:
 - [`options`](examples/options/main.blood): choices, optional options, limits and translations
 - [`subcommands`](examples/subcommands/main.blood): `/shop buy` and `/shop sell`
 - [`autocomplete`](examples/autocomplete/main.blood): suggestions while someone types
+- [`components`](examples/components/main.blood): buttons, a menu and a modal
+- [`context_menus`](examples/context_menus/main.blood): commands in the right-click menu of users and messages
+- [`embeds`](examples/embeds/main.blood): a reply with an embed and a file
+- [`events`](examples/events/main.blood): reacting to events and setting the bot's status
+
+## Calling Discord
+
+Every call has a function named after it in Discord's API, such as `create_message` or `update_guild_role`:
+
+```rust
+let message = bloodcord.create_message(channel_id, bloodcord.MessageCreate { content: "Hello" })?
+bloodcord.update_message(channel_id, message.id, bloodcord.MessageEdit { content: .Set("Bye"), embeds: .Clear })?
+```
+
+In an edit, `.Set` changes a field, `.Clear` removes it, and fields you leave out stay as they are.
+
+To handle events, add `events` next to `commands`. Bloodcord asks Discord for the intents those events need:
+
+```rust
+fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
+    on.message_reaction_add(thank)?
+}
+```
+
+Some intents have to be switched on in the Developer Portal first. Reading the text of every message also needs `intents: [.MessageContent]` in `Config`.
 
 ## Status
 
 Working:
 
-- Connecting to the gateway, identifying and sending heartbeats
+- Every REST call Discord documents, except the server widget image, exchanging OAuth2 codes for tokens, and the ones Discord has deprecated or disabled
+- Every documented gateway event. `on.unknown` passes on new ones Bloodcord doesn't know yet, with their name and JSON
+- Slash commands with every option type, choices, subcommands, autocomplete, permissions and translations
+- User and message commands, buttons, menus and modals
+- Embeds, files, polls and Discord's newer message layouts
+- Setting the bot's status and sending the other gateway commands
 - Reconnecting by itself and resuming, so events sent during a short drop still arrive. The bot only stops for problems a retry can't fix, such as a wrong token or an intent you haven't enabled
 - Rate limits. Requests wait their turn instead of failing. If the wait would be longer than two minutes, the call fails with `RateLimited`, which says how long to wait. Change that with `longest_rate_limit_wait_ms` in `Config`
-- Slash commands with every option type, choices, subcommands, autocomplete, permissions and translations
-- Registering commands
 - Handling events at the same time, so a slow handler doesn't hold up the others
-- Passing on events Bloodcord doesn't know, with their name and JSON
 
-Planned for v0.1:
-
-- The full REST API and every documented gateway event
-- User and message commands, buttons, menus and modals
-- Replies with more than text
+The API types are generated from Discord's published API, and a daily check reports when Discord changes it.
 
 Voice audio, caching and running one bot across several processes aren't planned for v0.1.
 
@@ -133,7 +156,10 @@ Each example replaces every global command the application already has, so use a
 ```sh
 blood check
 blood test
+python3 tools/generate.py
 ```
+
+The last one rewrites `api/generated` from Discord's API.
 
 ## Licence
 
