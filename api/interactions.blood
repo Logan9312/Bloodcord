@@ -1,40 +1,20 @@
 namespace bloodcord
 
-@derive(Copy, Eq, std.Show)
-pub enum bloodcord.InteractionType {
-    Ping,
-    ApplicationCommand,
-    MessageComponent,
-    ApplicationCommandAutocomplete,
-    ModalSubmit,
-    SocialLayerSkuPurchaseEligibility,
-    Unknown { value: u32 },
-}
-
-pub fn InteractionType.from_u32(value: u32) -> InteractionType {
-    match value {
-        1 => .Ping,
-        2 => .ApplicationCommand,
-        3 => .MessageComponent,
-        4 => .ApplicationCommandAutocomplete,
-        5 => .ModalSubmit,
-        6 => .SocialLayerSkuPurchaseEligibility,
-        _ => .Unknown { value },
-    }
-}
-
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ApplicationCommandData {
     pub id: Snowflake,
     pub name: str,
+    pub type: ApplicationCommandType = .Chat,
     @std.Json(omit_empty) pub options: Vec<CommandOptionValue> = [],
     pub resolved: Resolved = Resolved {},
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub target_id: Option<Snowflake> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.CommandOptionValue {
     pub name: str,
-    pub type: u32,
+    pub type: ApplicationCommandOptionType,
     @std.Json(raw, omit_empty) pub value: str = "",
     pub focused: bool = false,
     @std.Json(omit_empty) pub options: Vec<CommandOptionValue> = [],
@@ -43,48 +23,119 @@ pub struct bloodcord.CommandOptionValue {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Resolved {
     pub users: Map<str, User> = Map.new<str, User>(),
+    pub members: Map<str, GuildMember> = Map.new<str, GuildMember>(),
     pub roles: Map<str, Role> = Map.new<str, Role>(),
     pub channels: Map<str, Channel> = Map.new<str, Channel>(),
+    pub messages: Map<str, Message> = Map.new<str, Message>(),
     pub attachments: Map<str, Attachment> = Map.new<str, Attachment>(),
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.MessageComponentData {
+    pub custom_id: str,
+    pub component_type: ComponentType,
+    @std.Json(omit_empty) pub values: Vec<str> = [],
+    pub resolved: Resolved = Resolved {},
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ModalSubmitData {
+    pub custom_id: str,
+    pub components: Vec<SubmittedComponent> = [],
+    pub resolved: Resolved = Resolved {},
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.SubmittedComponent {
+    pub type: ComponentType,
+    @std.Json(omit_empty) pub id: Option<i64> = .None,
+    @std.Json(omit_empty) pub component: Option<SubmittedField> = .None,
+    @std.Json(omit_empty) pub components: Vec<SubmittedField> = [],
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.SubmittedField {
+    pub type: ComponentType,
+    @std.Json(omit_empty) pub id: Option<i64> = .None,
+    pub custom_id: str,
+    @std.Json(omit_empty) pub value: Option<AnyJson> = .None,
+    @std.Json(omit_empty) pub values: Vec<str> = [],
 }
 
 @derive(Eq, std.Show)
 pub enum bloodcord.InteractionData {
+    None,
     ApplicationCommand(ApplicationCommandData),
+    MessageComponent(MessageComponentData),
     ApplicationCommandAutocomplete(ApplicationCommandData),
-    Unknown { type: InteractionType, json: str },
+    ModalSubmit(ModalSubmitData),
+    Unknown { json: str },
 }
 
-@derive(Eq, std.Show)
-pub struct bloodcord.Interaction {
-    pub id: Snowflake,
-    pub application_id: Snowflake,
-    pub token: str,
-    pub data: InteractionData,
-}
-
-@derive(std.Json)
-priv struct InteractionWire {
-    id: Snowflake,
-    application_id: Snowflake,
-    token: str,
-    type: u32,
-    @std.Json(raw, omit_empty) data: str,
-}
-
-pub fn Interaction.from_json_str(json: str) -> Interaction fails { std.json.Bad } {
-    let InteractionWire { id, application_id, token, type: raw_type, data } = std.json.decode<InteractionWire>(json)?
-    let payload: InteractionData = match InteractionType.from_u32(raw_type) {
-        .ApplicationCommand => .ApplicationCommand(std.json.decode<ApplicationCommandData>(data)?),
-        .ApplicationCommandAutocomplete => .ApplicationCommandAutocomplete(std.json.decode<ApplicationCommandData>(data)?),
-        other => .Unknown { type: other, json: data },
+impl std.Json for bloodcord.InteractionData {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .None => std.json.put(mut out, mut at, "null"),
+            .ApplicationCommand(data) | .ApplicationCommandAutocomplete(data) => std.Json.to_json(data, mut out, mut at),
+            .MessageComponent(data) => std.Json.to_json(data, mut out, mut at),
+            .ModalSubmit(data) => std.Json.to_json(data, mut out, mut at),
+            .Unknown(json) => std.json.put_raw_or_null(mut out, mut at, json),
+        }
     }
-    Interaction { id, application_id, token, data: payload }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } {
+        let (json, end) = json_text_at(bytes, at)?
+        at = end
+        .Unknown(json)
+    }
+    fn absent() -> Self fails { std.json.Bad } { .None }
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.InteractionMessage {
-    @std.Json(omit_empty) pub content: Option<str> = .None,
+pub struct bloodcord.InteractionGuild {
+    pub id: Snowflake,
+    @std.Json(omit_empty) pub locale: Option<str> = .None,
+    @std.Json(omit_empty) pub features: Vec<GuildFeature> = [],
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.Interaction {
+    pub id: Snowflake,
+    pub application_id: Snowflake,
+    pub type: InteractionType,
+    pub token: str,
+    pub data: InteractionData = .None,
+    @std.Json(omit_empty) pub guild: Option<InteractionGuild> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub channel: Option<Channel> = .None,
+    @std.Json(omit_empty) pub channel_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub member: Option<GuildMember> = .None,
+    @std.Json(omit_empty) pub user: Option<User> = .None,
+    @std.Json(omit_empty) pub message: Option<Message> = .None,
+    @std.Json(omit_empty) pub app_permissions: Option<str> = .None,
+    @std.Json(omit_empty) pub locale: Option<str> = .None,
+    @std.Json(omit_empty) pub guild_locale: Option<str> = .None,
+    @std.Json(omit_empty) pub entitlements: Vec<Entitlement> = [],
+    @std.Json(omit_empty) pub authorizing_integration_owners: Map<str, Snowflake> = Map.new<str, Snowflake>(),
+    @std.Json(omit_empty) pub context: Option<InteractionContextType> = .None,
+    @std.Json(omit_empty) pub attachment_size_limit: Option<i64> = .None,
+}
+
+pub fn Interaction.from_json_str(json: str) -> Interaction fails { std.json.Bad } {
+    let interaction = std.json.decode<Interaction>(json)?
+    let .Unknown(data) = interaction.data.clone() else { return interaction }
+    interaction.data = match interaction.type {
+        .ApplicationCommand => .ApplicationCommand(std.json.decode<ApplicationCommandData>(data)?),
+        .ApplicationCommandAutocomplete => .ApplicationCommandAutocomplete(std.json.decode<ApplicationCommandData>(data)?),
+        .MessageComponent => .MessageComponent(std.json.decode<MessageComponentData>(data)?),
+        .ModalSubmit => .ModalSubmit(std.json.decode<ModalSubmitData>(data)?),
+        _ => .Unknown(data),
+    }
+    interaction
+}
+
+pub fn Interaction.sender(x: Interaction) -> Option<User> {
+    if x.member is .Some(member) && member.user is .Some(user) { .Some(user.clone()) } else { x.user.clone() }
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -92,30 +143,47 @@ pub struct bloodcord.AutocompleteChoices {
     pub choices: Vec<Choice>,
 }
 
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.DeferredMessage {
+    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+}
+
 @derive(Eq, std.Show)
 pub enum bloodcord.InteractionResponse {
-    ChannelMessageWithSource(InteractionMessage),
+    Pong,
+    ChannelMessageWithSource(MessageCreate),
+    DeferredChannelMessageWithSource(DeferredMessage),
+    DeferredUpdateMessage,
+    UpdateMessage(MessageEdit),
     ApplicationCommandAutocompleteResult(AutocompleteChoices),
+    Modal(Modal),
+    LaunchActivity,
+    SocialLayerSkuPurchaseEligibility(SkuPurchaseEligibility),
 }
 
 @derive(std.Json)
 priv struct InteractionResponseWire {
-    type: u32,
-    @std.Json(raw, omit_empty) data: str,
+    type: InteractionCallbackType,
+    @std.Json(raw, omit_empty) data: str = "",
 }
 
 pub fn InteractionResponse.to_json_str(x: InteractionResponse) -> str {
-    let wire = match x {
-        .ChannelMessageWithSource(message) => InteractionResponseWire { type: 4, data: std.json.encode(message) },
-        .ApplicationCommandAutocompleteResult(found) => InteractionResponseWire { type: 8, data: std.json.encode(found) },
+    let wire: InteractionResponseWire = match x {
+        .Pong => InteractionResponseWire { type: .Pong },
+        .ChannelMessageWithSource(message) => InteractionResponseWire { type: .ChannelMessageWithSource, data: std.json.encode(message) },
+        .DeferredChannelMessageWithSource(message) => InteractionResponseWire { type: .DeferredChannelMessageWithSource, data: std.json.encode(message) },
+        .DeferredUpdateMessage => InteractionResponseWire { type: .DeferredUpdateMessage },
+        .UpdateMessage(edit) => InteractionResponseWire { type: .UpdateMessage, data: edit.to_json_str() },
+        .ApplicationCommandAutocompleteResult(found) => InteractionResponseWire { type: .ApplicationCommandAutocompleteResult, data: std.json.encode(found) },
+        .Modal(modal) => InteractionResponseWire { type: .Modal, data: std.json.encode(modal) },
+        .LaunchActivity => InteractionResponseWire { type: .LaunchActivity },
+        .SocialLayerSkuPurchaseEligibility(answer) => InteractionResponseWire { type: .SocialLayerSkuPurchaseEligibility, data: std.json.encode(answer) },
     }
     std.json.encode(wire)
 }
 
-pub fn bloodcord.create_interaction_response(interaction_id: Snowflake, interaction_token: str, response: InteractionResponse)
+pub fn bloodcord.create_interaction_response(interaction_id: Snowflake, interaction_token: str, body: InteractionResponse, files: Vec<Upload> = [])
     needs { Rest } fails { ApiError } {
-    let path = "/interactions/$interaction_id/"
-    std.url.encode_component(mut path, interaction_token)
-    path.push("/callback")
-    let _ = Rest.send(Request { method: .Post, path, body: .Some(response.to_json_str()) })?
+    let path = "/interactions/$interaction_id/${url_part(interaction_token)}/callback"
+    call_empty(Request { method: .Post, path, body: .Some(body.to_json_str()), parts: attached_files(files) })?
 }

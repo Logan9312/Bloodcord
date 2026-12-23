@@ -1,0 +1,112 @@
+namespace bloodcord
+
+priv const ADA: str = r#"{"id":"7","username":"ada","discriminator":"0","global_name":null,"avatar":null}"#
+priv const HELLO_MESSAGE: str = r#"{"id":"20","channel_id":"21","type":0,"content":"hello","timestamp":"2026-01-01T00:00:00Z","edited_timestamp":null,"author":AUTHOR,"mentions":[],"mention_roles":[],"mention_everyone":false,"tts":false,"pinned":false,"flags":0,"attachments":[],"embeds":[],"components":[]}"#
+
+priv fn hello_message() -> str { HELLO_MESSAGE.replace("AUTHOR", ADA) }
+
+priv fn greet_user(command: UserCommand) needs { Rest } fails { ApiError } { command.reply("Hi ${command.user.username}")? }
+
+priv fn quote_message(command: MessageCommand) needs { Rest } fails { ApiError } { command.reply("> ${command.message.content}")? }
+
+priv fn ask_reason(button: ComponentUse) needs { Rest } fails { ApiError } {
+    button.interaction.show_modal(Modal {
+        custom_id: "reason:${button.argument}",
+        title: "Why?",
+        components: [.Label(Label { label: "Reason", component: .TextInput(TextInput { custom_id: "why", style: .Short }) })],
+    })?
+}
+
+priv fn pick_colours(menu: ComponentUse) needs { Rest } fails { ApiError } {
+    menu.interaction.update_message(MessageEdit { content: .Set(std.text.join(menu.values, "+")), components: .Clear })?
+}
+
+priv fn save_reason(modal: ModalSubmit) needs { Rest } fails { ApiError } {
+    modal.reply("${modal.argument}: ${modal.text("why")} ${std.text.join(modal.values("tags"), "+")}")?
+}
+
+priv fn welcome(joined: GuildMemberAddEvent) needs { Rest } fails { ApiError } {
+    let _ = create_message(joined.guild_id, MessageCreate { content: "Welcome!" })?
+}
+
+priv layer MenuBot: Handler needs { Rest } {
+    fn commands(mut bot: Commands) fails { ApiError, BadCommand } {
+        bot.route(PING, ping)?
+        bot.user_command("ping", greet_user)?
+        bot.message_command("Quote", quote_message)?
+        bot.component("ban", ask_reason)?
+        bot.component("colours", pick_colours)?
+        bot.modal("reason", save_reason)?
+    }
+    fn events(mut on: Events) fails { ApiError } {
+        on.guild_member_add(welcome)?
+    }
+}
+
+priv fn menu_bot_sends(event: Event) -> str needs { std.tasks.Tasks } fails { ApiError, BadCommand } {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent) } { provide { MenuBot } { handle(event)? } }
+    sent.try_recv().ok() ?? "nothing"
+}
+
+test "commands on users and messages receive what was clicked" {
+    provide { std.tasks.PoolTasks } {
+        let on_user = "{\"id\":\"9\",\"type\":2,\"name\":\"ping\",\"target_id\":\"7\",\"resolved\":{\"users\":{\"7\":$ADA}}}"
+        assert menu_bot_sends(received(2, on_user))? == r#"{"type":4,"data":{"content":"Hi ada"}}"#
+        let on_message = "{\"id\":\"9\",\"type\":3,\"name\":\"Quote\",\"target_id\":\"20\",\"resolved\":{\"messages\":{\"20\":${hello_message()}}}}"
+        assert menu_bot_sends(received(2, on_message))? == r#"{"type":4,"data":{"content":"> hello"}}"#
+    }
+}
+
+test "commands of different types can share a name" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent) } { provide { MenuBot } {
+        assert [std.json.encode(command) for command in command_definitions()?] == [
+            r#"{"name":"ping","description":"Pong"}"#,
+            r#"{"name":"ping","type":2}"#,
+            r#"{"name":"Quote","type":3}"#,
+        ]
+    } }
+}
+
+test "a button passes on what follows its id and can open a modal" {
+    provide { std.tasks.PoolTasks } {
+        assert menu_bot_sends(received(3, r#"{"custom_id":"ban:7","component_type":2}"#))?
+            == r#"{"type":9,"data":{"custom_id":"reason:7","title":"Why?","components":[{"type":18,"label":"Reason","component":{"type":4,"custom_id":"why","style":1}}]}}"#
+    }
+}
+
+test "a menu passes on its choices and can change its message" {
+    provide { std.tasks.PoolTasks } {
+        assert menu_bot_sends(received(3, r#"{"custom_id":"colours","component_type":3,"values":["red","blue"]}"#))?
+            == r#"{"type":7,"data":{"content":"red+blue","components":null}}"#
+    }
+}
+
+test "a modal's fields are found by id" {
+    provide { std.tasks.PoolTasks } {
+        let filled_in = r#"{"custom_id":"reason:7","components":[{"type":18,"id":1,"component":{"type":4,"id":2,"custom_id":"why","value":"spam"}},{"type":18,"id":3,"component":{"type":3,"id":4,"custom_id":"tags","values":["a","b"]}}]}"#
+        assert menu_bot_sends(received(5, filled_in))? == r#"{"type":4,"data":{"content":"7: spam a+b"}}"#
+    }
+}
+
+test "a component without a handler is reported" {
+    provide { std.tasks.PoolTasks } {
+        let problem = try { let _ = menu_bot_sends(received(3, r#"{"custom_id":"bandage","component_type":2}"#))?; Option<BadCommand>.None } catch {
+            ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
+            err => .Some(err),
+        }
+        assert problem == .Some(.UnknownComponent { custom_id: "bandage" })
+    }
+}
+
+test "handling an event asks Discord for that event and nothing else" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent), std.Log.Null } { provide { MenuBot } {
+        assert handled_events() == ["GUILD_MEMBER_ADD"]
+        assert intent_bits([.MessageContent], handled_events()) == 1 << 1 | 1 << 15
+    } }
+}

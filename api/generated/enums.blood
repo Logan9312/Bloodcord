@@ -1,0 +1,4165 @@
+namespace bloodcord
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ActivityActionType {
+    Join,
+    Spectate,
+    Listen,
+    JoinRequest,
+    StreamRequest,
+    Unrecognized { value: i64 },
+}
+
+pub fn ActivityActionType.code(x: ActivityActionType) -> i64 {
+    match x {
+        .Join => 1,
+        .Spectate => 2,
+        .Listen => 3,
+        .JoinRequest => 5,
+        .StreamRequest => 6,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ActivityActionType.from_code(value: i64) -> ActivityActionType {
+    match value {
+        1 => .Join,
+        2 => .Spectate,
+        3 => .Listen,
+        5 => .JoinRequest,
+        6 => .StreamRequest,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ActivityActionType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ActivityActionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ActivityActionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ActivityActionType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.AfkTimeout {
+    OneMinute,
+    FiveMinutes,
+    FifteenMinutes,
+    ThirtyMinutes,
+    OneHour,
+    Unrecognized { value: i64 },
+}
+
+pub fn AfkTimeout.code(x: AfkTimeout) -> i64 {
+    match x {
+        .OneMinute => 60,
+        .FiveMinutes => 300,
+        .FifteenMinutes => 900,
+        .ThirtyMinutes => 1800,
+        .OneHour => 3600,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn AfkTimeout.from_code(value: i64) -> AfkTimeout {
+    match value {
+        60 => .OneMinute,
+        300 => .FiveMinutes,
+        900 => .FifteenMinutes,
+        1800 => .ThirtyMinutes,
+        3600 => .OneHour,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.AfkTimeout {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AfkTimeout.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AfkTimeout.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { AfkTimeout.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.AllowedMentionType {
+    Users,
+    Roles,
+    Everyone,
+    Unrecognized { value: str },
+}
+
+pub fn AllowedMentionType.code(x: AllowedMentionType) -> str {
+    match x {
+        .Users => "users",
+        .Roles => "roles",
+        .Everyone => "everyone",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn AllowedMentionType.from_code(value: str) -> AllowedMentionType {
+    match value {
+        "users" => .Users,
+        "roles" => .Roles,
+        "everyone" => .Everyone,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.AllowedMentionType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AllowedMentionType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AllowedMentionType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { AllowedMentionType.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ApplicationCommandHandler {
+    AppHandler,
+    DiscordLaunchActivity,
+    Unrecognized { value: i64 },
+}
+
+pub fn ApplicationCommandHandler.code(x: ApplicationCommandHandler) -> i64 {
+    match x {
+        .AppHandler => 1,
+        .DiscordLaunchActivity => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ApplicationCommandHandler.from_code(value: i64) -> ApplicationCommandHandler {
+    match value {
+        1 => .AppHandler,
+        2 => .DiscordLaunchActivity,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ApplicationCommandHandler {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationCommandHandler.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationCommandHandler.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ApplicationCommandHandler.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ApplicationCommandOptionType {
+    SubCommand,
+    SubCommandGroup,
+    String,
+    Integer,
+    Boolean,
+    User,
+    Channel,
+    Role,
+    Mentionable,
+    Number,
+    Attachment,
+    Unrecognized { value: i64 },
+}
+
+pub fn ApplicationCommandOptionType.code(x: ApplicationCommandOptionType) -> i64 {
+    match x {
+        .SubCommand => 1,
+        .SubCommandGroup => 2,
+        .String => 3,
+        .Integer => 4,
+        .Boolean => 5,
+        .User => 6,
+        .Channel => 7,
+        .Role => 8,
+        .Mentionable => 9,
+        .Number => 10,
+        .Attachment => 11,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ApplicationCommandOptionType.from_code(value: i64) -> ApplicationCommandOptionType {
+    match value {
+        1 => .SubCommand,
+        2 => .SubCommandGroup,
+        3 => .String,
+        4 => .Integer,
+        5 => .Boolean,
+        6 => .User,
+        7 => .Channel,
+        8 => .Role,
+        9 => .Mentionable,
+        10 => .Number,
+        11 => .Attachment,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ApplicationCommandOptionType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationCommandOptionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationCommandOptionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ApplicationCommandOptionType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ApplicationCommandPermissionType {
+    Role,
+    User,
+    Channel,
+    Unrecognized { value: i64 },
+}
+
+pub fn ApplicationCommandPermissionType.code(x: ApplicationCommandPermissionType) -> i64 {
+    match x {
+        .Role => 1,
+        .User => 2,
+        .Channel => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ApplicationCommandPermissionType.from_code(value: i64) -> ApplicationCommandPermissionType {
+    match value {
+        1 => .Role,
+        2 => .User,
+        3 => .Channel,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ApplicationCommandPermissionType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationCommandPermissionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationCommandPermissionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ApplicationCommandPermissionType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ApplicationCommandType {
+    Chat,
+    User,
+    Message,
+    PrimaryEntryPoint,
+    Unrecognized { value: i64 },
+}
+
+pub fn ApplicationCommandType.code(x: ApplicationCommandType) -> i64 {
+    match x {
+        .Chat => 1,
+        .User => 2,
+        .Message => 3,
+        .PrimaryEntryPoint => 4,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ApplicationCommandType.from_code(value: i64) -> ApplicationCommandType {
+    match value {
+        1 => .Chat,
+        2 => .User,
+        3 => .Message,
+        4 => .PrimaryEntryPoint,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ApplicationCommandType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationCommandType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationCommandType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ApplicationCommandType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ApplicationEventWebhooksStatus {
+    Disabled,
+    Enabled,
+    DisabledByDiscord,
+    Unrecognized { value: i64 },
+}
+
+pub fn ApplicationEventWebhooksStatus.code(x: ApplicationEventWebhooksStatus) -> i64 {
+    match x {
+        .Disabled => 1,
+        .Enabled => 2,
+        .DisabledByDiscord => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ApplicationEventWebhooksStatus.from_code(value: i64) -> ApplicationEventWebhooksStatus {
+    match value {
+        1 => .Disabled,
+        2 => .Enabled,
+        3 => .DisabledByDiscord,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ApplicationEventWebhooksStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationEventWebhooksStatus.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationEventWebhooksStatus.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ApplicationEventWebhooksStatus.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ApplicationExplicitContentFilterType {
+    Inherit,
+    Always,
+    Unrecognized { value: i64 },
+}
+
+pub fn ApplicationExplicitContentFilterType.code(x: ApplicationExplicitContentFilterType) -> i64 {
+    match x {
+        .Inherit => 0,
+        .Always => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ApplicationExplicitContentFilterType.from_code(value: i64) -> ApplicationExplicitContentFilterType {
+    match value {
+        0 => .Inherit,
+        1 => .Always,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ApplicationExplicitContentFilterType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationExplicitContentFilterType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationExplicitContentFilterType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ApplicationExplicitContentFilterType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.ApplicationIdentityProviderAuthType {
+    Oidc,
+    EpicOnlineServicesAccessToken,
+    EpicOnlineServicesIdToken,
+    SteamSessionTicket,
+    UnityServicesIdToken,
+    DiscordBotIssuedAccessToken,
+    AppleIdToken,
+    PlaystationNetworkIdToken,
+    Unrecognized { value: str },
+}
+
+pub fn ApplicationIdentityProviderAuthType.code(x: ApplicationIdentityProviderAuthType) -> str {
+    match x {
+        .Oidc => "OIDC",
+        .EpicOnlineServicesAccessToken => "EPIC_ONLINE_SERVICES_ACCESS_TOKEN",
+        .EpicOnlineServicesIdToken => "EPIC_ONLINE_SERVICES_ID_TOKEN",
+        .SteamSessionTicket => "STEAM_SESSION_TICKET",
+        .UnityServicesIdToken => "UNITY_SERVICES_ID_TOKEN",
+        .DiscordBotIssuedAccessToken => "DISCORD_BOT_ISSUED_ACCESS_TOKEN",
+        .AppleIdToken => "APPLE_ID_TOKEN",
+        .PlaystationNetworkIdToken => "PLAYSTATION_NETWORK_ID_TOKEN",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn ApplicationIdentityProviderAuthType.from_code(value: str) -> ApplicationIdentityProviderAuthType {
+    match value {
+        "OIDC" => .Oidc,
+        "EPIC_ONLINE_SERVICES_ACCESS_TOKEN" => .EpicOnlineServicesAccessToken,
+        "EPIC_ONLINE_SERVICES_ID_TOKEN" => .EpicOnlineServicesIdToken,
+        "STEAM_SESSION_TICKET" => .SteamSessionTicket,
+        "UNITY_SERVICES_ID_TOKEN" => .UnityServicesIdToken,
+        "DISCORD_BOT_ISSUED_ACCESS_TOKEN" => .DiscordBotIssuedAccessToken,
+        "APPLE_ID_TOKEN" => .AppleIdToken,
+        "PLAYSTATION_NETWORK_ID_TOKEN" => .PlaystationNetworkIdToken,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.ApplicationIdentityProviderAuthType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationIdentityProviderAuthType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationIdentityProviderAuthType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ApplicationIdentityProviderAuthType.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ApplicationType {
+    GuildRoleSubscriptions,
+    Unrecognized { value: i64 },
+}
+
+pub fn ApplicationType.code(x: ApplicationType) -> i64 {
+    match x {
+        .GuildRoleSubscriptions => 4,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ApplicationType.from_code(value: i64) -> ApplicationType {
+    match value {
+        4 => .GuildRoleSubscriptions,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ApplicationType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ApplicationType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.ApplicationWebhookEventType {
+    TypingStart,
+    InviteCreate,
+    InviteDelete,
+    WebhooksUpdate,
+    ChannelCreate,
+    VoiceChannelStatusUpdate,
+    ChannelUpdate,
+    ChannelDelete,
+    ChannelPinsUpdate,
+    ThreadCreate,
+    ThreadUpdate,
+    ThreadDelete,
+    ThreadListSync,
+    ThreadMemberUpdate,
+    ThreadMembersUpdate,
+    GuildCreate,
+    GuildUpdate,
+    GuildDelete,
+    GuildEmojisUpdate,
+    GuildStickersUpdate,
+    GuildIntegrationsUpdate,
+    GuildMemberAdd,
+    GuildMemberUpdate,
+    GuildMemberRemove,
+    GuildBanAdd,
+    GuildBanRemove,
+    GuildRoleCreate,
+    GuildRoleUpdate,
+    GuildRoleDelete,
+    GuildMembersChunk,
+    MessageCreate,
+    MessageUpdate,
+    MessageDelete,
+    MessageDeleteBulk,
+    MessageReactionAdd,
+    MessageReactionRemove,
+    MessageReactionRemoveAll,
+    MessageReactionRemoveEmoji,
+    UserUpdate,
+    EntitlementCreate,
+    EntitlementUpdate,
+    EntitlementDelete,
+    Ready,
+    Resumed,
+    PresenceUpdate,
+    VoiceStateUpdate,
+    VoiceServerUpdate,
+    LobbyMessageCreate,
+    LobbyMessageUpdate,
+    LobbyMessageDelete,
+    GameDirectMessageCreate,
+    GameDirectMessageDelete,
+    GameDirectMessageUpdate,
+    InteractionCreate,
+    IntegrationCreate,
+    IntegrationUpdate,
+    IntegrationDelete,
+    ApplicationCommandPermissionsUpdate,
+    ApplicationAuthorized,
+    ApplicationDeauthorized,
+    StageInstanceCreate,
+    StageInstanceUpdate,
+    StageInstanceDelete,
+    GuildAuditLogEntryCreate,
+    GuildScheduledEventCreate,
+    GuildScheduledEventUpdate,
+    GuildScheduledEventDelete,
+    GuildScheduledEventUserAdd,
+    GuildScheduledEventUserRemove,
+    AutoModerationRuleCreate,
+    AutoModerationRuleUpdate,
+    AutoModerationRuleDelete,
+    AutoModerationActionExecution,
+    GuildSoundboardSoundsUpdate,
+    GuildSoundboardSoundCreate,
+    GuildSoundboardSoundUpdate,
+    GuildSoundboardSoundDelete,
+    QuestUserEnrollment,
+    RateLimited,
+    Unrecognized { value: str },
+}
+
+pub fn ApplicationWebhookEventType.code(x: ApplicationWebhookEventType) -> str {
+    match x {
+        .TypingStart => "TYPING_START",
+        .InviteCreate => "INVITE_CREATE",
+        .InviteDelete => "INVITE_DELETE",
+        .WebhooksUpdate => "WEBHOOKS_UPDATE",
+        .ChannelCreate => "CHANNEL_CREATE",
+        .VoiceChannelStatusUpdate => "VOICE_CHANNEL_STATUS_UPDATE",
+        .ChannelUpdate => "CHANNEL_UPDATE",
+        .ChannelDelete => "CHANNEL_DELETE",
+        .ChannelPinsUpdate => "CHANNEL_PINS_UPDATE",
+        .ThreadCreate => "THREAD_CREATE",
+        .ThreadUpdate => "THREAD_UPDATE",
+        .ThreadDelete => "THREAD_DELETE",
+        .ThreadListSync => "THREAD_LIST_SYNC",
+        .ThreadMemberUpdate => "THREAD_MEMBER_UPDATE",
+        .ThreadMembersUpdate => "THREAD_MEMBERS_UPDATE",
+        .GuildCreate => "GUILD_CREATE",
+        .GuildUpdate => "GUILD_UPDATE",
+        .GuildDelete => "GUILD_DELETE",
+        .GuildEmojisUpdate => "GUILD_EMOJIS_UPDATE",
+        .GuildStickersUpdate => "GUILD_STICKERS_UPDATE",
+        .GuildIntegrationsUpdate => "GUILD_INTEGRATIONS_UPDATE",
+        .GuildMemberAdd => "GUILD_MEMBER_ADD",
+        .GuildMemberUpdate => "GUILD_MEMBER_UPDATE",
+        .GuildMemberRemove => "GUILD_MEMBER_REMOVE",
+        .GuildBanAdd => "GUILD_BAN_ADD",
+        .GuildBanRemove => "GUILD_BAN_REMOVE",
+        .GuildRoleCreate => "GUILD_ROLE_CREATE",
+        .GuildRoleUpdate => "GUILD_ROLE_UPDATE",
+        .GuildRoleDelete => "GUILD_ROLE_DELETE",
+        .GuildMembersChunk => "GUILD_MEMBERS_CHUNK",
+        .MessageCreate => "MESSAGE_CREATE",
+        .MessageUpdate => "MESSAGE_UPDATE",
+        .MessageDelete => "MESSAGE_DELETE",
+        .MessageDeleteBulk => "MESSAGE_DELETE_BULK",
+        .MessageReactionAdd => "MESSAGE_REACTION_ADD",
+        .MessageReactionRemove => "MESSAGE_REACTION_REMOVE",
+        .MessageReactionRemoveAll => "MESSAGE_REACTION_REMOVE_ALL",
+        .MessageReactionRemoveEmoji => "MESSAGE_REACTION_REMOVE_EMOJI",
+        .UserUpdate => "USER_UPDATE",
+        .EntitlementCreate => "ENTITLEMENT_CREATE",
+        .EntitlementUpdate => "ENTITLEMENT_UPDATE",
+        .EntitlementDelete => "ENTITLEMENT_DELETE",
+        .Ready => "READY",
+        .Resumed => "RESUMED",
+        .PresenceUpdate => "PRESENCE_UPDATE",
+        .VoiceStateUpdate => "VOICE_STATE_UPDATE",
+        .VoiceServerUpdate => "VOICE_SERVER_UPDATE",
+        .LobbyMessageCreate => "LOBBY_MESSAGE_CREATE",
+        .LobbyMessageUpdate => "LOBBY_MESSAGE_UPDATE",
+        .LobbyMessageDelete => "LOBBY_MESSAGE_DELETE",
+        .GameDirectMessageCreate => "GAME_DIRECT_MESSAGE_CREATE",
+        .GameDirectMessageDelete => "GAME_DIRECT_MESSAGE_DELETE",
+        .GameDirectMessageUpdate => "GAME_DIRECT_MESSAGE_UPDATE",
+        .InteractionCreate => "INTERACTION_CREATE",
+        .IntegrationCreate => "INTEGRATION_CREATE",
+        .IntegrationUpdate => "INTEGRATION_UPDATE",
+        .IntegrationDelete => "INTEGRATION_DELETE",
+        .ApplicationCommandPermissionsUpdate => "APPLICATION_COMMAND_PERMISSIONS_UPDATE",
+        .ApplicationAuthorized => "APPLICATION_AUTHORIZED",
+        .ApplicationDeauthorized => "APPLICATION_DEAUTHORIZED",
+        .StageInstanceCreate => "STAGE_INSTANCE_CREATE",
+        .StageInstanceUpdate => "STAGE_INSTANCE_UPDATE",
+        .StageInstanceDelete => "STAGE_INSTANCE_DELETE",
+        .GuildAuditLogEntryCreate => "GUILD_AUDIT_LOG_ENTRY_CREATE",
+        .GuildScheduledEventCreate => "GUILD_SCHEDULED_EVENT_CREATE",
+        .GuildScheduledEventUpdate => "GUILD_SCHEDULED_EVENT_UPDATE",
+        .GuildScheduledEventDelete => "GUILD_SCHEDULED_EVENT_DELETE",
+        .GuildScheduledEventUserAdd => "GUILD_SCHEDULED_EVENT_USER_ADD",
+        .GuildScheduledEventUserRemove => "GUILD_SCHEDULED_EVENT_USER_REMOVE",
+        .AutoModerationRuleCreate => "AUTO_MODERATION_RULE_CREATE",
+        .AutoModerationRuleUpdate => "AUTO_MODERATION_RULE_UPDATE",
+        .AutoModerationRuleDelete => "AUTO_MODERATION_RULE_DELETE",
+        .AutoModerationActionExecution => "AUTO_MODERATION_ACTION_EXECUTION",
+        .GuildSoundboardSoundsUpdate => "GUILD_SOUNDBOARD_SOUNDS_UPDATE",
+        .GuildSoundboardSoundCreate => "GUILD_SOUNDBOARD_SOUND_CREATE",
+        .GuildSoundboardSoundUpdate => "GUILD_SOUNDBOARD_SOUND_UPDATE",
+        .GuildSoundboardSoundDelete => "GUILD_SOUNDBOARD_SOUND_DELETE",
+        .QuestUserEnrollment => "QUEST_USER_ENROLLMENT",
+        .RateLimited => "RATE_LIMITED",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn ApplicationWebhookEventType.from_code(value: str) -> ApplicationWebhookEventType {
+    match value {
+        "TYPING_START" => .TypingStart,
+        "INVITE_CREATE" => .InviteCreate,
+        "INVITE_DELETE" => .InviteDelete,
+        "WEBHOOKS_UPDATE" => .WebhooksUpdate,
+        "CHANNEL_CREATE" => .ChannelCreate,
+        "VOICE_CHANNEL_STATUS_UPDATE" => .VoiceChannelStatusUpdate,
+        "CHANNEL_UPDATE" => .ChannelUpdate,
+        "CHANNEL_DELETE" => .ChannelDelete,
+        "CHANNEL_PINS_UPDATE" => .ChannelPinsUpdate,
+        "THREAD_CREATE" => .ThreadCreate,
+        "THREAD_UPDATE" => .ThreadUpdate,
+        "THREAD_DELETE" => .ThreadDelete,
+        "THREAD_LIST_SYNC" => .ThreadListSync,
+        "THREAD_MEMBER_UPDATE" => .ThreadMemberUpdate,
+        "THREAD_MEMBERS_UPDATE" => .ThreadMembersUpdate,
+        "GUILD_CREATE" => .GuildCreate,
+        "GUILD_UPDATE" => .GuildUpdate,
+        "GUILD_DELETE" => .GuildDelete,
+        "GUILD_EMOJIS_UPDATE" => .GuildEmojisUpdate,
+        "GUILD_STICKERS_UPDATE" => .GuildStickersUpdate,
+        "GUILD_INTEGRATIONS_UPDATE" => .GuildIntegrationsUpdate,
+        "GUILD_MEMBER_ADD" => .GuildMemberAdd,
+        "GUILD_MEMBER_UPDATE" => .GuildMemberUpdate,
+        "GUILD_MEMBER_REMOVE" => .GuildMemberRemove,
+        "GUILD_BAN_ADD" => .GuildBanAdd,
+        "GUILD_BAN_REMOVE" => .GuildBanRemove,
+        "GUILD_ROLE_CREATE" => .GuildRoleCreate,
+        "GUILD_ROLE_UPDATE" => .GuildRoleUpdate,
+        "GUILD_ROLE_DELETE" => .GuildRoleDelete,
+        "GUILD_MEMBERS_CHUNK" => .GuildMembersChunk,
+        "MESSAGE_CREATE" => .MessageCreate,
+        "MESSAGE_UPDATE" => .MessageUpdate,
+        "MESSAGE_DELETE" => .MessageDelete,
+        "MESSAGE_DELETE_BULK" => .MessageDeleteBulk,
+        "MESSAGE_REACTION_ADD" => .MessageReactionAdd,
+        "MESSAGE_REACTION_REMOVE" => .MessageReactionRemove,
+        "MESSAGE_REACTION_REMOVE_ALL" => .MessageReactionRemoveAll,
+        "MESSAGE_REACTION_REMOVE_EMOJI" => .MessageReactionRemoveEmoji,
+        "USER_UPDATE" => .UserUpdate,
+        "ENTITLEMENT_CREATE" => .EntitlementCreate,
+        "ENTITLEMENT_UPDATE" => .EntitlementUpdate,
+        "ENTITLEMENT_DELETE" => .EntitlementDelete,
+        "READY" => .Ready,
+        "RESUMED" => .Resumed,
+        "PRESENCE_UPDATE" => .PresenceUpdate,
+        "VOICE_STATE_UPDATE" => .VoiceStateUpdate,
+        "VOICE_SERVER_UPDATE" => .VoiceServerUpdate,
+        "LOBBY_MESSAGE_CREATE" => .LobbyMessageCreate,
+        "LOBBY_MESSAGE_UPDATE" => .LobbyMessageUpdate,
+        "LOBBY_MESSAGE_DELETE" => .LobbyMessageDelete,
+        "GAME_DIRECT_MESSAGE_CREATE" => .GameDirectMessageCreate,
+        "GAME_DIRECT_MESSAGE_DELETE" => .GameDirectMessageDelete,
+        "GAME_DIRECT_MESSAGE_UPDATE" => .GameDirectMessageUpdate,
+        "INTERACTION_CREATE" => .InteractionCreate,
+        "INTEGRATION_CREATE" => .IntegrationCreate,
+        "INTEGRATION_UPDATE" => .IntegrationUpdate,
+        "INTEGRATION_DELETE" => .IntegrationDelete,
+        "APPLICATION_COMMAND_PERMISSIONS_UPDATE" => .ApplicationCommandPermissionsUpdate,
+        "APPLICATION_AUTHORIZED" => .ApplicationAuthorized,
+        "APPLICATION_DEAUTHORIZED" => .ApplicationDeauthorized,
+        "STAGE_INSTANCE_CREATE" => .StageInstanceCreate,
+        "STAGE_INSTANCE_UPDATE" => .StageInstanceUpdate,
+        "STAGE_INSTANCE_DELETE" => .StageInstanceDelete,
+        "GUILD_AUDIT_LOG_ENTRY_CREATE" => .GuildAuditLogEntryCreate,
+        "GUILD_SCHEDULED_EVENT_CREATE" => .GuildScheduledEventCreate,
+        "GUILD_SCHEDULED_EVENT_UPDATE" => .GuildScheduledEventUpdate,
+        "GUILD_SCHEDULED_EVENT_DELETE" => .GuildScheduledEventDelete,
+        "GUILD_SCHEDULED_EVENT_USER_ADD" => .GuildScheduledEventUserAdd,
+        "GUILD_SCHEDULED_EVENT_USER_REMOVE" => .GuildScheduledEventUserRemove,
+        "AUTO_MODERATION_RULE_CREATE" => .AutoModerationRuleCreate,
+        "AUTO_MODERATION_RULE_UPDATE" => .AutoModerationRuleUpdate,
+        "AUTO_MODERATION_RULE_DELETE" => .AutoModerationRuleDelete,
+        "AUTO_MODERATION_ACTION_EXECUTION" => .AutoModerationActionExecution,
+        "GUILD_SOUNDBOARD_SOUNDS_UPDATE" => .GuildSoundboardSoundsUpdate,
+        "GUILD_SOUNDBOARD_SOUND_CREATE" => .GuildSoundboardSoundCreate,
+        "GUILD_SOUNDBOARD_SOUND_UPDATE" => .GuildSoundboardSoundUpdate,
+        "GUILD_SOUNDBOARD_SOUND_DELETE" => .GuildSoundboardSoundDelete,
+        "QUEST_USER_ENROLLMENT" => .QuestUserEnrollment,
+        "RATE_LIMITED" => .RateLimited,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.ApplicationWebhookEventType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationWebhookEventType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationWebhookEventType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ApplicationWebhookEventType.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.AuditLogActionType {
+    GuildUpdate,
+    ChannelCreate,
+    ChannelUpdate,
+    ChannelDelete,
+    ChannelOverwriteCreate,
+    ChannelOverwriteUpdate,
+    ChannelOverwriteDelete,
+    ChannelPositionUpdate,
+    MemberKick,
+    MemberPrune,
+    MemberBanAdd,
+    MemberBanRemove,
+    MemberUpdate,
+    MemberRoleUpdate,
+    MemberMove,
+    MemberDisconnect,
+    BotAdd,
+    RoleCreate,
+    RoleUpdate,
+    RoleDelete,
+    RolePositionUpdate,
+    InviteCreate,
+    InviteUpdate,
+    InviteDelete,
+    WebhookCreate,
+    WebhookUpdate,
+    WebhookDelete,
+    EmojiCreate,
+    EmojiUpdate,
+    EmojiDelete,
+    MessageDelete,
+    MessageBulkDelete,
+    MessagePin,
+    MessageUnpin,
+    IntegrationCreate,
+    IntegrationUpdate,
+    IntegrationDelete,
+    StageInstanceCreate,
+    StageInstanceUpdate,
+    StageInstanceDelete,
+    StickerCreate,
+    StickerUpdate,
+    StickerDelete,
+    GuildScheduledEventCreate,
+    GuildScheduledEventUpdate,
+    GuildScheduledEventDelete,
+    ThreadCreate,
+    ThreadUpdate,
+    ThreadDelete,
+    ApplicationCommandPermissionUpdate,
+    SoundboardSoundCreate,
+    SoundboardSoundUpdate,
+    SoundboardSoundDelete,
+    AutoModerationRuleCreate,
+    AutoModerationRuleUpdate,
+    AutoModerationRuleDelete,
+    AutoModerationBlockMessage,
+    AutoModerationFlagToChannel,
+    AutoModerationUserCommDisabled,
+    AutoModerationQuarantineUser,
+    CreatorMonetizationRequestCreated,
+    CreatorMonetizationTermsAccepted,
+    OnboardingPromptCreate,
+    OnboardingPromptUpdate,
+    OnboardingPromptDelete,
+    OnboardingCreate,
+    OnboardingUpdate,
+    GuildHomeFeatureItem,
+    GuildHomeRemoveItem,
+    HarmfulLinksBlockedMessage,
+    HomeSettingsCreate,
+    HomeSettingsUpdate,
+    VoiceChannelStatusCreate,
+    VoiceChannelStatusDelete,
+    GuildScheduledEventExceptionCreate,
+    GuildScheduledEventExceptionUpdate,
+    GuildScheduledEventExceptionDelete,
+    GuildProfileUpdate,
+    Unrecognized { value: i64 },
+}
+
+pub fn AuditLogActionType.code(x: AuditLogActionType) -> i64 {
+    match x {
+        .GuildUpdate => 1,
+        .ChannelCreate => 10,
+        .ChannelUpdate => 11,
+        .ChannelDelete => 12,
+        .ChannelOverwriteCreate => 13,
+        .ChannelOverwriteUpdate => 14,
+        .ChannelOverwriteDelete => 15,
+        .ChannelPositionUpdate => 16,
+        .MemberKick => 20,
+        .MemberPrune => 21,
+        .MemberBanAdd => 22,
+        .MemberBanRemove => 23,
+        .MemberUpdate => 24,
+        .MemberRoleUpdate => 25,
+        .MemberMove => 26,
+        .MemberDisconnect => 27,
+        .BotAdd => 28,
+        .RoleCreate => 30,
+        .RoleUpdate => 31,
+        .RoleDelete => 32,
+        .RolePositionUpdate => 33,
+        .InviteCreate => 40,
+        .InviteUpdate => 41,
+        .InviteDelete => 42,
+        .WebhookCreate => 50,
+        .WebhookUpdate => 51,
+        .WebhookDelete => 52,
+        .EmojiCreate => 60,
+        .EmojiUpdate => 61,
+        .EmojiDelete => 62,
+        .MessageDelete => 72,
+        .MessageBulkDelete => 73,
+        .MessagePin => 74,
+        .MessageUnpin => 75,
+        .IntegrationCreate => 80,
+        .IntegrationUpdate => 81,
+        .IntegrationDelete => 82,
+        .StageInstanceCreate => 83,
+        .StageInstanceUpdate => 84,
+        .StageInstanceDelete => 85,
+        .StickerCreate => 90,
+        .StickerUpdate => 91,
+        .StickerDelete => 92,
+        .GuildScheduledEventCreate => 100,
+        .GuildScheduledEventUpdate => 101,
+        .GuildScheduledEventDelete => 102,
+        .ThreadCreate => 110,
+        .ThreadUpdate => 111,
+        .ThreadDelete => 112,
+        .ApplicationCommandPermissionUpdate => 121,
+        .SoundboardSoundCreate => 130,
+        .SoundboardSoundUpdate => 131,
+        .SoundboardSoundDelete => 132,
+        .AutoModerationRuleCreate => 140,
+        .AutoModerationRuleUpdate => 141,
+        .AutoModerationRuleDelete => 142,
+        .AutoModerationBlockMessage => 143,
+        .AutoModerationFlagToChannel => 144,
+        .AutoModerationUserCommDisabled => 145,
+        .AutoModerationQuarantineUser => 146,
+        .CreatorMonetizationRequestCreated => 150,
+        .CreatorMonetizationTermsAccepted => 151,
+        .OnboardingPromptCreate => 163,
+        .OnboardingPromptUpdate => 164,
+        .OnboardingPromptDelete => 165,
+        .OnboardingCreate => 166,
+        .OnboardingUpdate => 167,
+        .GuildHomeFeatureItem => 171,
+        .GuildHomeRemoveItem => 172,
+        .HarmfulLinksBlockedMessage => 180,
+        .HomeSettingsCreate => 190,
+        .HomeSettingsUpdate => 191,
+        .VoiceChannelStatusCreate => 192,
+        .VoiceChannelStatusDelete => 193,
+        .GuildScheduledEventExceptionCreate => 200,
+        .GuildScheduledEventExceptionUpdate => 201,
+        .GuildScheduledEventExceptionDelete => 202,
+        .GuildProfileUpdate => 211,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn AuditLogActionType.from_code(value: i64) -> AuditLogActionType {
+    match value {
+        1 => .GuildUpdate,
+        10 => .ChannelCreate,
+        11 => .ChannelUpdate,
+        12 => .ChannelDelete,
+        13 => .ChannelOverwriteCreate,
+        14 => .ChannelOverwriteUpdate,
+        15 => .ChannelOverwriteDelete,
+        16 => .ChannelPositionUpdate,
+        20 => .MemberKick,
+        21 => .MemberPrune,
+        22 => .MemberBanAdd,
+        23 => .MemberBanRemove,
+        24 => .MemberUpdate,
+        25 => .MemberRoleUpdate,
+        26 => .MemberMove,
+        27 => .MemberDisconnect,
+        28 => .BotAdd,
+        30 => .RoleCreate,
+        31 => .RoleUpdate,
+        32 => .RoleDelete,
+        33 => .RolePositionUpdate,
+        40 => .InviteCreate,
+        41 => .InviteUpdate,
+        42 => .InviteDelete,
+        50 => .WebhookCreate,
+        51 => .WebhookUpdate,
+        52 => .WebhookDelete,
+        60 => .EmojiCreate,
+        61 => .EmojiUpdate,
+        62 => .EmojiDelete,
+        72 => .MessageDelete,
+        73 => .MessageBulkDelete,
+        74 => .MessagePin,
+        75 => .MessageUnpin,
+        80 => .IntegrationCreate,
+        81 => .IntegrationUpdate,
+        82 => .IntegrationDelete,
+        83 => .StageInstanceCreate,
+        84 => .StageInstanceUpdate,
+        85 => .StageInstanceDelete,
+        90 => .StickerCreate,
+        91 => .StickerUpdate,
+        92 => .StickerDelete,
+        100 => .GuildScheduledEventCreate,
+        101 => .GuildScheduledEventUpdate,
+        102 => .GuildScheduledEventDelete,
+        110 => .ThreadCreate,
+        111 => .ThreadUpdate,
+        112 => .ThreadDelete,
+        121 => .ApplicationCommandPermissionUpdate,
+        130 => .SoundboardSoundCreate,
+        131 => .SoundboardSoundUpdate,
+        132 => .SoundboardSoundDelete,
+        140 => .AutoModerationRuleCreate,
+        141 => .AutoModerationRuleUpdate,
+        142 => .AutoModerationRuleDelete,
+        143 => .AutoModerationBlockMessage,
+        144 => .AutoModerationFlagToChannel,
+        145 => .AutoModerationUserCommDisabled,
+        146 => .AutoModerationQuarantineUser,
+        150 => .CreatorMonetizationRequestCreated,
+        151 => .CreatorMonetizationTermsAccepted,
+        163 => .OnboardingPromptCreate,
+        164 => .OnboardingPromptUpdate,
+        165 => .OnboardingPromptDelete,
+        166 => .OnboardingCreate,
+        167 => .OnboardingUpdate,
+        171 => .GuildHomeFeatureItem,
+        172 => .GuildHomeRemoveItem,
+        180 => .HarmfulLinksBlockedMessage,
+        190 => .HomeSettingsCreate,
+        191 => .HomeSettingsUpdate,
+        192 => .VoiceChannelStatusCreate,
+        193 => .VoiceChannelStatusDelete,
+        200 => .GuildScheduledEventExceptionCreate,
+        201 => .GuildScheduledEventExceptionUpdate,
+        202 => .GuildScheduledEventExceptionDelete,
+        211 => .GuildProfileUpdate,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.AuditLogActionType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AuditLogActionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AuditLogActionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { AuditLogActionType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.AuthorType {
+    User,
+    Bot,
+    Webhook,
+    NoUser,
+    NoBot,
+    NoWebhook,
+    Unrecognized { value: str },
+}
+
+pub fn AuthorType.code(x: AuthorType) -> str {
+    match x {
+        .User => "user",
+        .Bot => "bot",
+        .Webhook => "webhook",
+        .NoUser => "-user",
+        .NoBot => "-bot",
+        .NoWebhook => "-webhook",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn AuthorType.from_code(value: str) -> AuthorType {
+    match value {
+        "user" => .User,
+        "bot" => .Bot,
+        "webhook" => .Webhook,
+        "-user" => .NoUser,
+        "-bot" => .NoBot,
+        "-webhook" => .NoWebhook,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.AuthorType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AuthorType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AuthorType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { AuthorType.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.AutoModerationActionType {
+    BlockMessage,
+    FlagToChannel,
+    UserCommunicationDisabled,
+    QuarantineUser,
+    Unrecognized { value: i64 },
+}
+
+pub fn AutoModerationActionType.code(x: AutoModerationActionType) -> i64 {
+    match x {
+        .BlockMessage => 1,
+        .FlagToChannel => 2,
+        .UserCommunicationDisabled => 3,
+        .QuarantineUser => 4,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn AutoModerationActionType.from_code(value: i64) -> AutoModerationActionType {
+    match value {
+        1 => .BlockMessage,
+        2 => .FlagToChannel,
+        3 => .UserCommunicationDisabled,
+        4 => .QuarantineUser,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.AutoModerationActionType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AutoModerationActionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AutoModerationActionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { AutoModerationActionType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.AutoModerationEventType {
+    MessageSend,
+    GuildMemberJoinOrUpdate,
+    Unrecognized { value: i64 },
+}
+
+pub fn AutoModerationEventType.code(x: AutoModerationEventType) -> i64 {
+    match x {
+        .MessageSend => 1,
+        .GuildMemberJoinOrUpdate => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn AutoModerationEventType.from_code(value: i64) -> AutoModerationEventType {
+    match value {
+        1 => .MessageSend,
+        2 => .GuildMemberJoinOrUpdate,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.AutoModerationEventType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AutoModerationEventType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AutoModerationEventType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { AutoModerationEventType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.AutoModerationKeywordPreset {
+    Profanity,
+    SexualContent,
+    Slurs,
+    Unrecognized { value: i64 },
+}
+
+pub fn AutoModerationKeywordPreset.code(x: AutoModerationKeywordPreset) -> i64 {
+    match x {
+        .Profanity => 1,
+        .SexualContent => 2,
+        .Slurs => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn AutoModerationKeywordPreset.from_code(value: i64) -> AutoModerationKeywordPreset {
+    match value {
+        1 => .Profanity,
+        2 => .SexualContent,
+        3 => .Slurs,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.AutoModerationKeywordPreset {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AutoModerationKeywordPreset.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AutoModerationKeywordPreset.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { AutoModerationKeywordPreset.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.AutoModerationTriggerType {
+    Keyword,
+    MlSpam,
+    DefaultKeywordList,
+    MentionSpam,
+    UserProfile,
+    Unrecognized { value: i64 },
+}
+
+pub fn AutoModerationTriggerType.code(x: AutoModerationTriggerType) -> i64 {
+    match x {
+        .Keyword => 1,
+        .MlSpam => 3,
+        .DefaultKeywordList => 4,
+        .MentionSpam => 5,
+        .UserProfile => 6,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn AutoModerationTriggerType.from_code(value: i64) -> AutoModerationTriggerType {
+    match value {
+        1 => .Keyword,
+        3 => .MlSpam,
+        4 => .DefaultKeywordList,
+        5 => .MentionSpam,
+        6 => .UserProfile,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.AutoModerationTriggerType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AutoModerationTriggerType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AutoModerationTriggerType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { AutoModerationTriggerType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ButtonStyle {
+    Primary,
+    Secondary,
+    Success,
+    Danger,
+    Link,
+    Premium,
+    Unrecognized { value: i64 },
+}
+
+pub fn ButtonStyle.code(x: ButtonStyle) -> i64 {
+    match x {
+        .Primary => 1,
+        .Secondary => 2,
+        .Success => 3,
+        .Danger => 4,
+        .Link => 5,
+        .Premium => 6,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ButtonStyle.from_code(value: i64) -> ButtonStyle {
+    match value {
+        1 => .Primary,
+        2 => .Secondary,
+        3 => .Success,
+        4 => .Danger,
+        5 => .Link,
+        6 => .Premium,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ButtonStyle {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ButtonStyle.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ButtonStyle.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ButtonStyle.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ChannelType {
+    Dm,
+    GroupDm,
+    GuildText,
+    GuildVoice,
+    GuildCategory,
+    GuildAnnouncement,
+    AnnouncementThread,
+    PublicThread,
+    PrivateThread,
+    GuildStageVoice,
+    GuildDirectory,
+    GuildForum,
+    GuildMedia,
+    Unrecognized { value: i64 },
+}
+
+pub fn ChannelType.code(x: ChannelType) -> i64 {
+    match x {
+        .Dm => 1,
+        .GroupDm => 3,
+        .GuildText => 0,
+        .GuildVoice => 2,
+        .GuildCategory => 4,
+        .GuildAnnouncement => 5,
+        .AnnouncementThread => 10,
+        .PublicThread => 11,
+        .PrivateThread => 12,
+        .GuildStageVoice => 13,
+        .GuildDirectory => 14,
+        .GuildForum => 15,
+        .GuildMedia => 16,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ChannelType.from_code(value: i64) -> ChannelType {
+    match value {
+        1 => .Dm,
+        3 => .GroupDm,
+        0 => .GuildText,
+        2 => .GuildVoice,
+        4 => .GuildCategory,
+        5 => .GuildAnnouncement,
+        10 => .AnnouncementThread,
+        11 => .PublicThread,
+        12 => .PrivateThread,
+        13 => .GuildStageVoice,
+        14 => .GuildDirectory,
+        15 => .GuildForum,
+        16 => .GuildMedia,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ChannelType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ChannelType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ChannelType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ChannelType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ComponentType {
+    ActionRow,
+    Button,
+    StringSelect,
+    TextInput,
+    UserSelect,
+    RoleSelect,
+    MentionableSelect,
+    ChannelSelect,
+    Section,
+    TextDisplay,
+    Thumbnail,
+    MediaGallery,
+    File,
+    Separator,
+    Container,
+    Label,
+    FileUpload,
+    RadioGroup,
+    CheckboxGroup,
+    Checkbox,
+    Collapsible,
+    OverflowMenu,
+    MenuActionItem,
+    ColorPicker,
+    Unrecognized { value: i64 },
+}
+
+pub fn ComponentType.code(x: ComponentType) -> i64 {
+    match x {
+        .ActionRow => 1,
+        .Button => 2,
+        .StringSelect => 3,
+        .TextInput => 4,
+        .UserSelect => 5,
+        .RoleSelect => 6,
+        .MentionableSelect => 7,
+        .ChannelSelect => 8,
+        .Section => 9,
+        .TextDisplay => 10,
+        .Thumbnail => 11,
+        .MediaGallery => 12,
+        .File => 13,
+        .Separator => 14,
+        .Container => 17,
+        .Label => 18,
+        .FileUpload => 19,
+        .RadioGroup => 21,
+        .CheckboxGroup => 22,
+        .Checkbox => 23,
+        .Collapsible => 24,
+        .OverflowMenu => 25,
+        .MenuActionItem => 26,
+        .ColorPicker => 28,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ComponentType.from_code(value: i64) -> ComponentType {
+    match value {
+        1 => .ActionRow,
+        2 => .Button,
+        3 => .StringSelect,
+        4 => .TextInput,
+        5 => .UserSelect,
+        6 => .RoleSelect,
+        7 => .MentionableSelect,
+        8 => .ChannelSelect,
+        9 => .Section,
+        10 => .TextDisplay,
+        11 => .Thumbnail,
+        12 => .MediaGallery,
+        13 => .File,
+        14 => .Separator,
+        17 => .Container,
+        18 => .Label,
+        19 => .FileUpload,
+        21 => .RadioGroup,
+        22 => .CheckboxGroup,
+        23 => .Checkbox,
+        24 => .Collapsible,
+        25 => .OverflowMenu,
+        26 => .MenuActionItem,
+        28 => .ColorPicker,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ComponentType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ComponentType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ComponentType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ComponentType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.ConnectedAccountProvider {
+    Battlenet,
+    Bluesky,
+    Bungie,
+    Ebay,
+    EpicGames,
+    Facebook,
+    Github,
+    Instagram,
+    Letterboxd,
+    Mastodon,
+    LeagueOfLegends,
+    Paypal,
+    Playstation,
+    Reddit,
+    RiotGames,
+    Roblox,
+    Skype,
+    Spotify,
+    Steam,
+    Tiktok,
+    Twitch,
+    Twitter,
+    Xbox,
+    Youtube,
+    Domain,
+    Unrecognized { value: str },
+}
+
+pub fn ConnectedAccountProvider.code(x: ConnectedAccountProvider) -> str {
+    match x {
+        .Battlenet => "battlenet",
+        .Bluesky => "bluesky",
+        .Bungie => "bungie",
+        .Ebay => "ebay",
+        .EpicGames => "epicgames",
+        .Facebook => "facebook",
+        .Github => "github",
+        .Instagram => "instagram",
+        .Letterboxd => "letterboxd",
+        .Mastodon => "mastodon",
+        .LeagueOfLegends => "leagueoflegends",
+        .Paypal => "paypal",
+        .Playstation => "playstation",
+        .Reddit => "reddit",
+        .RiotGames => "riotgames",
+        .Roblox => "roblox",
+        .Skype => "skype",
+        .Spotify => "spotify",
+        .Steam => "steam",
+        .Tiktok => "tiktok",
+        .Twitch => "twitch",
+        .Twitter => "twitter",
+        .Xbox => "xbox",
+        .Youtube => "youtube",
+        .Domain => "domain",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn ConnectedAccountProvider.from_code(value: str) -> ConnectedAccountProvider {
+    match value {
+        "battlenet" => .Battlenet,
+        "bluesky" => .Bluesky,
+        "bungie" => .Bungie,
+        "ebay" => .Ebay,
+        "epicgames" => .EpicGames,
+        "facebook" => .Facebook,
+        "github" => .Github,
+        "instagram" => .Instagram,
+        "letterboxd" => .Letterboxd,
+        "mastodon" => .Mastodon,
+        "leagueoflegends" => .LeagueOfLegends,
+        "paypal" => .Paypal,
+        "playstation" => .Playstation,
+        "reddit" => .Reddit,
+        "riotgames" => .RiotGames,
+        "roblox" => .Roblox,
+        "skype" => .Skype,
+        "spotify" => .Spotify,
+        "steam" => .Steam,
+        "tiktok" => .Tiktok,
+        "twitch" => .Twitch,
+        "twitter" => .Twitter,
+        "xbox" => .Xbox,
+        "youtube" => .Youtube,
+        "domain" => .Domain,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.ConnectedAccountProvider {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ConnectedAccountProvider.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ConnectedAccountProvider.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ConnectedAccountProvider.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ConnectedAccountVisibility {
+    None,
+    Everyone,
+    Unrecognized { value: i64 },
+}
+
+pub fn ConnectedAccountVisibility.code(x: ConnectedAccountVisibility) -> i64 {
+    match x {
+        .None => 0,
+        .Everyone => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ConnectedAccountVisibility.from_code(value: i64) -> ConnectedAccountVisibility {
+    match value {
+        0 => .None,
+        1 => .Everyone,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ConnectedAccountVisibility {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ConnectedAccountVisibility.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ConnectedAccountVisibility.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ConnectedAccountVisibility.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.DynamicProfileFieldType {
+    String,
+    Number,
+    Media,
+    Unrecognized { value: i64 },
+}
+
+pub fn DynamicProfileFieldType.code(x: DynamicProfileFieldType) -> i64 {
+    match x {
+        .String => 1,
+        .Number => 2,
+        .Media => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn DynamicProfileFieldType.from_code(value: i64) -> DynamicProfileFieldType {
+    match value {
+        1 => .String,
+        2 => .Number,
+        3 => .Media,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.DynamicProfileFieldType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { DynamicProfileFieldType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { DynamicProfileFieldType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { DynamicProfileFieldType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.EmbeddedActivityLocationKind {
+    GuildChannel,
+    PrivateChannel,
+    Party,
+    Unrecognized { value: str },
+}
+
+pub fn EmbeddedActivityLocationKind.code(x: EmbeddedActivityLocationKind) -> str {
+    match x {
+        .GuildChannel => "gc",
+        .PrivateChannel => "pc",
+        .Party => "party",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn EmbeddedActivityLocationKind.from_code(value: str) -> EmbeddedActivityLocationKind {
+    match value {
+        "gc" => .GuildChannel,
+        "pc" => .PrivateChannel,
+        "party" => .Party,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.EmbeddedActivityLocationKind {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EmbeddedActivityLocationKind.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EmbeddedActivityLocationKind.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { EmbeddedActivityLocationKind.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.EntitlementFulfillmentStatus {
+    Unknown,
+    FulfillmentNotNeeded,
+    FulfillmentNeeded,
+    Fulfilled,
+    FulfillmentFailed,
+    UnfulfillmentNeeded,
+    Unfulfilled,
+    UnfulfillmentFailed,
+    Unrecognized { value: i64 },
+}
+
+pub fn EntitlementFulfillmentStatus.code(x: EntitlementFulfillmentStatus) -> i64 {
+    match x {
+        .Unknown => 0,
+        .FulfillmentNotNeeded => 1,
+        .FulfillmentNeeded => 2,
+        .Fulfilled => 3,
+        .FulfillmentFailed => 4,
+        .UnfulfillmentNeeded => 5,
+        .Unfulfilled => 6,
+        .UnfulfillmentFailed => 7,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn EntitlementFulfillmentStatus.from_code(value: i64) -> EntitlementFulfillmentStatus {
+    match value {
+        0 => .Unknown,
+        1 => .FulfillmentNotNeeded,
+        2 => .FulfillmentNeeded,
+        3 => .Fulfilled,
+        4 => .FulfillmentFailed,
+        5 => .UnfulfillmentNeeded,
+        6 => .Unfulfilled,
+        7 => .UnfulfillmentFailed,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.EntitlementFulfillmentStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EntitlementFulfillmentStatus.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EntitlementFulfillmentStatus.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { EntitlementFulfillmentStatus.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.EntitlementOwnerType {
+    Guild,
+    User,
+    Unrecognized { value: i64 },
+}
+
+pub fn EntitlementOwnerType.code(x: EntitlementOwnerType) -> i64 {
+    match x {
+        .Guild => 1,
+        .User => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn EntitlementOwnerType.from_code(value: i64) -> EntitlementOwnerType {
+    match value {
+        1 => .Guild,
+        2 => .User,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.EntitlementOwnerType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EntitlementOwnerType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EntitlementOwnerType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { EntitlementOwnerType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.EntitlementType {
+    ApplicationSubscription,
+    QuestReward,
+    Unrecognized { value: i64 },
+}
+
+pub fn EntitlementType.code(x: EntitlementType) -> i64 {
+    match x {
+        .ApplicationSubscription => 8,
+        .QuestReward => 10,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn EntitlementType.from_code(value: i64) -> EntitlementType {
+    match value {
+        8 => .ApplicationSubscription,
+        10 => .QuestReward,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.EntitlementType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EntitlementType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EntitlementType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { EntitlementType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ForumLayout {
+    Default,
+    List,
+    Grid,
+    Unrecognized { value: i64 },
+}
+
+pub fn ForumLayout.code(x: ForumLayout) -> i64 {
+    match x {
+        .Default => 0,
+        .List => 1,
+        .Grid => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ForumLayout.from_code(value: i64) -> ForumLayout {
+    match value {
+        0 => .Default,
+        1 => .List,
+        2 => .Grid,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ForumLayout {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ForumLayout.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ForumLayout.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ForumLayout.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.GuildExplicitContentFilter {
+    Disabled,
+    MembersWithoutRoles,
+    AllMembers,
+    Unrecognized { value: i64 },
+}
+
+pub fn GuildExplicitContentFilter.code(x: GuildExplicitContentFilter) -> i64 {
+    match x {
+        .Disabled => 0,
+        .MembersWithoutRoles => 1,
+        .AllMembers => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn GuildExplicitContentFilter.from_code(value: i64) -> GuildExplicitContentFilter {
+    match value {
+        0 => .Disabled,
+        1 => .MembersWithoutRoles,
+        2 => .AllMembers,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.GuildExplicitContentFilter {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildExplicitContentFilter.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildExplicitContentFilter.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { GuildExplicitContentFilter.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.GuildFeature {
+    AnimatedBanner,
+    AnimatedIcon,
+    ApplicationCommandPermissionsV2,
+    AutoModeration,
+    Banner,
+    Community,
+    CreatorMonetizableProvisional,
+    CreatorStorePage,
+    DeveloperSupportServer,
+    Discoverable,
+    Featurable,
+    InvitesDisabled,
+    InviteSplash,
+    MemberVerificationGateEnabled,
+    MoreStickers,
+    News,
+    Partnered,
+    PreviewEnabled,
+    RaidAlertsDisabled,
+    PruneRequiresAdmin,
+    RoleIcons,
+    RoleSubscriptionsAvailableForPurchase,
+    RoleSubscriptionsEnabled,
+    TicketedEventsEnabled,
+    VanityUrl,
+    Verified,
+    VipRegions,
+    WelcomeScreenEnabled,
+    OfficialGameGuild,
+    Unrecognized { value: str },
+}
+
+pub fn GuildFeature.code(x: GuildFeature) -> str {
+    match x {
+        .AnimatedBanner => "ANIMATED_BANNER",
+        .AnimatedIcon => "ANIMATED_ICON",
+        .ApplicationCommandPermissionsV2 => "APPLICATION_COMMAND_PERMISSIONS_V2",
+        .AutoModeration => "AUTO_MODERATION",
+        .Banner => "BANNER",
+        .Community => "COMMUNITY",
+        .CreatorMonetizableProvisional => "CREATOR_MONETIZABLE_PROVISIONAL",
+        .CreatorStorePage => "CREATOR_STORE_PAGE",
+        .DeveloperSupportServer => "DEVELOPER_SUPPORT_SERVER",
+        .Discoverable => "DISCOVERABLE",
+        .Featurable => "FEATURABLE",
+        .InvitesDisabled => "INVITES_DISABLED",
+        .InviteSplash => "INVITE_SPLASH",
+        .MemberVerificationGateEnabled => "MEMBER_VERIFICATION_GATE_ENABLED",
+        .MoreStickers => "MORE_STICKERS",
+        .News => "NEWS",
+        .Partnered => "PARTNERED",
+        .PreviewEnabled => "PREVIEW_ENABLED",
+        .RaidAlertsDisabled => "RAID_ALERTS_DISABLED",
+        .PruneRequiresAdmin => "PRUNE_REQUIRES_ADMIN",
+        .RoleIcons => "ROLE_ICONS",
+        .RoleSubscriptionsAvailableForPurchase => "ROLE_SUBSCRIPTIONS_AVAILABLE_FOR_PURCHASE",
+        .RoleSubscriptionsEnabled => "ROLE_SUBSCRIPTIONS_ENABLED",
+        .TicketedEventsEnabled => "TICKETED_EVENTS_ENABLED",
+        .VanityUrl => "VANITY_URL",
+        .Verified => "VERIFIED",
+        .VipRegions => "VIP_REGIONS",
+        .WelcomeScreenEnabled => "WELCOME_SCREEN_ENABLED",
+        .OfficialGameGuild => "OFFICIAL_GAME_GUILD",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn GuildFeature.from_code(value: str) -> GuildFeature {
+    match value {
+        "ANIMATED_BANNER" => .AnimatedBanner,
+        "ANIMATED_ICON" => .AnimatedIcon,
+        "APPLICATION_COMMAND_PERMISSIONS_V2" => .ApplicationCommandPermissionsV2,
+        "AUTO_MODERATION" => .AutoModeration,
+        "BANNER" => .Banner,
+        "COMMUNITY" => .Community,
+        "CREATOR_MONETIZABLE_PROVISIONAL" => .CreatorMonetizableProvisional,
+        "CREATOR_STORE_PAGE" => .CreatorStorePage,
+        "DEVELOPER_SUPPORT_SERVER" => .DeveloperSupportServer,
+        "DISCOVERABLE" => .Discoverable,
+        "FEATURABLE" => .Featurable,
+        "INVITES_DISABLED" => .InvitesDisabled,
+        "INVITE_SPLASH" => .InviteSplash,
+        "MEMBER_VERIFICATION_GATE_ENABLED" => .MemberVerificationGateEnabled,
+        "MORE_STICKERS" => .MoreStickers,
+        "NEWS" => .News,
+        "PARTNERED" => .Partnered,
+        "PREVIEW_ENABLED" => .PreviewEnabled,
+        "RAID_ALERTS_DISABLED" => .RaidAlertsDisabled,
+        "PRUNE_REQUIRES_ADMIN" => .PruneRequiresAdmin,
+        "ROLE_ICONS" => .RoleIcons,
+        "ROLE_SUBSCRIPTIONS_AVAILABLE_FOR_PURCHASE" => .RoleSubscriptionsAvailableForPurchase,
+        "ROLE_SUBSCRIPTIONS_ENABLED" => .RoleSubscriptionsEnabled,
+        "TICKETED_EVENTS_ENABLED" => .TicketedEventsEnabled,
+        "VANITY_URL" => .VanityUrl,
+        "VERIFIED" => .Verified,
+        "VIP_REGIONS" => .VipRegions,
+        "WELCOME_SCREEN_ENABLED" => .WelcomeScreenEnabled,
+        "OFFICIAL_GAME_GUILD" => .OfficialGameGuild,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.GuildFeature {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildFeature.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildFeature.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { GuildFeature.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.GuildJoinRequestApplicationStatus {
+    Started,
+    Submitted,
+    Rejected,
+    Approved,
+    Unrecognized { value: str },
+}
+
+pub fn GuildJoinRequestApplicationStatus.code(x: GuildJoinRequestApplicationStatus) -> str {
+    match x {
+        .Started => "STARTED",
+        .Submitted => "SUBMITTED",
+        .Rejected => "REJECTED",
+        .Approved => "APPROVED",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn GuildJoinRequestApplicationStatus.from_code(value: str) -> GuildJoinRequestApplicationStatus {
+    match value {
+        "STARTED" => .Started,
+        "SUBMITTED" => .Submitted,
+        "REJECTED" => .Rejected,
+        "APPROVED" => .Approved,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.GuildJoinRequestApplicationStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildJoinRequestApplicationStatus.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildJoinRequestApplicationStatus.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { GuildJoinRequestApplicationStatus.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.GuildMFALevel {
+    None,
+    Elevated,
+    Unrecognized { value: i64 },
+}
+
+pub fn GuildMFALevel.code(x: GuildMFALevel) -> i64 {
+    match x {
+        .None => 0,
+        .Elevated => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn GuildMFALevel.from_code(value: i64) -> GuildMFALevel {
+    match value {
+        0 => .None,
+        1 => .Elevated,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.GuildMFALevel {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildMFALevel.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildMFALevel.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { GuildMFALevel.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.GuildMemberVerificationFormFieldType {
+    Terms,
+    TextInput,
+    Paragraph,
+    MultipleChoice,
+    Unrecognized { value: str },
+}
+
+pub fn GuildMemberVerificationFormFieldType.code(x: GuildMemberVerificationFormFieldType) -> str {
+    match x {
+        .Terms => "TERMS",
+        .TextInput => "TEXT_INPUT",
+        .Paragraph => "PARAGRAPH",
+        .MultipleChoice => "MULTIPLE_CHOICE",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn GuildMemberVerificationFormFieldType.from_code(value: str) -> GuildMemberVerificationFormFieldType {
+    match value {
+        "TERMS" => .Terms,
+        "TEXT_INPUT" => .TextInput,
+        "PARAGRAPH" => .Paragraph,
+        "MULTIPLE_CHOICE" => .MultipleChoice,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.GuildMemberVerificationFormFieldType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildMemberVerificationFormFieldType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildMemberVerificationFormFieldType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { GuildMemberVerificationFormFieldType.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.GuildNSFWContentLevel {
+    Default,
+    Explicit,
+    Safe,
+    AgeRestricted,
+    Unrecognized { value: i64 },
+}
+
+pub fn GuildNSFWContentLevel.code(x: GuildNSFWContentLevel) -> i64 {
+    match x {
+        .Default => 0,
+        .Explicit => 1,
+        .Safe => 2,
+        .AgeRestricted => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn GuildNSFWContentLevel.from_code(value: i64) -> GuildNSFWContentLevel {
+    match value {
+        0 => .Default,
+        1 => .Explicit,
+        2 => .Safe,
+        3 => .AgeRestricted,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.GuildNSFWContentLevel {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildNSFWContentLevel.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildNSFWContentLevel.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { GuildNSFWContentLevel.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.GuildOnboardingMode {
+    OnboardingDefault,
+    OnboardingAdvanced,
+    Unrecognized { value: i64 },
+}
+
+pub fn GuildOnboardingMode.code(x: GuildOnboardingMode) -> i64 {
+    match x {
+        .OnboardingDefault => 0,
+        .OnboardingAdvanced => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn GuildOnboardingMode.from_code(value: i64) -> GuildOnboardingMode {
+    match value {
+        0 => .OnboardingDefault,
+        1 => .OnboardingAdvanced,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.GuildOnboardingMode {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildOnboardingMode.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildOnboardingMode.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { GuildOnboardingMode.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.GuildScheduledEventEntityType {
+    None,
+    StageInstance,
+    Voice,
+    External,
+    Unrecognized { value: i64 },
+}
+
+pub fn GuildScheduledEventEntityType.code(x: GuildScheduledEventEntityType) -> i64 {
+    match x {
+        .None => 0,
+        .StageInstance => 1,
+        .Voice => 2,
+        .External => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn GuildScheduledEventEntityType.from_code(value: i64) -> GuildScheduledEventEntityType {
+    match value {
+        0 => .None,
+        1 => .StageInstance,
+        2 => .Voice,
+        3 => .External,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.GuildScheduledEventEntityType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildScheduledEventEntityType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildScheduledEventEntityType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { GuildScheduledEventEntityType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.GuildScheduledEventPrivacyLevel {
+    GuildOnly,
+    Unrecognized { value: i64 },
+}
+
+pub fn GuildScheduledEventPrivacyLevel.code(x: GuildScheduledEventPrivacyLevel) -> i64 {
+    match x {
+        .GuildOnly => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn GuildScheduledEventPrivacyLevel.from_code(value: i64) -> GuildScheduledEventPrivacyLevel {
+    match value {
+        2 => .GuildOnly,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.GuildScheduledEventPrivacyLevel {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildScheduledEventPrivacyLevel.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildScheduledEventPrivacyLevel.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { GuildScheduledEventPrivacyLevel.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.GuildScheduledEventStatus {
+    Scheduled,
+    Active,
+    Completed,
+    Canceled,
+    Unrecognized { value: i64 },
+}
+
+pub fn GuildScheduledEventStatus.code(x: GuildScheduledEventStatus) -> i64 {
+    match x {
+        .Scheduled => 1,
+        .Active => 2,
+        .Completed => 3,
+        .Canceled => 4,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn GuildScheduledEventStatus.from_code(value: i64) -> GuildScheduledEventStatus {
+    match value {
+        1 => .Scheduled,
+        2 => .Active,
+        3 => .Completed,
+        4 => .Canceled,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.GuildScheduledEventStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildScheduledEventStatus.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildScheduledEventStatus.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { GuildScheduledEventStatus.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.GuildScheduledEventUserResponse {
+    Uninterested,
+    Interested,
+    Unrecognized { value: i64 },
+}
+
+pub fn GuildScheduledEventUserResponse.code(x: GuildScheduledEventUserResponse) -> i64 {
+    match x {
+        .Uninterested => 0,
+        .Interested => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn GuildScheduledEventUserResponse.from_code(value: i64) -> GuildScheduledEventUserResponse {
+    match value {
+        0 => .Uninterested,
+        1 => .Interested,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.GuildScheduledEventUserResponse {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildScheduledEventUserResponse.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildScheduledEventUserResponse.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { GuildScheduledEventUserResponse.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.HasOption {
+    Link,
+    Embed,
+    File,
+    Image,
+    Video,
+    Sound,
+    Sticker,
+    Poll,
+    Snapshot,
+    NoLink,
+    NoEmbed,
+    NoFile,
+    NoImage,
+    NoVideo,
+    NoSound,
+    NoSticker,
+    NoPoll,
+    NoSnapshot,
+    Unrecognized { value: str },
+}
+
+pub fn HasOption.code(x: HasOption) -> str {
+    match x {
+        .Link => "link",
+        .Embed => "embed",
+        .File => "file",
+        .Image => "image",
+        .Video => "video",
+        .Sound => "sound",
+        .Sticker => "sticker",
+        .Poll => "poll",
+        .Snapshot => "snapshot",
+        .NoLink => "-link",
+        .NoEmbed => "-embed",
+        .NoFile => "-file",
+        .NoImage => "-image",
+        .NoVideo => "-video",
+        .NoSound => "-sound",
+        .NoSticker => "-sticker",
+        .NoPoll => "-poll",
+        .NoSnapshot => "-snapshot",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn HasOption.from_code(value: str) -> HasOption {
+    match value {
+        "link" => .Link,
+        "embed" => .Embed,
+        "file" => .File,
+        "image" => .Image,
+        "video" => .Video,
+        "sound" => .Sound,
+        "sticker" => .Sticker,
+        "poll" => .Poll,
+        "snapshot" => .Snapshot,
+        "-link" => .NoLink,
+        "-embed" => .NoEmbed,
+        "-file" => .NoFile,
+        "-image" => .NoImage,
+        "-video" => .NoVideo,
+        "-sound" => .NoSound,
+        "-sticker" => .NoSticker,
+        "-poll" => .NoPoll,
+        "-snapshot" => .NoSnapshot,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.HasOption {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { HasOption.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { HasOption.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { HasOption.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.InstallType {
+    GuildInstall,
+    UserInstall,
+    Unrecognized { value: i64 },
+}
+
+pub fn InstallType.code(x: InstallType) -> i64 {
+    match x {
+        .GuildInstall => 0,
+        .UserInstall => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn InstallType.from_code(value: i64) -> InstallType {
+    match value {
+        0 => .GuildInstall,
+        1 => .UserInstall,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.InstallType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InstallType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InstallType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { InstallType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.IntegrationExpireBehavior {
+    RemoveRole,
+    Kick,
+    Unrecognized { value: i64 },
+}
+
+pub fn IntegrationExpireBehavior.code(x: IntegrationExpireBehavior) -> i64 {
+    match x {
+        .RemoveRole => 0,
+        .Kick => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn IntegrationExpireBehavior.from_code(value: i64) -> IntegrationExpireBehavior {
+    match value {
+        0 => .RemoveRole,
+        1 => .Kick,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.IntegrationExpireBehavior {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { IntegrationExpireBehavior.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { IntegrationExpireBehavior.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { IntegrationExpireBehavior.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.IntegrationExpireGracePeriod {
+    OneDay,
+    ThreeDays,
+    SevenDays,
+    FourteenDays,
+    ThirtyDays,
+    Unrecognized { value: i64 },
+}
+
+pub fn IntegrationExpireGracePeriod.code(x: IntegrationExpireGracePeriod) -> i64 {
+    match x {
+        .OneDay => 1,
+        .ThreeDays => 3,
+        .SevenDays => 7,
+        .FourteenDays => 14,
+        .ThirtyDays => 30,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn IntegrationExpireGracePeriod.from_code(value: i64) -> IntegrationExpireGracePeriod {
+    match value {
+        1 => .OneDay,
+        3 => .ThreeDays,
+        7 => .SevenDays,
+        14 => .FourteenDays,
+        30 => .ThirtyDays,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.IntegrationExpireGracePeriod {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { IntegrationExpireGracePeriod.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { IntegrationExpireGracePeriod.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { IntegrationExpireGracePeriod.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.IntegrationType {
+    Discord,
+    Twitch,
+    Youtube,
+    GuildSubscription,
+    Unrecognized { value: str },
+}
+
+pub fn IntegrationType.code(x: IntegrationType) -> str {
+    match x {
+        .Discord => "discord",
+        .Twitch => "twitch",
+        .Youtube => "youtube",
+        .GuildSubscription => "guild_subscription",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn IntegrationType.from_code(value: str) -> IntegrationType {
+    match value {
+        "discord" => .Discord,
+        "twitch" => .Twitch,
+        "youtube" => .Youtube,
+        "guild_subscription" => .GuildSubscription,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.IntegrationType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { IntegrationType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { IntegrationType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { IntegrationType.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.InteractionCallbackType {
+    Pong,
+    ChannelMessageWithSource,
+    DeferredChannelMessageWithSource,
+    DeferredUpdateMessage,
+    UpdateMessage,
+    ApplicationCommandAutocompleteResult,
+    Modal,
+    LaunchActivity,
+    SocialLayerSkuPurchaseEligibility,
+    Unrecognized { value: i64 },
+}
+
+pub fn InteractionCallbackType.code(x: InteractionCallbackType) -> i64 {
+    match x {
+        .Pong => 1,
+        .ChannelMessageWithSource => 4,
+        .DeferredChannelMessageWithSource => 5,
+        .DeferredUpdateMessage => 6,
+        .UpdateMessage => 7,
+        .ApplicationCommandAutocompleteResult => 8,
+        .Modal => 9,
+        .LaunchActivity => 12,
+        .SocialLayerSkuPurchaseEligibility => 13,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn InteractionCallbackType.from_code(value: i64) -> InteractionCallbackType {
+    match value {
+        1 => .Pong,
+        4 => .ChannelMessageWithSource,
+        5 => .DeferredChannelMessageWithSource,
+        6 => .DeferredUpdateMessage,
+        7 => .UpdateMessage,
+        8 => .ApplicationCommandAutocompleteResult,
+        9 => .Modal,
+        12 => .LaunchActivity,
+        13 => .SocialLayerSkuPurchaseEligibility,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.InteractionCallbackType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InteractionCallbackType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InteractionCallbackType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { InteractionCallbackType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.InteractionContextType {
+    Guild,
+    BotDm,
+    PrivateChannel,
+    Unrecognized { value: i64 },
+}
+
+pub fn InteractionContextType.code(x: InteractionContextType) -> i64 {
+    match x {
+        .Guild => 0,
+        .BotDm => 1,
+        .PrivateChannel => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn InteractionContextType.from_code(value: i64) -> InteractionContextType {
+    match value {
+        0 => .Guild,
+        1 => .BotDm,
+        2 => .PrivateChannel,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.InteractionContextType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InteractionContextType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InteractionContextType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { InteractionContextType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.InteractionType {
+    Ping,
+    ApplicationCommand,
+    MessageComponent,
+    ApplicationCommandAutocomplete,
+    ModalSubmit,
+    SocialLayerSkuPurchaseEligibility,
+    Unrecognized { value: i64 },
+}
+
+pub fn InteractionType.code(x: InteractionType) -> i64 {
+    match x {
+        .Ping => 1,
+        .ApplicationCommand => 2,
+        .MessageComponent => 3,
+        .ApplicationCommandAutocomplete => 4,
+        .ModalSubmit => 5,
+        .SocialLayerSkuPurchaseEligibility => 6,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn InteractionType.from_code(value: i64) -> InteractionType {
+    match value {
+        1 => .Ping,
+        2 => .ApplicationCommand,
+        3 => .MessageComponent,
+        4 => .ApplicationCommandAutocomplete,
+        5 => .ModalSubmit,
+        6 => .SocialLayerSkuPurchaseEligibility,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.InteractionType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InteractionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InteractionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { InteractionType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.InviteTargetType {
+    Stream,
+    EmbeddedApplication,
+    RoleSubscriptionsPurchase,
+    Unrecognized { value: i64 },
+}
+
+pub fn InviteTargetType.code(x: InviteTargetType) -> i64 {
+    match x {
+        .Stream => 1,
+        .EmbeddedApplication => 2,
+        .RoleSubscriptionsPurchase => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn InviteTargetType.from_code(value: i64) -> InviteTargetType {
+    match value {
+        1 => .Stream,
+        2 => .EmbeddedApplication,
+        3 => .RoleSubscriptionsPurchase,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.InviteTargetType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InviteTargetType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InviteTargetType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { InviteTargetType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.InviteType {
+    Guild,
+    GroupDm,
+    Friend,
+    Unrecognized { value: i64 },
+}
+
+pub fn InviteType.code(x: InviteType) -> i64 {
+    match x {
+        .Guild => 0,
+        .GroupDm => 1,
+        .Friend => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn InviteType.from_code(value: i64) -> InviteType {
+    match value {
+        0 => .Guild,
+        1 => .GroupDm,
+        2 => .Friend,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.InviteType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InviteType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InviteType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { InviteType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.MenuActionItemStyle {
+    Default,
+    Danger,
+    Link,
+    Unrecognized { value: i64 },
+}
+
+pub fn MenuActionItemStyle.code(x: MenuActionItemStyle) -> i64 {
+    match x {
+        .Default => 1,
+        .Danger => 2,
+        .Link => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn MenuActionItemStyle.from_code(value: i64) -> MenuActionItemStyle {
+    match value {
+        1 => .Default,
+        2 => .Danger,
+        3 => .Link,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.MenuActionItemStyle {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { MenuActionItemStyle.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { MenuActionItemStyle.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { MenuActionItemStyle.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.MessageReferenceType {
+    Default,
+    Forward,
+    Unrecognized { value: i64 },
+}
+
+pub fn MessageReferenceType.code(x: MessageReferenceType) -> i64 {
+    match x {
+        .Default => 0,
+        .Forward => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn MessageReferenceType.from_code(value: i64) -> MessageReferenceType {
+    match value {
+        0 => .Default,
+        1 => .Forward,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.MessageReferenceType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { MessageReferenceType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { MessageReferenceType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { MessageReferenceType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.MessageShareCustomUserThemeBaseTheme {
+    Unset,
+    Dark,
+    Light,
+    Darker,
+    Midnight,
+    Unrecognized { value: i64 },
+}
+
+pub fn MessageShareCustomUserThemeBaseTheme.code(x: MessageShareCustomUserThemeBaseTheme) -> i64 {
+    match x {
+        .Unset => 0,
+        .Dark => 1,
+        .Light => 2,
+        .Darker => 3,
+        .Midnight => 4,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn MessageShareCustomUserThemeBaseTheme.from_code(value: i64) -> MessageShareCustomUserThemeBaseTheme {
+    match value {
+        0 => .Unset,
+        1 => .Dark,
+        2 => .Light,
+        3 => .Darker,
+        4 => .Midnight,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.MessageShareCustomUserThemeBaseTheme {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { MessageShareCustomUserThemeBaseTheme.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { MessageShareCustomUserThemeBaseTheme.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { MessageShareCustomUserThemeBaseTheme.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.MessageType {
+    Default,
+    RecipientAdd,
+    RecipientRemove,
+    Call,
+    ChannelNameChange,
+    ChannelIconChange,
+    ChannelPinnedMessage,
+    UserJoin,
+    GuildBoost,
+    GuildBoostTier1,
+    GuildBoostTier2,
+    GuildBoostTier3,
+    ChannelFollowAdd,
+    GuildDiscoveryDisqualified,
+    GuildDiscoveryRequalified,
+    GuildDiscoveryGracePeriodInitialWarning,
+    GuildDiscoveryGracePeriodFinalWarning,
+    ThreadCreated,
+    Reply,
+    ChatInputCommand,
+    ThreadStarterMessage,
+    GuildInviteReminder,
+    ContextMenuCommand,
+    AutoModerationAction,
+    RoleSubscriptionPurchase,
+    InteractionPremiumUpsell,
+    StageStart,
+    StageEnd,
+    StageSpeaker,
+    StageTopic,
+    GuildApplicationPremiumSubscription,
+    GuildIncidentAlertModeEnabled,
+    GuildIncidentAlertModeDisabled,
+    GuildIncidentReportRaid,
+    GuildIncidentReportFalseAlarm,
+    PollResult,
+    HdStreamingUpgraded,
+    Unrecognized { value: i64 },
+}
+
+pub fn MessageType.code(x: MessageType) -> i64 {
+    match x {
+        .Default => 0,
+        .RecipientAdd => 1,
+        .RecipientRemove => 2,
+        .Call => 3,
+        .ChannelNameChange => 4,
+        .ChannelIconChange => 5,
+        .ChannelPinnedMessage => 6,
+        .UserJoin => 7,
+        .GuildBoost => 8,
+        .GuildBoostTier1 => 9,
+        .GuildBoostTier2 => 10,
+        .GuildBoostTier3 => 11,
+        .ChannelFollowAdd => 12,
+        .GuildDiscoveryDisqualified => 14,
+        .GuildDiscoveryRequalified => 15,
+        .GuildDiscoveryGracePeriodInitialWarning => 16,
+        .GuildDiscoveryGracePeriodFinalWarning => 17,
+        .ThreadCreated => 18,
+        .Reply => 19,
+        .ChatInputCommand => 20,
+        .ThreadStarterMessage => 21,
+        .GuildInviteReminder => 22,
+        .ContextMenuCommand => 23,
+        .AutoModerationAction => 24,
+        .RoleSubscriptionPurchase => 25,
+        .InteractionPremiumUpsell => 26,
+        .StageStart => 27,
+        .StageEnd => 28,
+        .StageSpeaker => 29,
+        .StageTopic => 31,
+        .GuildApplicationPremiumSubscription => 32,
+        .GuildIncidentAlertModeEnabled => 36,
+        .GuildIncidentAlertModeDisabled => 37,
+        .GuildIncidentReportRaid => 38,
+        .GuildIncidentReportFalseAlarm => 39,
+        .PollResult => 46,
+        .HdStreamingUpgraded => 55,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn MessageType.from_code(value: i64) -> MessageType {
+    match value {
+        0 => .Default,
+        1 => .RecipientAdd,
+        2 => .RecipientRemove,
+        3 => .Call,
+        4 => .ChannelNameChange,
+        5 => .ChannelIconChange,
+        6 => .ChannelPinnedMessage,
+        7 => .UserJoin,
+        8 => .GuildBoost,
+        9 => .GuildBoostTier1,
+        10 => .GuildBoostTier2,
+        11 => .GuildBoostTier3,
+        12 => .ChannelFollowAdd,
+        14 => .GuildDiscoveryDisqualified,
+        15 => .GuildDiscoveryRequalified,
+        16 => .GuildDiscoveryGracePeriodInitialWarning,
+        17 => .GuildDiscoveryGracePeriodFinalWarning,
+        18 => .ThreadCreated,
+        19 => .Reply,
+        20 => .ChatInputCommand,
+        21 => .ThreadStarterMessage,
+        22 => .GuildInviteReminder,
+        23 => .ContextMenuCommand,
+        24 => .AutoModerationAction,
+        25 => .RoleSubscriptionPurchase,
+        26 => .InteractionPremiumUpsell,
+        27 => .StageStart,
+        28 => .StageEnd,
+        29 => .StageSpeaker,
+        31 => .StageTopic,
+        32 => .GuildApplicationPremiumSubscription,
+        36 => .GuildIncidentAlertModeEnabled,
+        37 => .GuildIncidentAlertModeDisabled,
+        38 => .GuildIncidentReportRaid,
+        39 => .GuildIncidentReportFalseAlarm,
+        46 => .PollResult,
+        55 => .HdStreamingUpgraded,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.MessageType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { MessageType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { MessageType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { MessageType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.MetadataItemType {
+    IntegerLessThanEqual,
+    IntegerGreaterThanEqual,
+    IntegerEqual,
+    IntegerNotEqual,
+    DatetimeLessThanEqual,
+    DatetimeGreaterThanEqual,
+    BooleanEqual,
+    BooleanNotEqual,
+    Unrecognized { value: i64 },
+}
+
+pub fn MetadataItemType.code(x: MetadataItemType) -> i64 {
+    match x {
+        .IntegerLessThanEqual => 1,
+        .IntegerGreaterThanEqual => 2,
+        .IntegerEqual => 3,
+        .IntegerNotEqual => 4,
+        .DatetimeLessThanEqual => 5,
+        .DatetimeGreaterThanEqual => 6,
+        .BooleanEqual => 7,
+        .BooleanNotEqual => 8,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn MetadataItemType.from_code(value: i64) -> MetadataItemType {
+    match value {
+        1 => .IntegerLessThanEqual,
+        2 => .IntegerGreaterThanEqual,
+        3 => .IntegerEqual,
+        4 => .IntegerNotEqual,
+        5 => .DatetimeLessThanEqual,
+        6 => .DatetimeGreaterThanEqual,
+        7 => .BooleanEqual,
+        8 => .BooleanNotEqual,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.MetadataItemType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { MetadataItemType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { MetadataItemType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { MetadataItemType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.NameplatePalette {
+    Crimson,
+    Berry,
+    Sky,
+    Teal,
+    Forest,
+    BubbleGum,
+    Violet,
+    Cobalt,
+    Clover,
+    Lemon,
+    White,
+    Black,
+    Unrecognized { value: str },
+}
+
+pub fn NameplatePalette.code(x: NameplatePalette) -> str {
+    match x {
+        .Crimson => "crimson",
+        .Berry => "berry",
+        .Sky => "sky",
+        .Teal => "teal",
+        .Forest => "forest",
+        .BubbleGum => "bubble_gum",
+        .Violet => "violet",
+        .Cobalt => "cobalt",
+        .Clover => "clover",
+        .Lemon => "lemon",
+        .White => "white",
+        .Black => "black",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn NameplatePalette.from_code(value: str) -> NameplatePalette {
+    match value {
+        "crimson" => .Crimson,
+        "berry" => .Berry,
+        "sky" => .Sky,
+        "teal" => .Teal,
+        "forest" => .Forest,
+        "bubble_gum" => .BubbleGum,
+        "violet" => .Violet,
+        "cobalt" => .Cobalt,
+        "clover" => .Clover,
+        "lemon" => .Lemon,
+        "white" => .White,
+        "black" => .Black,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.NameplatePalette {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { NameplatePalette.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { NameplatePalette.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { NameplatePalette.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.NewMemberActionType {
+    View,
+    Talk,
+    Unrecognized { value: i64 },
+}
+
+pub fn NewMemberActionType.code(x: NewMemberActionType) -> i64 {
+    match x {
+        .View => 0,
+        .Talk => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn NewMemberActionType.from_code(value: i64) -> NewMemberActionType {
+    match value {
+        0 => .View,
+        1 => .Talk,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.NewMemberActionType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { NewMemberActionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { NewMemberActionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { NewMemberActionType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.OAuth2Scope {
+    Identify,
+    Email,
+    Connections,
+    Guilds,
+    GuildsJoin,
+    GuildsMembersRead,
+    GdmJoin,
+    Bot,
+    Rpc,
+    RpcNotificationsRead,
+    RpcVoiceRead,
+    RpcVoiceWrite,
+    RpcVideoRead,
+    RpcVideoWrite,
+    RpcScreenshareRead,
+    RpcScreenshareWrite,
+    RpcActivitiesWrite,
+    WebhookIncoming,
+    MessagesRead,
+    ApplicationsBuildsUpload,
+    ApplicationsBuildsRead,
+    ApplicationsCommands,
+    ApplicationsCommandsPermissionsUpdate,
+    ApplicationsCommandsUpdate,
+    ApplicationsStoreUpdate,
+    ApplicationsEntitlements,
+    ActivitiesRead,
+    ActivitiesWrite,
+    ActivitiesInvitesWrite,
+    RelationshipsRead,
+    Voice,
+    DmChannelsRead,
+    RoleConnectionsWrite,
+    Openid,
+    Unrecognized { value: str },
+}
+
+pub fn OAuth2Scope.code(x: OAuth2Scope) -> str {
+    match x {
+        .Identify => "identify",
+        .Email => "email",
+        .Connections => "connections",
+        .Guilds => "guilds",
+        .GuildsJoin => "guilds.join",
+        .GuildsMembersRead => "guilds.members.read",
+        .GdmJoin => "gdm.join",
+        .Bot => "bot",
+        .Rpc => "rpc",
+        .RpcNotificationsRead => "rpc.notifications.read",
+        .RpcVoiceRead => "rpc.voice.read",
+        .RpcVoiceWrite => "rpc.voice.write",
+        .RpcVideoRead => "rpc.video.read",
+        .RpcVideoWrite => "rpc.video.write",
+        .RpcScreenshareRead => "rpc.screenshare.read",
+        .RpcScreenshareWrite => "rpc.screenshare.write",
+        .RpcActivitiesWrite => "rpc.activities.write",
+        .WebhookIncoming => "webhook.incoming",
+        .MessagesRead => "messages.read",
+        .ApplicationsBuildsUpload => "applications.builds.upload",
+        .ApplicationsBuildsRead => "applications.builds.read",
+        .ApplicationsCommands => "applications.commands",
+        .ApplicationsCommandsPermissionsUpdate => "applications.commands.permissions.update",
+        .ApplicationsCommandsUpdate => "applications.commands.update",
+        .ApplicationsStoreUpdate => "applications.store.update",
+        .ApplicationsEntitlements => "applications.entitlements",
+        .ActivitiesRead => "activities.read",
+        .ActivitiesWrite => "activities.write",
+        .ActivitiesInvitesWrite => "activities.invites.write",
+        .RelationshipsRead => "relationships.read",
+        .Voice => "voice",
+        .DmChannelsRead => "dm_channels.read",
+        .RoleConnectionsWrite => "role_connections.write",
+        .Openid => "openid",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn OAuth2Scope.from_code(value: str) -> OAuth2Scope {
+    match value {
+        "identify" => .Identify,
+        "email" => .Email,
+        "connections" => .Connections,
+        "guilds" => .Guilds,
+        "guilds.join" => .GuildsJoin,
+        "guilds.members.read" => .GuildsMembersRead,
+        "gdm.join" => .GdmJoin,
+        "bot" => .Bot,
+        "rpc" => .Rpc,
+        "rpc.notifications.read" => .RpcNotificationsRead,
+        "rpc.voice.read" => .RpcVoiceRead,
+        "rpc.voice.write" => .RpcVoiceWrite,
+        "rpc.video.read" => .RpcVideoRead,
+        "rpc.video.write" => .RpcVideoWrite,
+        "rpc.screenshare.read" => .RpcScreenshareRead,
+        "rpc.screenshare.write" => .RpcScreenshareWrite,
+        "rpc.activities.write" => .RpcActivitiesWrite,
+        "webhook.incoming" => .WebhookIncoming,
+        "messages.read" => .MessagesRead,
+        "applications.builds.upload" => .ApplicationsBuildsUpload,
+        "applications.builds.read" => .ApplicationsBuildsRead,
+        "applications.commands" => .ApplicationsCommands,
+        "applications.commands.permissions.update" => .ApplicationsCommandsPermissionsUpdate,
+        "applications.commands.update" => .ApplicationsCommandsUpdate,
+        "applications.store.update" => .ApplicationsStoreUpdate,
+        "applications.entitlements" => .ApplicationsEntitlements,
+        "activities.read" => .ActivitiesRead,
+        "activities.write" => .ActivitiesWrite,
+        "activities.invites.write" => .ActivitiesInvitesWrite,
+        "relationships.read" => .RelationshipsRead,
+        "voice" => .Voice,
+        "dm_channels.read" => .DmChannelsRead,
+        "role_connections.write" => .RoleConnectionsWrite,
+        "openid" => .Openid,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.OAuth2Scope {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { OAuth2Scope.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { OAuth2Scope.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { OAuth2Scope.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.OnboardingPromptType {
+    MultipleChoice,
+    Dropdown,
+    Unrecognized { value: i64 },
+}
+
+pub fn OnboardingPromptType.code(x: OnboardingPromptType) -> i64 {
+    match x {
+        .MultipleChoice => 0,
+        .Dropdown => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn OnboardingPromptType.from_code(value: i64) -> OnboardingPromptType {
+    match value {
+        0 => .MultipleChoice,
+        1 => .Dropdown,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.OnboardingPromptType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { OnboardingPromptType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { OnboardingPromptType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { OnboardingPromptType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.PermissionOverwriteType {
+    Role,
+    Member,
+    Unrecognized { value: i64 },
+}
+
+pub fn PermissionOverwriteType.code(x: PermissionOverwriteType) -> i64 {
+    match x {
+        .Role => 0,
+        .Member => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn PermissionOverwriteType.from_code(value: i64) -> PermissionOverwriteType {
+    match value {
+        0 => .Role,
+        1 => .Member,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.PermissionOverwriteType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PermissionOverwriteType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PermissionOverwriteType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { PermissionOverwriteType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.PollLayoutType {
+    Default,
+    Unrecognized { value: i64 },
+}
+
+pub fn PollLayoutType.code(x: PollLayoutType) -> i64 {
+    match x {
+        .Default => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn PollLayoutType.from_code(value: i64) -> PollLayoutType {
+    match value {
+        1 => .Default,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.PollLayoutType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PollLayoutType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PollLayoutType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { PollLayoutType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.PremiumGuildTier {
+    None,
+    Tier1,
+    Tier2,
+    Tier3,
+    Unrecognized { value: i64 },
+}
+
+pub fn PremiumGuildTier.code(x: PremiumGuildTier) -> i64 {
+    match x {
+        .None => 0,
+        .Tier1 => 1,
+        .Tier2 => 2,
+        .Tier3 => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn PremiumGuildTier.from_code(value: i64) -> PremiumGuildTier {
+    match value {
+        0 => .None,
+        1 => .Tier1,
+        2 => .Tier2,
+        3 => .Tier3,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.PremiumGuildTier {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PremiumGuildTier.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PremiumGuildTier.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { PremiumGuildTier.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.PremiumType {
+    None,
+    Tier1,
+    Tier2,
+    Tier0,
+    Unrecognized { value: i64 },
+}
+
+pub fn PremiumType.code(x: PremiumType) -> i64 {
+    match x {
+        .None => 0,
+        .Tier1 => 1,
+        .Tier2 => 2,
+        .Tier0 => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn PremiumType.from_code(value: i64) -> PremiumType {
+    match value {
+        0 => .None,
+        1 => .Tier1,
+        2 => .Tier2,
+        3 => .Tier0,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.PremiumType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PremiumType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PremiumType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { PremiumType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.PurchaseType {
+    GuildProduct,
+    Unrecognized { value: i64 },
+}
+
+pub fn PurchaseType.code(x: PurchaseType) -> i64 {
+    match x {
+        .GuildProduct => 0,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn PurchaseType.from_code(value: i64) -> PurchaseType {
+    match value {
+        0 => .GuildProduct,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.PurchaseType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PurchaseType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PurchaseType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { PurchaseType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ReactionType {
+    Normal,
+    Burst,
+    Unrecognized { value: i64 },
+}
+
+pub fn ReactionType.code(x: ReactionType) -> i64 {
+    match x {
+        .Normal => 0,
+        .Burst => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ReactionType.from_code(value: i64) -> ReactionType {
+    match value {
+        0 => .Normal,
+        1 => .Burst,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ReactionType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ReactionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ReactionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ReactionType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.RecurrenceRuleFrequency {
+    Daily,
+    Weekly,
+    Monthly,
+    Yearly,
+    Unrecognized { value: i64 },
+}
+
+pub fn RecurrenceRuleFrequency.code(x: RecurrenceRuleFrequency) -> i64 {
+    match x {
+        .Daily => 3,
+        .Weekly => 2,
+        .Monthly => 1,
+        .Yearly => 0,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn RecurrenceRuleFrequency.from_code(value: i64) -> RecurrenceRuleFrequency {
+    match value {
+        3 => .Daily,
+        2 => .Weekly,
+        1 => .Monthly,
+        0 => .Yearly,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.RecurrenceRuleFrequency {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { RecurrenceRuleFrequency.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { RecurrenceRuleFrequency.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { RecurrenceRuleFrequency.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.RecurrenceRuleMonth {
+    January,
+    February,
+    March,
+    April,
+    May,
+    June,
+    July,
+    August,
+    September,
+    October,
+    November,
+    December,
+    Unrecognized { value: i64 },
+}
+
+pub fn RecurrenceRuleMonth.code(x: RecurrenceRuleMonth) -> i64 {
+    match x {
+        .January => 1,
+        .February => 2,
+        .March => 3,
+        .April => 4,
+        .May => 5,
+        .June => 6,
+        .July => 7,
+        .August => 8,
+        .September => 9,
+        .October => 10,
+        .November => 11,
+        .December => 12,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn RecurrenceRuleMonth.from_code(value: i64) -> RecurrenceRuleMonth {
+    match value {
+        1 => .January,
+        2 => .February,
+        3 => .March,
+        4 => .April,
+        5 => .May,
+        6 => .June,
+        7 => .July,
+        8 => .August,
+        9 => .September,
+        10 => .October,
+        11 => .November,
+        12 => .December,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.RecurrenceRuleMonth {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { RecurrenceRuleMonth.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { RecurrenceRuleMonth.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { RecurrenceRuleMonth.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.RecurrenceRuleWeekday {
+    Monday,
+    Tuesday,
+    Wednesday,
+    Thursday,
+    Friday,
+    Saturday,
+    Sunday,
+    Unrecognized { value: i64 },
+}
+
+pub fn RecurrenceRuleWeekday.code(x: RecurrenceRuleWeekday) -> i64 {
+    match x {
+        .Monday => 0,
+        .Tuesday => 1,
+        .Wednesday => 2,
+        .Thursday => 3,
+        .Friday => 4,
+        .Saturday => 5,
+        .Sunday => 6,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn RecurrenceRuleWeekday.from_code(value: i64) -> RecurrenceRuleWeekday {
+    match value {
+        0 => .Monday,
+        1 => .Tuesday,
+        2 => .Wednesday,
+        3 => .Thursday,
+        4 => .Friday,
+        5 => .Saturday,
+        6 => .Sunday,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.RecurrenceRuleWeekday {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { RecurrenceRuleWeekday.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { RecurrenceRuleWeekday.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { RecurrenceRuleWeekday.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.SKUIneligibilityReason {
+    Other,
+    OwnsSkuOrBundleComponent,
+    PlatformRestriction,
+    Unrecognized { value: i64 },
+}
+
+pub fn SKUIneligibilityReason.code(x: SKUIneligibilityReason) -> i64 {
+    match x {
+        .Other => 0,
+        .OwnsSkuOrBundleComponent => 1,
+        .PlatformRestriction => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn SKUIneligibilityReason.from_code(value: i64) -> SKUIneligibilityReason {
+    match value {
+        0 => .Other,
+        1 => .OwnsSkuOrBundleComponent,
+        2 => .PlatformRestriction,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.SKUIneligibilityReason {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SKUIneligibilityReason.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SKUIneligibilityReason.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { SKUIneligibilityReason.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.SearchableEmbedType {
+    Image,
+    Video,
+    Gifv,
+    Sound,
+    Article,
+    Unrecognized { value: str },
+}
+
+pub fn SearchableEmbedType.code(x: SearchableEmbedType) -> str {
+    match x {
+        .Image => "image",
+        .Video => "video",
+        .Gifv => "gif",
+        .Sound => "sound",
+        .Article => "article",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn SearchableEmbedType.from_code(value: str) -> SearchableEmbedType {
+    match value {
+        "image" => .Image,
+        "video" => .Video,
+        "gif" => .Gifv,
+        "sound" => .Sound,
+        "article" => .Article,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.SearchableEmbedType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SearchableEmbedType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SearchableEmbedType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { SearchableEmbedType.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.SelectDefaultValueType {
+    User,
+    Role,
+    Channel,
+    Unrecognized { value: str },
+}
+
+pub fn SelectDefaultValueType.code(x: SelectDefaultValueType) -> str {
+    match x {
+        .User => "user",
+        .Role => "role",
+        .Channel => "channel",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn SelectDefaultValueType.from_code(value: str) -> SelectDefaultValueType {
+    match value {
+        "user" => .User,
+        "role" => .Role,
+        "channel" => .Channel,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.SelectDefaultValueType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SelectDefaultValueType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SelectDefaultValueType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { SelectDefaultValueType.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.SeparatorSpacing {
+    Small,
+    Large,
+    Unrecognized { value: i64 },
+}
+
+pub fn SeparatorSpacing.code(x: SeparatorSpacing) -> i64 {
+    match x {
+        .Small => 1,
+        .Large => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn SeparatorSpacing.from_code(value: i64) -> SeparatorSpacing {
+    match value {
+        1 => .Small,
+        2 => .Large,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.SeparatorSpacing {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SeparatorSpacing.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SeparatorSpacing.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { SeparatorSpacing.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.SkuType {
+    Durable,
+    Consumable,
+    Subscription,
+    SubscriptionGroup,
+    Unrecognized { value: i64 },
+}
+
+pub fn SkuType.code(x: SkuType) -> i64 {
+    match x {
+        .Durable => 2,
+        .Consumable => 3,
+        .Subscription => 5,
+        .SubscriptionGroup => 6,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn SkuType.from_code(value: i64) -> SkuType {
+    match value {
+        2 => .Durable,
+        3 => .Consumable,
+        5 => .Subscription,
+        6 => .SubscriptionGroup,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.SkuType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SkuType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SkuType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { SkuType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.SortingMode {
+    Relevance,
+    Timestamp,
+    Unrecognized { value: str },
+}
+
+pub fn SortingMode.code(x: SortingMode) -> str {
+    match x {
+        .Relevance => "relevance",
+        .Timestamp => "timestamp",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn SortingMode.from_code(value: str) -> SortingMode {
+    match value {
+        "relevance" => .Relevance,
+        "timestamp" => .Timestamp,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.SortingMode {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SortingMode.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SortingMode.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { SortingMode.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.SortingOrder {
+    Asc,
+    Desc,
+    Unrecognized { value: str },
+}
+
+pub fn SortingOrder.code(x: SortingOrder) -> str {
+    match x {
+        .Asc => "asc",
+        .Desc => "desc",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn SortingOrder.from_code(value: str) -> SortingOrder {
+    match value {
+        "asc" => .Asc,
+        "desc" => .Desc,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.SortingOrder {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SortingOrder.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SortingOrder.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { SortingOrder.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.StageInstancePrivacyLevel {
+    Public,
+    GuildOnly,
+    Unrecognized { value: i64 },
+}
+
+pub fn StageInstancePrivacyLevel.code(x: StageInstancePrivacyLevel) -> i64 {
+    match x {
+        .Public => 1,
+        .GuildOnly => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn StageInstancePrivacyLevel.from_code(value: i64) -> StageInstancePrivacyLevel {
+    match value {
+        1 => .Public,
+        2 => .GuildOnly,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.StageInstancePrivacyLevel {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StageInstancePrivacyLevel.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StageInstancePrivacyLevel.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { StageInstancePrivacyLevel.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.StickerFormatType {
+    Png,
+    Apng,
+    Lottie,
+    Gif,
+    Unrecognized { value: i64 },
+}
+
+pub fn StickerFormatType.code(x: StickerFormatType) -> i64 {
+    match x {
+        .Png => 1,
+        .Apng => 2,
+        .Lottie => 3,
+        .Gif => 4,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn StickerFormatType.from_code(value: i64) -> StickerFormatType {
+    match value {
+        1 => .Png,
+        2 => .Apng,
+        3 => .Lottie,
+        4 => .Gif,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.StickerFormatType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StickerFormatType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StickerFormatType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { StickerFormatType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.StickerType {
+    Standard,
+    Guild,
+    Unrecognized { value: i64 },
+}
+
+pub fn StickerType.code(x: StickerType) -> i64 {
+    match x {
+        .Standard => 1,
+        .Guild => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn StickerType.from_code(value: i64) -> StickerType {
+    match value {
+        1 => .Standard,
+        2 => .Guild,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.StickerType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StickerType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StickerType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { StickerType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.SubscriptionStatus {
+    Active,
+    Inactive,
+    Ending,
+    Unrecognized { value: i64 },
+}
+
+pub fn SubscriptionStatus.code(x: SubscriptionStatus) -> i64 {
+    match x {
+        .Active => 0,
+        .Inactive => 1,
+        .Ending => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn SubscriptionStatus.from_code(value: i64) -> SubscriptionStatus {
+    match value {
+        0 => .Active,
+        1 => .Inactive,
+        2 => .Ending,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.SubscriptionStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SubscriptionStatus.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SubscriptionStatus.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { SubscriptionStatus.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.TargetUsersJobState {
+    Unspecified,
+    Processing,
+    Completed,
+    Failed,
+    Unrecognized { value: i64 },
+}
+
+pub fn TargetUsersJobState.code(x: TargetUsersJobState) -> i64 {
+    match x {
+        .Unspecified => 0,
+        .Processing => 1,
+        .Completed => 2,
+        .Failed => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn TargetUsersJobState.from_code(value: i64) -> TargetUsersJobState {
+    match value {
+        0 => .Unspecified,
+        1 => .Processing,
+        2 => .Completed,
+        3 => .Failed,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.TargetUsersJobState {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { TargetUsersJobState.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { TargetUsersJobState.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { TargetUsersJobState.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.TeamMemberRole {
+    Admin,
+    Developer,
+    ReadOnly,
+    Unrecognized { value: str },
+}
+
+pub fn TeamMemberRole.code(x: TeamMemberRole) -> str {
+    match x {
+        .Admin => "admin",
+        .Developer => "developer",
+        .ReadOnly => "read_only",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn TeamMemberRole.from_code(value: str) -> TeamMemberRole {
+    match value {
+        "admin" => .Admin,
+        "developer" => .Developer,
+        "read_only" => .ReadOnly,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.TeamMemberRole {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { TeamMemberRole.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { TeamMemberRole.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { TeamMemberRole.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.TeamMembershipState {
+    Invited,
+    Accepted,
+    Unrecognized { value: i64 },
+}
+
+pub fn TeamMembershipState.code(x: TeamMembershipState) -> i64 {
+    match x {
+        .Invited => 1,
+        .Accepted => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn TeamMembershipState.from_code(value: i64) -> TeamMembershipState {
+    match value {
+        1 => .Invited,
+        2 => .Accepted,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.TeamMembershipState {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { TeamMembershipState.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { TeamMembershipState.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { TeamMembershipState.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.TextInputStyle {
+    Short,
+    Paragraph,
+    Unrecognized { value: i64 },
+}
+
+pub fn TextInputStyle.code(x: TextInputStyle) -> i64 {
+    match x {
+        .Short => 1,
+        .Paragraph => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn TextInputStyle.from_code(value: i64) -> TextInputStyle {
+    match value {
+        1 => .Short,
+        2 => .Paragraph,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.TextInputStyle {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { TextInputStyle.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { TextInputStyle.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { TextInputStyle.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ThreadAutoArchiveDuration {
+    OneHour,
+    OneDay,
+    ThreeDay,
+    SevenDay,
+    Unrecognized { value: i64 },
+}
+
+pub fn ThreadAutoArchiveDuration.code(x: ThreadAutoArchiveDuration) -> i64 {
+    match x {
+        .OneHour => 60,
+        .OneDay => 1440,
+        .ThreeDay => 4320,
+        .SevenDay => 10080,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ThreadAutoArchiveDuration.from_code(value: i64) -> ThreadAutoArchiveDuration {
+    match value {
+        60 => .OneHour,
+        1440 => .OneDay,
+        4320 => .ThreeDay,
+        10080 => .SevenDay,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ThreadAutoArchiveDuration {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ThreadAutoArchiveDuration.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ThreadAutoArchiveDuration.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ThreadAutoArchiveDuration.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.ThreadSearchTagSetting {
+    MatchAll,
+    MatchSome,
+    Unrecognized { value: str },
+}
+
+pub fn ThreadSearchTagSetting.code(x: ThreadSearchTagSetting) -> str {
+    match x {
+        .MatchAll => "match_all",
+        .MatchSome => "match_some",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn ThreadSearchTagSetting.from_code(value: str) -> ThreadSearchTagSetting {
+    match value {
+        "match_all" => .MatchAll,
+        "match_some" => .MatchSome,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.ThreadSearchTagSetting {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ThreadSearchTagSetting.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ThreadSearchTagSetting.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ThreadSearchTagSetting.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ThreadSortOrder {
+    LatestActivity,
+    CreationDate,
+    Unrecognized { value: i64 },
+}
+
+pub fn ThreadSortOrder.code(x: ThreadSortOrder) -> i64 {
+    match x {
+        .LatestActivity => 0,
+        .CreationDate => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ThreadSortOrder.from_code(value: i64) -> ThreadSortOrder {
+    match value {
+        0 => .LatestActivity,
+        1 => .CreationDate,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ThreadSortOrder {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ThreadSortOrder.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ThreadSortOrder.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ThreadSortOrder.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.ThreadSortingMode {
+    Relevance,
+    CreationTime,
+    LastMessageTime,
+    ArchiveTime,
+    Unrecognized { value: str },
+}
+
+pub fn ThreadSortingMode.code(x: ThreadSortingMode) -> str {
+    match x {
+        .Relevance => "relevance",
+        .CreationTime => "creation_time",
+        .LastMessageTime => "last_message_time",
+        .ArchiveTime => "archive_time",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn ThreadSortingMode.from_code(value: str) -> ThreadSortingMode {
+    match value {
+        "relevance" => .Relevance,
+        "creation_time" => .CreationTime,
+        "last_message_time" => .LastMessageTime,
+        "archive_time" => .ArchiveTime,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.ThreadSortingMode {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ThreadSortingMode.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ThreadSortingMode.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ThreadSortingMode.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ThumbnailSize {
+    LargeResponsive,
+    Large,
+    MediumResponsive,
+    Medium,
+    Small,
+    Unrecognized { value: i64 },
+}
+
+pub fn ThumbnailSize.code(x: ThumbnailSize) -> i64 {
+    match x {
+        .LargeResponsive => 0,
+        .Large => 1,
+        .MediumResponsive => 2,
+        .Medium => 3,
+        .Small => 4,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ThumbnailSize.from_code(value: i64) -> ThumbnailSize {
+    match value {
+        0 => .LargeResponsive,
+        1 => .Large,
+        2 => .MediumResponsive,
+        3 => .Medium,
+        4 => .Small,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ThumbnailSize {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ThumbnailSize.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ThumbnailSize.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ThumbnailSize.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.UserNotificationSettings {
+    AllMessages,
+    OnlyMentions,
+    Unrecognized { value: i64 },
+}
+
+pub fn UserNotificationSettings.code(x: UserNotificationSettings) -> i64 {
+    match x {
+        .AllMessages => 0,
+        .OnlyMentions => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn UserNotificationSettings.from_code(value: i64) -> UserNotificationSettings {
+    match value {
+        0 => .AllMessages,
+        1 => .OnlyMentions,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.UserNotificationSettings {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { UserNotificationSettings.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { UserNotificationSettings.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { UserNotificationSettings.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.VerificationLevel {
+    None,
+    Low,
+    Medium,
+    High,
+    VeryHigh,
+    Unrecognized { value: i64 },
+}
+
+pub fn VerificationLevel.code(x: VerificationLevel) -> i64 {
+    match x {
+        .None => 0,
+        .Low => 1,
+        .Medium => 2,
+        .High => 3,
+        .VeryHigh => 4,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn VerificationLevel.from_code(value: i64) -> VerificationLevel {
+    match value {
+        0 => .None,
+        1 => .Low,
+        2 => .Medium,
+        3 => .High,
+        4 => .VeryHigh,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.VerificationLevel {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { VerificationLevel.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { VerificationLevel.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { VerificationLevel.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.VideoQualityMode {
+    Auto,
+    Full,
+    Unrecognized { value: i64 },
+}
+
+pub fn VideoQualityMode.code(x: VideoQualityMode) -> i64 {
+    match x {
+        .Auto => 1,
+        .Full => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn VideoQualityMode.from_code(value: i64) -> VideoQualityMode {
+    match value {
+        1 => .Auto,
+        2 => .Full,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.VideoQualityMode {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { VideoQualityMode.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { VideoQualityMode.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { VideoQualityMode.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.WebhookType {
+    GuildIncoming,
+    ChannelFollower,
+    ApplicationIncoming,
+    Unrecognized { value: i64 },
+}
+
+pub fn WebhookType.code(x: WebhookType) -> i64 {
+    match x {
+        .GuildIncoming => 1,
+        .ChannelFollower => 2,
+        .ApplicationIncoming => 3,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn WebhookType.from_code(value: i64) -> WebhookType {
+    match value {
+        1 => .GuildIncoming,
+        2 => .ChannelFollower,
+        3 => .ApplicationIncoming,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.WebhookType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { WebhookType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { WebhookType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { WebhookType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.WidgetUserDiscriminator {
+    Zeroes,
+    Unrecognized { value: str },
+}
+
+pub fn WidgetUserDiscriminator.code(x: WidgetUserDiscriminator) -> str {
+    match x {
+        .Zeroes => "0000",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn WidgetUserDiscriminator.from_code(value: str) -> WidgetUserDiscriminator {
+    match value {
+        "0000" => .Zeroes,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.WidgetUserDiscriminator {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { WidgetUserDiscriminator.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { WidgetUserDiscriminator.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { WidgetUserDiscriminator.from_code(std.Json.absent<str>()?) }
+}

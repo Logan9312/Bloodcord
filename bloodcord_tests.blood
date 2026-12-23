@@ -4,7 +4,7 @@ priv fn local_config(listener: std.os.Fd) -> Config needs { std.sys.Net } fails 
     let port = std.sys.Net.local_port(listener)?
     Config {
         token: "test-token",
-        intents: 5,
+        intents: [.Guilds, .GuildModeration],
         api_url: "http://127.0.0.1:$port/api/v10",
         gateway_url: "ws://127.0.0.1:$port/?v=10&encoding=json",
     }
@@ -14,7 +14,7 @@ priv fn play(listener: std.os.Fd, script: FakeDiscordScript, handle: |Event| -> 
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks, std.Log, Gateway } {
     scope {
         let server = fork { fake_discord_serve(listener, script, 10_000) }
-        let ended: Option<GatewayError> = try { bloodcord.run(handle)?; .None } catch { err => .Some(err) }
+        let ended: Option<GatewayError> = try { run_with([], handle)?; .None } catch { err => .Some(err) }
         (std.tasks.Task.join_ok(move server), ended)
     }
 }
@@ -208,9 +208,9 @@ test "a refused reply reports Discord's error and the bot keeps running" {
     }
 }
 
-test "interactions of other types keep their JSON" {
-    let json = r#"{"id":"1","application_id":"2","type":3,"token":"t","data":{"custom_id":"yes"}}"#
-    assert Interaction.from_json_str(json)?.data == .Unknown { type: .MessageComponent, json: r#"{"custom_id":"yes"}"# }
+test "a component interaction is read" {
+    let json = r#"{"id":"1","application_id":"2","type":3,"token":"t","data":{"custom_id":"yes","component_type":2}}"#
+    assert Interaction.from_json_str(json)?.data == .MessageComponent(MessageComponentData { custom_id: "yes", component_type: .Button })
 }
 
 test "an interaction without an id is malformed, not id 0" {
@@ -236,7 +236,7 @@ test "a bot that is waiting to reconnect can still be stopped" {
         provide { bloodcord.Live(Config { token: "test-token", gateway_url: "ws://127.0.0.1:1/" }) } {
             let started = std.sys.Clock.now()
             let stopped = race {
-                { let _ = try bloodcord.run { _event => Result<(), ApiError>.Ok(()) }; false },
+                { let _ = try run_with([]) { _event => Result<(), ApiError>.Ok(()) }; false },
                 { std.tasks.sleep(std.time.millis(200))?; true },
             }
             assert stopped

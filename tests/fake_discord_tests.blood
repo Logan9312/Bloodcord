@@ -1,7 +1,7 @@
 namespace bloodcord
 
-const READY: str = r#"{"v":10,"user":{"id":"1000","username":"pingbot","global_name":null,"bot":true},"guilds":[],"session_id":"session","resume_gateway_url":"RESUME_URL","application":{"id":"2000","flags":0}}"#
-const PING_COMMAND: str = r#"{"id":"3000","application_id":"2000","type":2,"token":"interaction-token","version":1,"guild_id":"4000","channel_id":"5000","data":{"id":"6000","name":"ping","type":1},"member":{"user":{"id":"7000","username":"ada"},"roles":[]}}"#
+const READY: str = r#"{"v":10,"user":{"id":"1000","username":"pingbot","discriminator":"0","global_name":null,"bot":true},"guilds":[],"session_id":"session","resume_gateway_url":"RESUME_URL","application":{"id":"2000","flags":0}}"#
+const PING_COMMAND: str = r#"{"id":"3000","application_id":"2000","type":2,"token":"interaction-token","version":1,"guild_id":"4000","channel_id":"5000","data":{"id":"6000","name":"ping","type":1},"member":{"user":{"id":"7000","username":"ada","discriminator":"0"},"roles":[]}}"#
 
 @derive(Eq, std.Show)
 enum Interruption { IgnoreHeartbeats, AskToReconnect, Drop, Close { code: u16 }, EndSession }
@@ -128,7 +128,7 @@ fn answer_setup(mut sock: http.Socket, mut log: FakeDiscordLog) -> Option<str>
         respond(mut sock, 200, r#"{"url":"wss://gateway.discord.gg","shards":1,"session_start_limit":{"total":1000,"remaining":1000,"reset_after":0,"max_concurrency":1}}"#)?
         return .None
     }
-    respond(mut sock, 200, if call.path.ends_with("/applications/@me") { r#"{"id":"2000","name":"pingbot"}"# } else { "[]" })?
+    respond(mut sock, 200, if call.path.ends_with("/applications/@me") { r#"{"id":"2000","name":"pingbot","description":"","flags":0,"flags_new":"0","verify_key":"key"}"# } else { "[]" })?
     log.setup.push(call)
     .None
 }

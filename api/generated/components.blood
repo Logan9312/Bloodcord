@@ -1,0 +1,160 @@
+namespace bloodcord
+
+@derive(Eq, std.Show)
+pub enum bloodcord.Component {
+    ActionRow(ActionRow),
+    Button(Button),
+    StringSelect(StringSelect),
+    TextInput(TextInput),
+    UserSelect(UserSelect),
+    RoleSelect(RoleSelect),
+    MentionableSelect(MentionableSelect),
+    ChannelSelect(ChannelSelect),
+    Section(Section),
+    TextDisplay(TextDisplay),
+    MediaGallery(MediaGallery),
+    FileComponent(FileComponent),
+    Separator(Separator),
+    Container(Container),
+    Label(Label),
+    Collapsible(Collapsible),
+    OverflowMenu(OverflowMenu),
+    MenuActionItem(MenuActionItem),
+    Unrecognized { json: str },
+}
+
+impl std.Json for bloodcord.Component {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .ActionRow(component) => std.Json.to_json(component, mut out, mut at),
+            .Button(component) => std.Json.to_json(component, mut out, mut at),
+            .StringSelect(component) => std.Json.to_json(component, mut out, mut at),
+            .TextInput(component) => std.Json.to_json(component, mut out, mut at),
+            .UserSelect(component) => std.Json.to_json(component, mut out, mut at),
+            .RoleSelect(component) => std.Json.to_json(component, mut out, mut at),
+            .MentionableSelect(component) => std.Json.to_json(component, mut out, mut at),
+            .ChannelSelect(component) => std.Json.to_json(component, mut out, mut at),
+            .Section(component) => std.Json.to_json(component, mut out, mut at),
+            .TextDisplay(component) => std.Json.to_json(component, mut out, mut at),
+            .MediaGallery(component) => std.Json.to_json(component, mut out, mut at),
+            .FileComponent(component) => std.Json.to_json(component, mut out, mut at),
+            .Separator(component) => std.Json.to_json(component, mut out, mut at),
+            .Container(component) => std.Json.to_json(component, mut out, mut at),
+            .Label(component) => std.Json.to_json(component, mut out, mut at),
+            .Collapsible(component) => std.Json.to_json(component, mut out, mut at),
+            .OverflowMenu(component) => std.Json.to_json(component, mut out, mut at),
+            .MenuActionItem(component) => std.Json.to_json(component, mut out, mut at),
+            .Unrecognized(json) => std.json.put_raw_or_null(mut out, mut at, json),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let (type, json, end) = component_at(bytes, at)?
+        match type {
+            1 => .ActionRow(std.Json.from_json_at<ActionRow>(bytes, mut at, depth + 1)?),
+            2 => .Button(std.Json.from_json_at<Button>(bytes, mut at, depth + 1)?),
+            3 => .StringSelect(std.Json.from_json_at<StringSelect>(bytes, mut at, depth + 1)?),
+            4 => .TextInput(std.Json.from_json_at<TextInput>(bytes, mut at, depth + 1)?),
+            5 => .UserSelect(std.Json.from_json_at<UserSelect>(bytes, mut at, depth + 1)?),
+            6 => .RoleSelect(std.Json.from_json_at<RoleSelect>(bytes, mut at, depth + 1)?),
+            7 => .MentionableSelect(std.Json.from_json_at<MentionableSelect>(bytes, mut at, depth + 1)?),
+            8 => .ChannelSelect(std.Json.from_json_at<ChannelSelect>(bytes, mut at, depth + 1)?),
+            9 => .Section(std.Json.from_json_at<Section>(bytes, mut at, depth + 1)?),
+            10 => .TextDisplay(std.Json.from_json_at<TextDisplay>(bytes, mut at, depth + 1)?),
+            12 => .MediaGallery(std.Json.from_json_at<MediaGallery>(bytes, mut at, depth + 1)?),
+            13 => .FileComponent(std.Json.from_json_at<FileComponent>(bytes, mut at, depth + 1)?),
+            14 => .Separator(std.Json.from_json_at<Separator>(bytes, mut at, depth + 1)?),
+            17 => .Container(std.Json.from_json_at<Container>(bytes, mut at, depth + 1)?),
+            18 => .Label(std.Json.from_json_at<Label>(bytes, mut at, depth + 1)?),
+            24 => .Collapsible(std.Json.from_json_at<Collapsible>(bytes, mut at, depth + 1)?),
+            25 => .OverflowMenu(std.Json.from_json_at<OverflowMenu>(bytes, mut at, depth + 1)?),
+            26 => .MenuActionItem(std.Json.from_json_at<MenuActionItem>(bytes, mut at, depth + 1)?),
+            _ => { at = end; .Unrecognized(json) },
+        }
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "component", found: .Missing } }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.LabelComponent {
+    StringSelect(StringSelect),
+    TextInput(TextInput),
+    UserSelect(UserSelect),
+    RoleSelect(RoleSelect),
+    MentionableSelect(MentionableSelect),
+    ChannelSelect(ChannelSelect),
+    FileUpload(FileUpload),
+    RadioGroup(RadioGroup),
+    CheckboxGroup(CheckboxGroup),
+    Checkbox(Checkbox),
+    ColorPicker(ColorPicker),
+    Unrecognized { json: str },
+}
+
+impl std.Json for bloodcord.LabelComponent {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .StringSelect(component) => std.Json.to_json(component, mut out, mut at),
+            .TextInput(component) => std.Json.to_json(component, mut out, mut at),
+            .UserSelect(component) => std.Json.to_json(component, mut out, mut at),
+            .RoleSelect(component) => std.Json.to_json(component, mut out, mut at),
+            .MentionableSelect(component) => std.Json.to_json(component, mut out, mut at),
+            .ChannelSelect(component) => std.Json.to_json(component, mut out, mut at),
+            .FileUpload(component) => std.Json.to_json(component, mut out, mut at),
+            .RadioGroup(component) => std.Json.to_json(component, mut out, mut at),
+            .CheckboxGroup(component) => std.Json.to_json(component, mut out, mut at),
+            .Checkbox(component) => std.Json.to_json(component, mut out, mut at),
+            .ColorPicker(component) => std.Json.to_json(component, mut out, mut at),
+            .Unrecognized(json) => std.json.put_raw_or_null(mut out, mut at, json),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let (type, json, end) = component_at(bytes, at)?
+        match type {
+            3 => .StringSelect(std.Json.from_json_at<StringSelect>(bytes, mut at, depth + 1)?),
+            4 => .TextInput(std.Json.from_json_at<TextInput>(bytes, mut at, depth + 1)?),
+            5 => .UserSelect(std.Json.from_json_at<UserSelect>(bytes, mut at, depth + 1)?),
+            6 => .RoleSelect(std.Json.from_json_at<RoleSelect>(bytes, mut at, depth + 1)?),
+            7 => .MentionableSelect(std.Json.from_json_at<MentionableSelect>(bytes, mut at, depth + 1)?),
+            8 => .ChannelSelect(std.Json.from_json_at<ChannelSelect>(bytes, mut at, depth + 1)?),
+            19 => .FileUpload(std.Json.from_json_at<FileUpload>(bytes, mut at, depth + 1)?),
+            21 => .RadioGroup(std.Json.from_json_at<RadioGroup>(bytes, mut at, depth + 1)?),
+            22 => .CheckboxGroup(std.Json.from_json_at<CheckboxGroup>(bytes, mut at, depth + 1)?),
+            23 => .Checkbox(std.Json.from_json_at<Checkbox>(bytes, mut at, depth + 1)?),
+            28 => .ColorPicker(std.Json.from_json_at<ColorPicker>(bytes, mut at, depth + 1)?),
+            _ => { at = end; .Unrecognized(json) },
+        }
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "component", found: .Missing } }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.SectionAccessory {
+    Button(Button),
+    Thumbnail(Thumbnail),
+    OverflowMenu(OverflowMenu),
+    Unrecognized { json: str },
+}
+
+impl std.Json for bloodcord.SectionAccessory {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Button(component) => std.Json.to_json(component, mut out, mut at),
+            .Thumbnail(component) => std.Json.to_json(component, mut out, mut at),
+            .OverflowMenu(component) => std.Json.to_json(component, mut out, mut at),
+            .Unrecognized(json) => std.json.put_raw_or_null(mut out, mut at, json),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let (type, json, end) = component_at(bytes, at)?
+        match type {
+            2 => .Button(std.Json.from_json_at<Button>(bytes, mut at, depth + 1)?),
+            11 => .Thumbnail(std.Json.from_json_at<Thumbnail>(bytes, mut at, depth + 1)?),
+            25 => .OverflowMenu(std.Json.from_json_at<OverflowMenu>(bytes, mut at, depth + 1)?),
+            _ => { at = end; .Unrecognized(json) },
+        }
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "component", found: .Missing } }
+}

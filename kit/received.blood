@@ -1,0 +1,64 @@
+namespace bloodcord
+
+pub struct bloodcord.SlashCommand<C> {
+    pub interaction: Interaction,
+    pub options: C,
+}
+
+pub struct bloodcord.UserCommand {
+    pub interaction: Interaction,
+    pub user: User,
+    pub member: Option<GuildMember>,
+}
+
+pub struct bloodcord.MessageCommand {
+    pub interaction: Interaction,
+    pub message: Message,
+}
+
+pub struct bloodcord.ComponentUse {
+    pub interaction: Interaction,
+    pub argument: str,
+    pub values: Vec<str>,
+    pub resolved: Resolved,
+}
+
+pub struct bloodcord.ModalSubmit {
+    pub interaction: Interaction,
+    pub argument: str,
+    pub fields: Vec<SubmittedField>,
+    pub resolved: Resolved,
+}
+
+pub fn SlashCommand.reply<C>(x: SlashCommand<C>, content: str) needs { Rest } fails { ApiError } { x.interaction.reply(content)? }
+pub fn UserCommand.reply(x: UserCommand, content: str) needs { Rest } fails { ApiError } { x.interaction.reply(content)? }
+pub fn MessageCommand.reply(x: MessageCommand, content: str) needs { Rest } fails { ApiError } { x.interaction.reply(content)? }
+pub fn ComponentUse.reply(x: ComponentUse, content: str) needs { Rest } fails { ApiError } { x.interaction.reply(content)? }
+pub fn ModalSubmit.reply(x: ModalSubmit, content: str) needs { Rest } fails { ApiError } { x.interaction.reply(content)? }
+
+pub fn ModalSubmit.text(x: ModalSubmit, custom_id: str) -> str {
+    for field in x.fields {
+        if field.custom_id == custom_id && field.value is .Some(value) { return value.value.as_str() ?? "" }
+    }
+    ""
+}
+
+pub fn ModalSubmit.values(x: ModalSubmit, custom_id: str) -> Vec<str> {
+    for field in x.fields { if field.custom_id == custom_id { return field.values.clone() } }
+    []
+}
+
+priv fn submitted_fields(components: Vec<SubmittedComponent>) -> Vec<SubmittedField> {
+    let fields: Vec<SubmittedField> = []
+    for row in components {
+        if row.component is .Some(field) { fields.push(field.clone()) }
+        for field in row.components { fields.push(field.clone()) }
+    }
+    fields
+}
+
+priv fn argument_after(custom_id: str, route: str) -> Option<str> {
+    if custom_id == route { return .Some("") }
+    let prefix = "$route:"
+    if custom_id.starts_with(prefix) { .Some(custom_id[prefix.len()..].clone()) } else { .None }
+}

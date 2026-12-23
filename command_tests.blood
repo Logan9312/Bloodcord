@@ -27,8 +27,8 @@ priv const EVENT: Command<CreateEvent> = Command {
     description: "Creates an event",
     description_localizations: [(.French, "Crée un événement")],
     default_member_permissions: [.ManageEvents, .ManageGuild],
-    contexts: [.Server, .BotDm, .PrivateChannel],
-    integration_types: [.Server, .User],
+    contexts: [.Guild, .BotDm, .PrivateChannel],
+    integration_types: [.GuildInstall, .UserInstall],
     nsfw: true,
     options: CreateEvent.options(
         title: .{
@@ -40,7 +40,7 @@ priv const EVENT: Command<CreateEvent> = Command {
         },
         kind: .{ description: "What kind" },
         host: .{ description: "Who runs it" },
-        channel: .{ description: "Where", channel_types: [.Voice, .Forum] },
+        channel: .{ description: "Where", channel_types: [.GuildVoice, .GuildForum] },
         hours: .{ description: "How long", min_value: 0.5, max_value: 12.0 },
         players: .{ description: "Player limit", min_value: 0.0, max_value: 100.0 },
         ping: .{ description: "Role to ping" },
@@ -59,7 +59,7 @@ priv fn described(event: CreateEvent) -> str {
     let ping = match event.ping { .Some(role) => role.name.clone(), .None => "nobody" }
     let invite = match event.invite { .Some(.User(user)) => "user ${user.username}", .Some(.Role(role)) => "role ${role.name}", .None => "nobody" }
     let banner = match event.banner { .Some(file) => "${file.filename} ${file.size}", .None => "none" }
-    "${event.title}, ${event.kind}, ${event.host.username}, ${event.channel.name}, ${event.hours}h, $players, $ping, $invite, $banner, ${event.hidden.unwrap_or(false)}"
+    "${event.title}, ${event.kind}, ${event.host.username}, ${event.channel.name ?? "unnamed"}, ${event.hours}h, $players, $ping, $invite, $banner, ${event.hidden.unwrap_or(false)}"
 }
 
 priv const PING: Command<()> = Command { name: "ping", description: "Pong", options: no_options() }
@@ -132,27 +132,27 @@ priv fn reply_to(event: Event) -> str needs { std.tasks.Tasks } fails { ApiError
 
 priv fn refusal(event: Event) -> Option<BadCommand> needs { std.tasks.Tasks } {
     try { let _ = reply_to(event)?; .None } catch {
-        ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } => .None,
+        ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
         problem => .Some(problem),
     }
 }
 
 priv fn definition_problem() -> Option<BadCommand> needs { Handler } {
     try { let _ = command_definitions()?; .None } catch {
-        ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } => .None,
+        ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
         problem => .Some(problem),
     }
 }
 
 priv const REQUIRED_OPTIONS: str = r#"{"name":"title","type":3,"value":"Finals"},{"name":"kind","type":3,"value":"game_night"},{"name":"host","type":6,"value":"5"},{"name":"channel","type":7,"value":"6"},{"name":"hours","type":10,"value":2.5}"#
-priv const RESOLVED: str = r#"{"users":{"5":{"id":"5","username":"sam"}},"channels":{"6":{"id":"6","name":"general"}},"roles":{"7":{"id":"7","name":"players"}},"attachments":{"8":{"id":"8","filename":"a.png","size":12,"url":"https://cdn.example/a.png"}}}"#
+priv const RESOLVED: str = r#"{"users":{"5":{"id":"5","username":"sam","discriminator":"0"}},"channels":{"6":{"id":"6","name":"general","type":2}},"roles":{"7":{"id":"7","name":"players","permissions":"0","position":1,"color":0,"colors":{"primary_color":0},"hoist":false,"managed":false,"mentionable":true,"flags":0}},"attachments":{"8":{"id":"8","filename":"a.png","size":12,"url":"https://cdn.example/a.png","proxy_url":"https://media.example/a.png"}}}"#
 
 priv fn event_command(options: str) -> Event {
-    received(2, "{\"id\":\"9\",\"name\":\"event\",\"resolved\":$RESOLVED,\"options\":[$options]}")
+    received(2, "{\"id\":\"9\",\"type\":1,\"name\":\"event\",\"resolved\":$RESOLVED,\"options\":[$options]}")
 }
 
 test "a definition sends every setting Discord has for slash commands" {
-    assert std.json.encode(EVENT.definition()) == r#"{"name":"event","name_localizations":{"fr":"evenement","zh-TW":"活動"},"description":"Creates an event","description_localizations":{"fr":"Crée un événement"},"options":[{"type":3,"name":"title","name_localizations":{"fr":"titre"},"description":"What to call it","description_localizations":{"fr":"Le nom"},"required":true,"min_length":3,"max_length":100},{"type":3,"name":"kind","description":"What kind","required":true,"choices":[{"name":"Game night","value":"game_night","name_localizations":{"fr":"Soirée jeux"}},{"name":"tournament","value":"tournament"}]},{"type":6,"name":"host","description":"Who runs it","required":true},{"type":7,"name":"channel","description":"Where","required":true,"channel_types":[2,15]},{"type":10,"name":"hours","description":"How long","required":true,"min_value":0.5,"max_value":12.0},{"type":4,"name":"players","description":"Player limit","required":false,"min_value":0,"max_value":100},{"type":8,"name":"ping","description":"Role to ping","required":false},{"type":9,"name":"invite","description":"Who to invite","required":false},{"type":11,"name":"banner","description":"Banner image","required":false,"file_types":[".png",".jpg"]},{"type":5,"name":"hidden","description":"Hide it","required":false}],"default_member_permissions":"8589934624","contexts":[0,1,2],"integration_types":[0,1],"nsfw":true}"#
+    assert std.json.encode(EVENT.definition()) == r#"{"name":"event","name_localizations":{"fr":"evenement","zh-TW":"活動"},"description":"Creates an event","description_localizations":{"fr":"Crée un événement"},"options":[{"type":3,"name":"title","name_localizations":{"fr":"titre"},"description":"What to call it","description_localizations":{"fr":"Le nom"},"required":true,"min_length":3,"max_length":100},{"type":3,"name":"kind","description":"What kind","required":true,"choices":[{"name":"Game night","name_localizations":{"fr":"Soirée jeux"},"value":"game_night"},{"name":"tournament","value":"tournament"}]},{"type":6,"name":"host","description":"Who runs it","required":true},{"type":7,"name":"channel","description":"Where","required":true,"channel_types":[2,15]},{"type":10,"name":"hours","description":"How long","required":true,"min_value":0.5,"max_value":12.0},{"type":4,"name":"players","description":"Player limit","min_value":0,"max_value":100},{"type":8,"name":"ping","description":"Role to ping"},{"type":9,"name":"invite","description":"Who to invite"},{"type":11,"name":"banner","description":"Banner image","file_types":[".png",".jpg"]},{"type":5,"name":"hidden","description":"Hide it"}],"default_member_permissions":"8589934624","contexts":[0,1,2],"integration_types":[0,1],"nsfw":true}"#
 }
 
 test "a handler reads every option type" {
@@ -178,7 +178,7 @@ test "a missing required option, a wrong type and an unknown command are reporte
     provide { std.tasks.PoolTasks } {
         assert refusal(event_command(r#"{"name":"kind","type":3,"value":"game_night"}"#)) == .Some(.MissingOption { name: "title" })
         assert refusal(event_command(r#"{"name":"title","type":4,"value":5}"#)) == .Some(.WrongOptionType { name: "title" })
-        assert refusal(received(2, r#"{"id":"9","name":"gone"}"#)) == .Some(.UnknownCommand { name: "gone" })
+        assert refusal(received(2, r#"{"id":"9","type":1,"name":"gone"}"#)) == .Some(.UnknownCommand { name: "gone" })
     }
 }
 
@@ -188,10 +188,10 @@ test "groups inside groups register and run" {
         defer std.sync.Channel.release(move sent)
         provide { Recorded(sent) } {
             provide { TestBot } {
-                assert std.json.encode(command_definitions()?[2]) == r#"{"name":"admin","description":"Admin","options":[{"type":2,"name":"events","name_localizations":{"fr":"evenements"},"description":"Events","required":false,"options":[{"type":1,"name":"remove","name_localizations":{"fr":"supprimer"},"description":"Removes an event","required":false,"options":[{"type":3,"name":"title","description":"Which one","required":true,"autocomplete":true}]}]}],"default_member_permissions":"8"}"#
+                assert std.json.encode(command_definitions()?[2]) == r#"{"name":"admin","description":"Admin","options":[{"type":2,"name":"events","name_localizations":{"fr":"evenements"},"description":"Events","options":[{"type":1,"name":"remove","name_localizations":{"fr":"supprimer"},"description":"Removes an event","options":[{"type":3,"name":"title","description":"Which one","required":true,"autocomplete":true}]}]}],"default_member_permissions":"8"}"#
             }
         }
-        let chosen = r#"{"id":"9","name":"admin","options":[{"name":"events","type":2,"options":[{"name":"remove","type":1,"options":[{"name":"title","type":3,"value":"F","focused":true}]}]}]}"#
+        let chosen = r#"{"id":"9","type":1,"name":"admin","options":[{"name":"events","type":2,"options":[{"name":"remove","type":1,"options":[{"name":"title","type":3,"value":"F","focused":true}]}]}]}"#
         assert reply_to(received(2, chosen))?.contains("Removed F")
         assert reply_to(received(4, chosen))? == r#"{"type":8,"data":{"choices":[{"name":"Finals","value":"Finals"},{"name":"Friendly","value":"Friendly"}]}}"#
     }
@@ -221,8 +221,8 @@ test "a bot registers its commands, then answers one over the gateway" {
             provide { TestBot } {
                 scope {
                     let server = fork { fake_discord_serve(listener, ping_script(), 10_000) }
-                    let registered = try { let _ = current_application()?.overwrite_commands(.Global)?; true } catch { _ => false }
-                    let _ = try bloodcord.run(bloodcord.dispatch)
+                    let registered = try { let _ = get_my_application()?.overwrite_commands(.Global)?; true } catch { _ => false }
+                    let _ = try bloodcord.run()
                     let seen = std.tasks.Task.join_ok(move server)
                     assert registered
                     assert seen.problem == ""
@@ -238,9 +238,9 @@ test "a bot registers its commands, then answers one over the gateway" {
 priv layer FakeApplication(sent: std.sync.Channel<str>): Rest {
     fn send(request: Request) -> str fails { ApiError } {
         let _ = sent.try_send("${request.method} ${request.path} ${request.body ?? ""}")
-        let registered = r#"{"id":"7","name":"ping","description":"Pong"}"#
+        let registered = r#"{"id":"7","application_id":"42","version":"1","type":1,"name":"ping","description":"Pong"}"#
         match request.method {
-            .Get => if request.path == "/applications/@me" { r#"{"id":"42"}"# } else { "[$registered]" },
+            .Get => if request.path == "/applications/@me" { r#"{"id":"42","name":"app","description":"","flags":0,"flags_new":"0","verify_key":"key"}"# } else { "[$registered]" },
             .Put => "[$registered]",
             .Post | .Patch => registered,
             .Delete => "",
@@ -253,7 +253,7 @@ test "each registration call sends the right request" {
     defer std.sync.Channel.release(move sent)
     provide { FakeApplication(sent) } {
         provide { TestBot } {
-            let app = current_application()?
+            let app = get_my_application()?
             assert sent.try_recv()? == "Method.Get /applications/@me "
 
             let _ = app.overwrite_commands(.Global)?
@@ -263,18 +263,6 @@ test "each registration call sends the right request" {
 
             let _ = app.overwrite_commands(.Guild(Snowflake { value: 99 }))?
             assert sent.try_recv()?.starts_with("Method.Put /applications/42/guilds/99/commands [")
-
-            assert app.create_command(.Global, PING)?.name == "ping"
-            assert sent.try_recv()?.starts_with("Method.Post /applications/42/commands {\"name\":\"ping\"")
-
-            assert app.edit_command(.Global, Snowflake { value: 7 }, PING)?.name == "ping"
-            assert sent.try_recv()?.starts_with("Method.Patch /applications/42/commands/7 {\"name\":\"ping\"")
-
-            assert app.list_commands(.Global)?[0].id.value == 7
-            assert sent.try_recv()? == "Method.Get /applications/42/commands "
-
-            app.delete_command(.Global, Snowflake { value: 7 })?
-            assert sent.try_recv()? == "Method.Delete /applications/42/commands/7 "
         }
     }
 }

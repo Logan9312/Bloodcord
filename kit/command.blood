@@ -10,7 +10,7 @@ pub struct bloodcord.Command<C> {
     pub description_localizations: Vec<(Locale, str)> = [],
     pub options: OptionList<C>,
     pub default_member_permissions: Vec<Permission> = [],
-    pub contexts: Vec<Context> = [],
+    pub contexts: Vec<InteractionContextType> = [],
     pub integration_types: Vec<InstallType> = [],
     pub nsfw: bool = false,
 }
@@ -21,7 +21,7 @@ pub struct bloodcord.Group {
     pub description: str,
     pub description_localizations: Vec<(Locale, str)> = [],
     pub default_member_permissions: Vec<Permission> = [],
-    pub contexts: Vec<Context> = [],
+    pub contexts: Vec<InteractionContextType> = [],
     pub integration_types: Vec<InstallType> = [],
     pub nsfw: bool = false,
 }
@@ -40,25 +40,25 @@ pub struct bloodcord.OptionInfo {
 }
 
 pub struct bloodcord.OptionList<C> {
-    pub items: Vec<CommandOption>,
+    pub items: Vec<ApplicationCommandOption>,
 }
 
-pub fn bloodcord.option_list<C>(items: Vec<CommandOption>) -> OptionList<C> { OptionList<C> { items: items.clone() } }
+pub fn bloodcord.option_list<C>(items: Vec<ApplicationCommandOption>) -> OptionList<C> { OptionList<C> { items: items.clone() } }
 
 pub fn bloodcord.no_options() -> OptionList<()> { OptionList<()> { items: [] } }
 
-pub fn bloodcord.describe_option(info: OptionInfo, name: str, type: u32, required: bool, choices: Vec<Choice>) -> CommandOption {
-    CommandOption {
+pub fn bloodcord.describe_option(info: OptionInfo, name: str, type: ApplicationCommandOptionType, required: bool, choices: Vec<Choice>) -> ApplicationCommandOption {
+    ApplicationCommandOption {
         type,
         name: name.clone(),
-        name_localizations: localizations_json(info.name_localizations),
+        name_localizations: unless_empty(localizations(info.name_localizations)),
         description: info.description.clone(),
-        description_localizations: localizations_json(info.description_localizations),
-        required,
-        choices: choices.clone(),
-        channel_types: [channel.code() for channel in info.channel_types],
-        min_value: if info.min_value == LOWEST_NUMBER { "" } else { limit_json(info.min_value, type) },
-        max_value: if info.max_value == HIGHEST_NUMBER { "" } else { limit_json(info.max_value, type) },
+        description_localizations: unless_empty(localizations(info.description_localizations)),
+        required: only_true(required),
+        choices: [command_choice(choice) for choice in choices],
+        channel_types: info.channel_types.clone(),
+        min_value: if info.min_value == LOWEST_NUMBER { .None } else { .Some(limit_value(info.min_value, type)) },
+        max_value: if info.max_value == HIGHEST_NUMBER { .None } else { .Some(limit_value(info.max_value, type)) },
         min_length: if info.min_length == 0 { .None } else { .Some(info.min_length) },
         max_length: if info.max_length == 0 { .None } else { .Some(info.max_length) },
         autocomplete: only_true(info.autocomplete),
@@ -66,61 +66,67 @@ pub fn bloodcord.describe_option(info: OptionInfo, name: str, type: u32, require
     }
 }
 
-priv fn limit_json(limit: f64, type: u32) -> str {
-    if type == INTEGER { "${limit.to_i64()}" } else { "$limit" }
+priv fn limit_value(limit: f64, type: ApplicationCommandOptionType) -> AnyJson {
+    AnyJson { value: if type is .Integer { std.json.Value.from_i64(limit.to_i64()) } else { std.json.Value.from_f64(limit) } }
+}
+
+priv fn command_choice(choice: Choice) -> ApplicationCommandOptionChoice {
+    ApplicationCommandOptionChoice { name: choice.name.clone(), name_localizations: unless_empty(choice.name_localizations), value: AnyJson { value: .Str(choice.value.clone()) } }
 }
 
 priv fn only_true(value: bool) -> Option<bool> { if value { .Some(true) } else { .None } }
 
-priv fn localizations_json(pairs: Vec<(Locale, str)>) -> str {
-    if pairs.len() == 0 { return "" }
-    let entries = ["${std.json.encode(pair.0.code())}:${std.json.encode(pair.1)}" for pair in pairs]
-    "{".concat(std.text.join(entries, ",")).concat("}")
+priv fn unless_empty(map: Map<str, str>) -> Option<Map<str, str>> { if map.len() == 0 { .None } else { .Some(map.clone()) } }
+
+priv fn localizations(pairs: Vec<(Locale, str)>) -> Map<str, str> {
+    let found = Map.new<str, str>()
+    for pair in pairs { let _ = found.put(pair.0.code(), pair.1.clone()) }
+    found
 }
 
-priv fn permissions_json(permissions: Vec<Permission>) -> Option<str> {
-    if permissions.len() == 0 { .None } else { .Some("${permission_bits(permissions)}") }
+priv fn permissions_text(permissions: Vec<Permission>) -> str {
+    if permissions.len() == 0 { "" } else { "${permission_bits(permissions)}" }
 }
 
-pub fn Command.definition<C>(x: Command<C>) -> CommandDefinition {
-    CommandDefinition {
+pub fn Command.definition<C>(x: Command<C>) -> ApplicationCommandCreate {
+    ApplicationCommandCreate {
         name: x.name.clone(),
-        name_localizations: localizations_json(x.name_localizations),
+        name_localizations: localizations(x.name_localizations),
         description: x.description.clone(),
-        description_localizations: localizations_json(x.description_localizations),
+        description_localizations: localizations(x.description_localizations),
         options: x.options.items.clone(),
-        default_member_permissions: permissions_json(x.default_member_permissions),
-        contexts: [context.code() for context in x.contexts],
-        integration_types: [install.code() for install in x.integration_types],
+        default_member_permissions: permissions_text(x.default_member_permissions),
+        contexts: x.contexts.clone(),
+        integration_types: x.integration_types.clone(),
         nsfw: only_true(x.nsfw),
     }
 }
 
-priv fn group_definition(group: Group, commands: Vec<CommandDefinition>) -> CommandDefinition {
-    CommandDefinition {
+priv fn group_definition(group: Group, commands: Vec<ApplicationCommandCreate>) -> ApplicationCommandCreate {
+    ApplicationCommandCreate {
         name: group.name.clone(),
-        name_localizations: localizations_json(group.name_localizations),
+        name_localizations: localizations(group.name_localizations),
         description: group.description.clone(),
-        description_localizations: localizations_json(group.description_localizations),
+        description_localizations: localizations(group.description_localizations),
         options: [command.as_subcommand() for command in commands],
-        default_member_permissions: permissions_json(group.default_member_permissions),
-        contexts: [context.code() for context in group.contexts],
-        integration_types: [install.code() for install in group.integration_types],
+        default_member_permissions: permissions_text(group.default_member_permissions),
+        contexts: group.contexts.clone(),
+        integration_types: group.integration_types.clone(),
         nsfw: only_true(group.nsfw),
     }
 }
 
-priv fn CommandDefinition.is_group(x: CommandDefinition) -> bool {
-    x.options.len() > 0 && x.options[0].type <= SUB_COMMAND_GROUP
+priv fn ApplicationCommandCreate.is_group(x: ApplicationCommandCreate) -> bool {
+    x.options.len() > 0 && x.options[0].type is .SubCommand | .SubCommandGroup
 }
 
-priv fn CommandDefinition.as_subcommand(x: CommandDefinition) -> CommandOption {
-    CommandOption {
-        type: if x.is_group() { SUB_COMMAND_GROUP } else { SUB_COMMAND },
+priv fn ApplicationCommandCreate.as_subcommand(x: ApplicationCommandCreate) -> ApplicationCommandOption {
+    ApplicationCommandOption {
+        type: if x.is_group() { .SubCommandGroup } else { .SubCommand },
         name: x.name.clone(),
-        name_localizations: x.name_localizations.clone(),
+        name_localizations: unless_empty(x.name_localizations),
         description: x.description.clone(),
-        description_localizations: x.description_localizations.clone(),
+        description_localizations: unless_empty(x.description_localizations),
         options: x.options.clone(),
     }
 }

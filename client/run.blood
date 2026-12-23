@@ -3,6 +3,7 @@ namespace bloodcord
 pub layer bloodcord.Live(config: Config): Rest, Gateway
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log } {
     let limits: std.sync.Shared<std.sync.Mutex<RateLimits>> = std.sync.Shared.new_mutex<RateLimits>(rate_limits_new())
+    let commands: std.sync.Shared<std.sync.Mutex<CommandQueue>> = std.sync.Shared.new_mutex<CommandQueue>(CommandQueue {})
 
     fn send(request: Request) -> str fails { ApiError } {
         let local = may_skip_encryption(config.api_url)
@@ -10,22 +11,39 @@ pub layer bloodcord.Live(config: Config): Rest, Gateway
             limited_send(limits, config.longest_rate_limit_wait_ms, request)?
         }
     }
-    fn listen(sink: std.sync.Channel<Event>) fails { GatewayError } {
+
+    fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError } {
+        warn_about_intents(config.intents, handled_events)
         let local = may_skip_encryption(config.api_url)
         provide { http.ClientFetch(http.ClientFetchConfig { allow_http: local, allow_private_ips: local }), HttpExchange(config) } {
-            gateway_listen(config, limits, sink)?
+            gateway_listen(config, intent_bits(config.intents, handled_events), limits, sink, commands)?
         }
+    }
+
+    fn send_command(command: GatewayCommand) { std.sync.Shared.with_mutex(commands) { mut queue => queue.waiting.push(command_payload(command)) } }
+}
+
+priv fn warn_about_intents(intents: Vec<Intent>, handled_events: Vec<str>) needs { std.Log } {
+    if handled_events.contains("MESSAGE_CREATE") && !intents.contains(.MessageContent) {
+        std.Log.warn("message_create only gets the text of direct messages and mentions unless Config.intents has .MessageContent")
+    }
+    if handled_events.contains("THREAD_MEMBERS_UPDATE") && !intents.contains(.GuildMembers) {
+        std.Log.warn("thread_members_update only reports the bot itself unless Config.intents has .GuildMembers")
     }
 }
 
-pub fn bloodcord.run<E: std.Show>(handle: |Event| -> Result<(), E> from {})
+pub fn bloodcord.run() needs { Gateway, Handler, std.tasks.Tasks, std.Log } fails { GatewayError } {
+    run_with(handled_events(), dispatch)?
+}
+
+priv fn run_with<E: std.Show>(handled_events: Vec<str>, handle: |Event| -> Result<(), E> from {})
     needs { Gateway, std.tasks.Tasks, std.Log } fails { GatewayError } {
     let incoming = std.sync.Channel.new<Event>(0)
     defer std.sync.Channel.release(move incoming)
     scope {
         let listening = fork {
             defer std.sync.Channel.close(incoming)
-            Gateway.listen(incoming)?
+            Gateway.listen(handled_events, incoming)?
         }
         handle_concurrently(incoming, handle)
         match std.tasks.Task.join(move listening) {

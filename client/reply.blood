@@ -1,6 +1,30 @@
 namespace bloodcord
 
-pub fn Interaction.reply(interaction: Interaction, content: str) needs { Rest } fails { ApiError } {
-    let message = InteractionMessage { content: .Some(content.clone()) }
-    create_interaction_response(interaction.id, interaction.token, .ChannelMessageWithSource(message))?
+pub fn Interaction.respond(x: Interaction, message: MessageCreate, files: Vec<Upload> = []) needs { Rest } fails { ApiError } {
+    create_interaction_response(x.id, x.token, .ChannelMessageWithSource(message.clone()), files)?
+}
+
+pub fn Interaction.reply(x: Interaction, content: str) needs { Rest } fails { ApiError } {
+    x.respond(MessageCreate { content: content.clone() })?
+}
+
+pub fn Interaction.reply_privately(x: Interaction, content: str) needs { Rest } fails { ApiError } {
+    x.respond(MessageCreate { content: content.clone(), flags: .Some(message_flags([.Ephemeral])) })?
+}
+
+pub fn Interaction.defer_reply(x: Interaction, flags: Vec<MessageFlag> = []) needs { Rest } fails { ApiError } {
+    let deferred = DeferredMessage { flags: if flags.len() == 0 { .None } else { .Some(message_flags(flags)) } }
+    create_interaction_response(x.id, x.token, .DeferredChannelMessageWithSource(deferred))?
+}
+
+pub fn Interaction.edit_reply(x: Interaction, edit: MessageEdit, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
+    update_original_webhook_message(x.application_id, x.token, edit, UpdateOriginalWebhookMessageQuery {}, files)?
+}
+
+pub fn Interaction.update_message(x: Interaction, edit: MessageEdit, files: Vec<Upload> = []) needs { Rest } fails { ApiError } {
+    create_interaction_response(x.id, x.token, .UpdateMessage(edit.clone()), files)?
+}
+
+pub fn Interaction.show_modal(x: Interaction, modal: Modal) needs { Rest } fails { ApiError } {
+    create_interaction_response(x.id, x.token, .Modal(modal.clone()))?
 }

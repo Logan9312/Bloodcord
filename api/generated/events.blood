@@ -1,0 +1,1489 @@
+namespace bloodcord
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.Activity {
+    pub name: str,
+    pub type: ActivityType,
+    @std.Json(omit_empty) pub url: Option<str> = .None,
+    pub created_at: i64,
+    @std.Json(omit_empty) pub timestamps: Option<ActivityTimestamps> = .None,
+    @std.Json(omit_empty) pub application_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub status_display_type: Option<i64> = .None,
+    @std.Json(omit_empty) pub details: Option<str> = .None,
+    @std.Json(omit_empty) pub details_url: Option<str> = .None,
+    @std.Json(omit_empty) pub state: Option<str> = .None,
+    @std.Json(omit_empty) pub state_url: Option<str> = .None,
+    @std.Json(omit_empty) pub emoji: Option<ActivityEmoji> = .None,
+    @std.Json(omit_empty) pub party: Option<ActivityParty> = .None,
+    @std.Json(omit_empty) pub assets: Option<ActivityAssets> = .None,
+    @std.Json(omit_empty) pub secrets: Option<ActivitySecrets> = .None,
+    @std.Json(omit_empty) pub instance: Option<bool> = .None,
+    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub buttons: Vec<str> = [],
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ActivityAssets {
+    @std.Json(omit_empty) pub large_image: Option<str> = .None,
+    @std.Json(omit_empty) pub large_text: Option<str> = .None,
+    @std.Json(omit_empty) pub large_url: Option<str> = .None,
+    @std.Json(omit_empty) pub small_image: Option<str> = .None,
+    @std.Json(omit_empty) pub small_text: Option<str> = .None,
+    @std.Json(omit_empty) pub small_url: Option<str> = .None,
+    @std.Json(omit_empty) pub invite_cover_image: Option<str> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ActivityEmoji {
+    pub name: str,
+    @std.Json(omit_empty) pub id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub animated: Option<bool> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ActivityParty {
+    @std.Json(omit_empty) pub id: Option<str> = .None,
+    @std.Json(omit_empty) pub size: Vec<i64> = [],
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ActivitySecrets {
+    @std.Json(omit_empty) pub join: Option<str> = .None,
+    @std.Json(omit_empty) pub spectate: Option<str> = .None,
+    @std.Json(omit_empty) pub r#match: Option<str> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ActivityTimestamps {
+    @std.Json(omit_empty) pub start: Option<i64> = .None,
+    @std.Json(omit_empty) pub end: Option<i64> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.AutoModerationActionExecutionEvent {
+    pub guild_id: Snowflake,
+    pub action: AutoModerationAction,
+    pub rule_id: Snowflake,
+    pub rule_trigger_type: AutoModerationTriggerType,
+    pub user_id: Snowflake,
+    @std.Json(omit_empty) pub channel_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub message_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub alert_system_message_id: Option<Snowflake> = .None,
+    pub content: str,
+    pub matched_keyword: Option<str>,
+    pub matched_content: Option<str>,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ChannelInfoChannel {
+    pub id: Snowflake,
+    @std.Json(omit_empty) pub status: Option<str> = .None,
+    @std.Json(omit_empty) pub voice_start_time: Option<i64> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ChannelInfoEvent {
+    pub guild_id: Snowflake,
+    pub channels: Vec<ChannelInfoChannel>,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ChannelPinsUpdateEvent {
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    pub channel_id: Snowflake,
+    @std.Json(omit_empty) pub last_pin_timestamp: Option<str> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ClientStatus {
+    @std.Json(omit_empty) pub desktop: Option<str> = .None,
+    @std.Json(omit_empty) pub mobile: Option<str> = .None,
+    @std.Json(omit_empty) pub web: Option<str> = .None,
+    @std.Json(omit_empty) pub vr: Option<str> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildAuditLogEntryCreateEvent {
+    @std.Json(flatten) pub audit_log_entry: AuditLogEntry,
+    pub guild_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildBanAddEvent {
+    pub guild_id: Snowflake,
+    pub user: User,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildBanRemoveEvent {
+    pub guild_id: Snowflake,
+    pub user: User,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildCreateEvent {
+    @std.Json(flatten) pub guild: Guild,
+    pub joined_at: str,
+    pub large: bool,
+    @std.Json(omit_empty) pub unavailable: Option<bool> = .None,
+    pub member_count: i64,
+    pub voice_states: Vec<VoiceState>,
+    pub members: Vec<GuildMember>,
+    pub channels: Vec<Channel>,
+    pub threads: Vec<Channel>,
+    pub presences: Vec<PresenceUpdateEvent>,
+    pub stage_instances: Vec<StageInstance>,
+    pub guild_scheduled_events: Vec<GuildScheduledEvent>,
+    pub soundboard_sounds: Vec<SoundboardSound>,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildEmojisUpdateEvent {
+    pub guild_id: Snowflake,
+    pub emojis: Vec<Emoji>,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildIntegrationsUpdateEvent {
+    pub guild_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildMemberAddEvent {
+    @std.Json(flatten) pub guild_member: GuildMember,
+    pub guild_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildMemberRemoveEvent {
+    pub guild_id: Snowflake,
+    pub user: User,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildMemberUpdateEvent {
+    pub guild_id: Snowflake,
+    pub roles: Vec<Snowflake>,
+    pub user: User,
+    @std.Json(omit_empty) pub nick: Option<str> = .None,
+    pub avatar: Option<str>,
+    pub banner: Option<str>,
+    pub joined_at: Option<str>,
+    @std.Json(omit_empty) pub premium_since: Option<str> = .None,
+    @std.Json(omit_empty) pub deaf: Option<bool> = .None,
+    @std.Json(omit_empty) pub mute: Option<bool> = .None,
+    @std.Json(omit_empty) pub pending: Option<bool> = .None,
+    @std.Json(omit_empty) pub communication_disabled_until: Option<str> = .None,
+    @std.Json(omit_empty) pub avatar_decoration_data: Option<UserAvatarDecoration> = .None,
+    @std.Json(omit_empty) pub collectibles: Option<UserCollectibles> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildMembersChunkEvent {
+    pub guild_id: Snowflake,
+    pub members: Vec<GuildMember>,
+    pub chunk_index: i64,
+    pub chunk_count: i64,
+    @std.Json(omit_empty) pub not_found: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub presences: Vec<PresenceUpdateEvent> = [],
+    @std.Json(omit_empty) pub nonce: Option<str> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildRoleCreateEvent {
+    pub guild_id: Snowflake,
+    pub role: Role,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildRoleDeleteEvent {
+    pub guild_id: Snowflake,
+    pub role_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildRoleUpdateEvent {
+    pub guild_id: Snowflake,
+    pub role: Role,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildScheduledEventUserAddEvent {
+    pub guild_scheduled_event_id: Snowflake,
+    pub user_id: Snowflake,
+    pub guild_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildScheduledEventUserRemoveEvent {
+    pub guild_scheduled_event_id: Snowflake,
+    pub user_id: Snowflake,
+    pub guild_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildSoundboardSoundDeleteEvent {
+    pub sound_id: Snowflake,
+    pub guild_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildSoundboardSoundsUpdateEvent {
+    pub soundboard_sounds: Vec<SoundboardSound>,
+    pub guild_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildStickersUpdateEvent {
+    pub guild_id: Snowflake,
+    pub stickers: Vec<Sticker>,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.IntegrationCreateEvent {
+    @std.Json(flatten) pub integration: Integration,
+    pub guild_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.IntegrationDeleteEvent {
+    pub id: Snowflake,
+    pub guild_id: Snowflake,
+    @std.Json(omit_empty) pub application_id: Option<Snowflake> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.IntegrationUpdateEvent {
+    @std.Json(flatten) pub integration: Integration,
+    pub guild_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.InviteCreateEvent {
+    pub channel_id: Snowflake,
+    pub code: str,
+    pub created_at: str,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub inviter: Option<User> = .None,
+    pub max_age: i64,
+    pub max_uses: i64,
+    @std.Json(omit_empty) pub target_type: Option<i64> = .None,
+    @std.Json(omit_empty) pub target_user: Option<User> = .None,
+    @std.Json(omit_empty) pub target_application: Option<InviteApplication> = .None,
+    pub temporary: bool,
+    pub uses: i64,
+    pub expires_at: Option<str>,
+    @std.Json(omit_empty) pub role_ids: Vec<Snowflake> = [],
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.InviteDeleteEvent {
+    pub channel_id: Snowflake,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    pub code: str,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.MessageCreateEvent {
+    @std.Json(flatten) pub message: Message,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub member: Option<GuildMember> = .None,
+    @std.Json(omit_empty) pub channel_type: Option<i64> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.MessageDeleteBulkEvent {
+    pub ids: Vec<Snowflake>,
+    pub channel_id: Snowflake,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.MessageDeleteEvent {
+    pub id: Snowflake,
+    pub channel_id: Snowflake,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.MessagePollVoteAddEvent {
+    pub user_id: Snowflake,
+    pub channel_id: Snowflake,
+    pub message_id: Snowflake,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    pub answer_id: i64,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.MessagePollVoteRemoveEvent {
+    pub user_id: Snowflake,
+    pub channel_id: Snowflake,
+    pub message_id: Snowflake,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    pub answer_id: i64,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.MessageReactionAddEvent {
+    pub user_id: Snowflake,
+    pub channel_id: Snowflake,
+    pub message_id: Snowflake,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub member: Option<GuildMember> = .None,
+    pub emoji: PartialEmoji,
+    @std.Json(omit_empty) pub message_author_id: Option<Snowflake> = .None,
+    pub burst: bool,
+    @std.Json(omit_empty) pub burst_colors: Vec<str> = [],
+    pub type: i64,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.MessageReactionRemoveAllEvent {
+    pub channel_id: Snowflake,
+    pub message_id: Snowflake,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.MessageReactionRemoveEmojiEvent {
+    pub channel_id: Snowflake,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    pub message_id: Snowflake,
+    pub emoji: PartialEmoji,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.MessageReactionRemoveEvent {
+    pub user_id: Snowflake,
+    pub channel_id: Snowflake,
+    pub message_id: Snowflake,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    pub emoji: PartialEmoji,
+    pub burst: bool,
+    pub type: i64,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.PresenceUpdateEvent {
+    pub user: PartialUser,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    pub status: str,
+    pub activities: Vec<Activity>,
+    pub client_status: ClientStatus,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.RateLimitedEvent {
+    pub opcode: i64,
+    pub retry_after: f64,
+    pub meta: RequestGuildMemberRateLimitMetadata,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ReadyEvent {
+    pub v: i64,
+    pub user: User,
+    pub guilds: Vec<UnavailableGuild>,
+    pub session_id: str,
+    pub resume_gateway_url: str,
+    @std.Json(omit_empty) pub shard: Vec<i64> = [],
+    pub application: ReadyApplication,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.RequestGuildMemberRateLimitMetadata {
+    pub guild_id: Snowflake,
+    @std.Json(omit_empty) pub nonce: Option<str> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.SoundboardSoundsEvent {
+    pub soundboard_sounds: Vec<SoundboardSound>,
+    pub guild_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ThreadCreateEvent {
+    @std.Json(flatten) pub channel: Channel,
+    @std.Json(omit_empty) pub newly_created: Option<bool> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ThreadDeleteEvent {
+    pub id: Snowflake,
+    pub guild_id: Snowflake,
+    @std.Json(omit_empty) pub parent_id: Option<Snowflake> = .None,
+    pub type: ChannelType,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ThreadListSyncEvent {
+    pub guild_id: Snowflake,
+    @std.Json(omit_empty) pub channel_ids: Vec<Snowflake> = [],
+    pub threads: Vec<Channel>,
+    pub members: Vec<ThreadMember>,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ThreadMemberUpdateEvent {
+    @std.Json(flatten) pub thread_member: ThreadMember,
+    pub guild_id: Snowflake,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ThreadMembersUpdateEvent {
+    pub id: Snowflake,
+    pub guild_id: Snowflake,
+    pub member_count: i64,
+    @std.Json(omit_empty) pub added_members: Vec<ThreadMember> = [],
+    @std.Json(omit_empty) pub removed_member_ids: Vec<Snowflake> = [],
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.TypingStartEvent {
+    pub channel_id: Snowflake,
+    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    pub user_id: Snowflake,
+    pub timestamp: i64,
+    @std.Json(omit_empty) pub member: Option<GuildMember> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.VoiceChannelEffectSendEvent {
+    pub channel_id: Snowflake,
+    pub guild_id: Snowflake,
+    pub user_id: Snowflake,
+    @std.Json(omit_empty) pub emoji: Option<PartialEmoji> = .None,
+    @std.Json(omit_empty) pub animation_type: Option<i64> = .None,
+    @std.Json(omit_empty) pub animation_id: Option<i64> = .None,
+    @std.Json(omit_empty) pub sound_id: Option<AnyJson> = .None,
+    @std.Json(omit_empty) pub sound_volume: Option<f64> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.VoiceChannelStartTimeUpdateEvent {
+    pub id: Snowflake,
+    pub guild_id: Snowflake,
+    @std.Json(omit_empty) pub voice_start_time: Option<i64> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.VoiceChannelStatusUpdateEvent {
+    pub id: Snowflake,
+    pub guild_id: Snowflake,
+    pub status: Option<str>,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.VoiceServerUpdateEvent {
+    pub token: str,
+    pub guild_id: Snowflake,
+    pub endpoint: Option<str>,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.WebhooksUpdateEvent {
+    pub guild_id: Snowflake,
+    pub channel_id: Snowflake,
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.Event {
+    Ready(ReadyEvent),
+    Resumed,
+    RateLimited(RateLimitedEvent),
+    ApplicationCommandPermissionsUpdate(GuildApplicationCommandPermissions),
+    AutoModerationRuleCreate(AutoModerationRule),
+    AutoModerationRuleUpdate(AutoModerationRule),
+    AutoModerationRuleDelete(AutoModerationRule),
+    AutoModerationActionExecution(AutoModerationActionExecutionEvent),
+    ChannelCreate(Channel),
+    ChannelUpdate(Channel),
+    ChannelDelete(Channel),
+    ChannelInfo(ChannelInfoEvent),
+    ChannelPinsUpdate(ChannelPinsUpdateEvent),
+    ThreadCreate(ThreadCreateEvent),
+    ThreadUpdate(Channel),
+    ThreadDelete(ThreadDeleteEvent),
+    ThreadListSync(ThreadListSyncEvent),
+    ThreadMemberUpdate(ThreadMemberUpdateEvent),
+    ThreadMembersUpdate(ThreadMembersUpdateEvent),
+    EntitlementCreate(Entitlement),
+    EntitlementUpdate(Entitlement),
+    EntitlementDelete(Entitlement),
+    GuildCreate(GuildCreateEvent),
+    GuildUpdate(Guild),
+    GuildDelete(UnavailableGuild),
+    GuildAuditLogEntryCreate(GuildAuditLogEntryCreateEvent),
+    GuildBanAdd(GuildBanAddEvent),
+    GuildBanRemove(GuildBanRemoveEvent),
+    GuildEmojisUpdate(GuildEmojisUpdateEvent),
+    GuildStickersUpdate(GuildStickersUpdateEvent),
+    GuildIntegrationsUpdate(GuildIntegrationsUpdateEvent),
+    GuildMemberAdd(GuildMemberAddEvent),
+    GuildMemberRemove(GuildMemberRemoveEvent),
+    GuildMemberUpdate(GuildMemberUpdateEvent),
+    GuildMembersChunk(GuildMembersChunkEvent),
+    GuildRoleCreate(GuildRoleCreateEvent),
+    GuildRoleUpdate(GuildRoleUpdateEvent),
+    GuildRoleDelete(GuildRoleDeleteEvent),
+    GuildScheduledEventCreate(GuildScheduledEvent),
+    GuildScheduledEventUpdate(GuildScheduledEvent),
+    GuildScheduledEventDelete(GuildScheduledEvent),
+    GuildScheduledEventUserAdd(GuildScheduledEventUserAddEvent),
+    GuildScheduledEventUserRemove(GuildScheduledEventUserRemoveEvent),
+    GuildSoundboardSoundCreate(SoundboardSound),
+    GuildSoundboardSoundUpdate(SoundboardSound),
+    GuildSoundboardSoundDelete(GuildSoundboardSoundDeleteEvent),
+    GuildSoundboardSoundsUpdate(GuildSoundboardSoundsUpdateEvent),
+    SoundboardSounds(SoundboardSoundsEvent),
+    IntegrationCreate(IntegrationCreateEvent),
+    IntegrationUpdate(IntegrationUpdateEvent),
+    IntegrationDelete(IntegrationDeleteEvent),
+    InteractionCreate(Interaction),
+    InviteCreate(InviteCreateEvent),
+    InviteDelete(InviteDeleteEvent),
+    MessageCreate(MessageCreateEvent),
+    MessageUpdate(MessageCreateEvent),
+    MessageDelete(MessageDeleteEvent),
+    MessageDeleteBulk(MessageDeleteBulkEvent),
+    MessageReactionAdd(MessageReactionAddEvent),
+    MessageReactionRemove(MessageReactionRemoveEvent),
+    MessageReactionRemoveAll(MessageReactionRemoveAllEvent),
+    MessageReactionRemoveEmoji(MessageReactionRemoveEmojiEvent),
+    PresenceUpdate(PresenceUpdateEvent),
+    StageInstanceCreate(StageInstance),
+    StageInstanceUpdate(StageInstance),
+    StageInstanceDelete(StageInstance),
+    SubscriptionCreate(Subscription),
+    SubscriptionUpdate(Subscription),
+    SubscriptionDelete(Subscription),
+    TypingStart(TypingStartEvent),
+    UserUpdate(User),
+    VoiceChannelEffectSend(VoiceChannelEffectSendEvent),
+    VoiceChannelStartTimeUpdate(VoiceChannelStartTimeUpdateEvent),
+    VoiceChannelStatusUpdate(VoiceChannelStatusUpdateEvent),
+    VoiceStateUpdate(VoiceState),
+    VoiceServerUpdate(VoiceServerUpdateEvent),
+    WebhooksUpdate(WebhooksUpdateEvent),
+    MessagePollVoteAdd(MessagePollVoteAddEvent),
+    MessagePollVoteRemove(MessagePollVoteRemoveEvent),
+    Unknown { name: str, json: str },
+    Malformed { name: str, json: str, error: str },
+}
+
+priv fn read_event(name: str, json: str) -> Event fails { std.json.Bad } {
+    match name {
+        "READY" => .Ready(std.json.decode<ReadyEvent>(json)?),
+        "RESUMED" => .Resumed,
+        "RATE_LIMITED" => .RateLimited(std.json.decode<RateLimitedEvent>(json)?),
+        "APPLICATION_COMMAND_PERMISSIONS_UPDATE" => .ApplicationCommandPermissionsUpdate(std.json.decode<GuildApplicationCommandPermissions>(json)?),
+        "AUTO_MODERATION_RULE_CREATE" => .AutoModerationRuleCreate(std.json.decode<AutoModerationRule>(json)?),
+        "AUTO_MODERATION_RULE_UPDATE" => .AutoModerationRuleUpdate(std.json.decode<AutoModerationRule>(json)?),
+        "AUTO_MODERATION_RULE_DELETE" => .AutoModerationRuleDelete(std.json.decode<AutoModerationRule>(json)?),
+        "AUTO_MODERATION_ACTION_EXECUTION" => .AutoModerationActionExecution(std.json.decode<AutoModerationActionExecutionEvent>(json)?),
+        "CHANNEL_CREATE" => .ChannelCreate(std.json.decode<Channel>(json)?),
+        "CHANNEL_UPDATE" => .ChannelUpdate(std.json.decode<Channel>(json)?),
+        "CHANNEL_DELETE" => .ChannelDelete(std.json.decode<Channel>(json)?),
+        "CHANNEL_INFO" => .ChannelInfo(std.json.decode<ChannelInfoEvent>(json)?),
+        "CHANNEL_PINS_UPDATE" => .ChannelPinsUpdate(std.json.decode<ChannelPinsUpdateEvent>(json)?),
+        "THREAD_CREATE" => .ThreadCreate(std.json.decode<ThreadCreateEvent>(json)?),
+        "THREAD_UPDATE" => .ThreadUpdate(std.json.decode<Channel>(json)?),
+        "THREAD_DELETE" => .ThreadDelete(std.json.decode<ThreadDeleteEvent>(json)?),
+        "THREAD_LIST_SYNC" => .ThreadListSync(std.json.decode<ThreadListSyncEvent>(json)?),
+        "THREAD_MEMBER_UPDATE" => .ThreadMemberUpdate(std.json.decode<ThreadMemberUpdateEvent>(json)?),
+        "THREAD_MEMBERS_UPDATE" => .ThreadMembersUpdate(std.json.decode<ThreadMembersUpdateEvent>(json)?),
+        "ENTITLEMENT_CREATE" => .EntitlementCreate(std.json.decode<Entitlement>(json)?),
+        "ENTITLEMENT_UPDATE" => .EntitlementUpdate(std.json.decode<Entitlement>(json)?),
+        "ENTITLEMENT_DELETE" => .EntitlementDelete(std.json.decode<Entitlement>(json)?),
+        "GUILD_CREATE" => .GuildCreate(std.json.decode<GuildCreateEvent>(json)?),
+        "GUILD_UPDATE" => .GuildUpdate(std.json.decode<Guild>(json)?),
+        "GUILD_DELETE" => .GuildDelete(std.json.decode<UnavailableGuild>(json)?),
+        "GUILD_AUDIT_LOG_ENTRY_CREATE" => .GuildAuditLogEntryCreate(std.json.decode<GuildAuditLogEntryCreateEvent>(json)?),
+        "GUILD_BAN_ADD" => .GuildBanAdd(std.json.decode<GuildBanAddEvent>(json)?),
+        "GUILD_BAN_REMOVE" => .GuildBanRemove(std.json.decode<GuildBanRemoveEvent>(json)?),
+        "GUILD_EMOJIS_UPDATE" => .GuildEmojisUpdate(std.json.decode<GuildEmojisUpdateEvent>(json)?),
+        "GUILD_STICKERS_UPDATE" => .GuildStickersUpdate(std.json.decode<GuildStickersUpdateEvent>(json)?),
+        "GUILD_INTEGRATIONS_UPDATE" => .GuildIntegrationsUpdate(std.json.decode<GuildIntegrationsUpdateEvent>(json)?),
+        "GUILD_MEMBER_ADD" => .GuildMemberAdd(std.json.decode<GuildMemberAddEvent>(json)?),
+        "GUILD_MEMBER_REMOVE" => .GuildMemberRemove(std.json.decode<GuildMemberRemoveEvent>(json)?),
+        "GUILD_MEMBER_UPDATE" => .GuildMemberUpdate(std.json.decode<GuildMemberUpdateEvent>(json)?),
+        "GUILD_MEMBERS_CHUNK" => .GuildMembersChunk(std.json.decode<GuildMembersChunkEvent>(json)?),
+        "GUILD_ROLE_CREATE" => .GuildRoleCreate(std.json.decode<GuildRoleCreateEvent>(json)?),
+        "GUILD_ROLE_UPDATE" => .GuildRoleUpdate(std.json.decode<GuildRoleUpdateEvent>(json)?),
+        "GUILD_ROLE_DELETE" => .GuildRoleDelete(std.json.decode<GuildRoleDeleteEvent>(json)?),
+        "GUILD_SCHEDULED_EVENT_CREATE" => .GuildScheduledEventCreate(std.json.decode<GuildScheduledEvent>(json)?),
+        "GUILD_SCHEDULED_EVENT_UPDATE" => .GuildScheduledEventUpdate(std.json.decode<GuildScheduledEvent>(json)?),
+        "GUILD_SCHEDULED_EVENT_DELETE" => .GuildScheduledEventDelete(std.json.decode<GuildScheduledEvent>(json)?),
+        "GUILD_SCHEDULED_EVENT_USER_ADD" => .GuildScheduledEventUserAdd(std.json.decode<GuildScheduledEventUserAddEvent>(json)?),
+        "GUILD_SCHEDULED_EVENT_USER_REMOVE" => .GuildScheduledEventUserRemove(std.json.decode<GuildScheduledEventUserRemoveEvent>(json)?),
+        "GUILD_SOUNDBOARD_SOUND_CREATE" => .GuildSoundboardSoundCreate(std.json.decode<SoundboardSound>(json)?),
+        "GUILD_SOUNDBOARD_SOUND_UPDATE" => .GuildSoundboardSoundUpdate(std.json.decode<SoundboardSound>(json)?),
+        "GUILD_SOUNDBOARD_SOUND_DELETE" => .GuildSoundboardSoundDelete(std.json.decode<GuildSoundboardSoundDeleteEvent>(json)?),
+        "GUILD_SOUNDBOARD_SOUNDS_UPDATE" => .GuildSoundboardSoundsUpdate(std.json.decode<GuildSoundboardSoundsUpdateEvent>(json)?),
+        "SOUNDBOARD_SOUNDS" => .SoundboardSounds(std.json.decode<SoundboardSoundsEvent>(json)?),
+        "INTEGRATION_CREATE" => .IntegrationCreate(std.json.decode<IntegrationCreateEvent>(json)?),
+        "INTEGRATION_UPDATE" => .IntegrationUpdate(std.json.decode<IntegrationUpdateEvent>(json)?),
+        "INTEGRATION_DELETE" => .IntegrationDelete(std.json.decode<IntegrationDeleteEvent>(json)?),
+        "INTERACTION_CREATE" => .InteractionCreate(Interaction.from_json_str(json)?),
+        "INVITE_CREATE" => .InviteCreate(std.json.decode<InviteCreateEvent>(json)?),
+        "INVITE_DELETE" => .InviteDelete(std.json.decode<InviteDeleteEvent>(json)?),
+        "MESSAGE_CREATE" => .MessageCreate(std.json.decode<MessageCreateEvent>(json)?),
+        "MESSAGE_UPDATE" => .MessageUpdate(std.json.decode<MessageCreateEvent>(json)?),
+        "MESSAGE_DELETE" => .MessageDelete(std.json.decode<MessageDeleteEvent>(json)?),
+        "MESSAGE_DELETE_BULK" => .MessageDeleteBulk(std.json.decode<MessageDeleteBulkEvent>(json)?),
+        "MESSAGE_REACTION_ADD" => .MessageReactionAdd(std.json.decode<MessageReactionAddEvent>(json)?),
+        "MESSAGE_REACTION_REMOVE" => .MessageReactionRemove(std.json.decode<MessageReactionRemoveEvent>(json)?),
+        "MESSAGE_REACTION_REMOVE_ALL" => .MessageReactionRemoveAll(std.json.decode<MessageReactionRemoveAllEvent>(json)?),
+        "MESSAGE_REACTION_REMOVE_EMOJI" => .MessageReactionRemoveEmoji(std.json.decode<MessageReactionRemoveEmojiEvent>(json)?),
+        "PRESENCE_UPDATE" => .PresenceUpdate(std.json.decode<PresenceUpdateEvent>(json)?),
+        "STAGE_INSTANCE_CREATE" => .StageInstanceCreate(std.json.decode<StageInstance>(json)?),
+        "STAGE_INSTANCE_UPDATE" => .StageInstanceUpdate(std.json.decode<StageInstance>(json)?),
+        "STAGE_INSTANCE_DELETE" => .StageInstanceDelete(std.json.decode<StageInstance>(json)?),
+        "SUBSCRIPTION_CREATE" => .SubscriptionCreate(std.json.decode<Subscription>(json)?),
+        "SUBSCRIPTION_UPDATE" => .SubscriptionUpdate(std.json.decode<Subscription>(json)?),
+        "SUBSCRIPTION_DELETE" => .SubscriptionDelete(std.json.decode<Subscription>(json)?),
+        "TYPING_START" => .TypingStart(std.json.decode<TypingStartEvent>(json)?),
+        "USER_UPDATE" => .UserUpdate(std.json.decode<User>(json)?),
+        "VOICE_CHANNEL_EFFECT_SEND" => .VoiceChannelEffectSend(std.json.decode<VoiceChannelEffectSendEvent>(json)?),
+        "VOICE_CHANNEL_START_TIME_UPDATE" => .VoiceChannelStartTimeUpdate(std.json.decode<VoiceChannelStartTimeUpdateEvent>(json)?),
+        "VOICE_CHANNEL_STATUS_UPDATE" => .VoiceChannelStatusUpdate(std.json.decode<VoiceChannelStatusUpdateEvent>(json)?),
+        "VOICE_STATE_UPDATE" => .VoiceStateUpdate(std.json.decode<VoiceState>(json)?),
+        "VOICE_SERVER_UPDATE" => .VoiceServerUpdate(std.json.decode<VoiceServerUpdateEvent>(json)?),
+        "WEBHOOKS_UPDATE" => .WebhooksUpdate(std.json.decode<WebhooksUpdateEvent>(json)?),
+        "MESSAGE_POLL_VOTE_ADD" => .MessagePollVoteAdd(std.json.decode<MessagePollVoteAddEvent>(json)?),
+        "MESSAGE_POLL_VOTE_REMOVE" => .MessagePollVoteRemove(std.json.decode<MessagePollVoteRemoveEvent>(json)?),
+        _ => .Unknown { name: name.clone(), json: json.clone() },
+    }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.Intent {
+    Guilds,
+    GuildMembers,
+    GuildModeration,
+    GuildExpressions,
+    GuildIntegrations,
+    GuildWebhooks,
+    GuildInvites,
+    GuildVoiceStates,
+    GuildPresences,
+    GuildMessages,
+    GuildMessageReactions,
+    GuildMessageTyping,
+    DirectMessages,
+    DirectMessageReactions,
+    DirectMessageTyping,
+    MessageContent,
+    GuildScheduledEvents,
+    AutoModerationConfiguration,
+    AutoModerationExecution,
+    GuildMessagePolls,
+    DirectMessagePolls,
+}
+
+pub fn Intent.bit(x: Intent) -> u64 {
+    match x {
+        .Guilds => 1 << 0,
+        .GuildMembers => 1 << 1,
+        .GuildModeration => 1 << 2,
+        .GuildExpressions => 1 << 3,
+        .GuildIntegrations => 1 << 4,
+        .GuildWebhooks => 1 << 5,
+        .GuildInvites => 1 << 6,
+        .GuildVoiceStates => 1 << 7,
+        .GuildPresences => 1 << 8,
+        .GuildMessages => 1 << 9,
+        .GuildMessageReactions => 1 << 10,
+        .GuildMessageTyping => 1 << 11,
+        .DirectMessages => 1 << 12,
+        .DirectMessageReactions => 1 << 13,
+        .DirectMessageTyping => 1 << 14,
+        .MessageContent => 1 << 15,
+        .GuildScheduledEvents => 1 << 16,
+        .AutoModerationConfiguration => 1 << 20,
+        .AutoModerationExecution => 1 << 21,
+        .GuildMessagePolls => 1 << 24,
+        .DirectMessagePolls => 1 << 25,
+    }
+}
+
+priv fn intents_for(event: str) -> Vec<Intent> {
+    match event {
+        "AUTO_MODERATION_RULE_CREATE" => [.AutoModerationConfiguration],
+        "AUTO_MODERATION_RULE_UPDATE" => [.AutoModerationConfiguration],
+        "AUTO_MODERATION_RULE_DELETE" => [.AutoModerationConfiguration],
+        "AUTO_MODERATION_ACTION_EXECUTION" => [.AutoModerationExecution],
+        "CHANNEL_CREATE" => [.Guilds],
+        "CHANNEL_UPDATE" => [.Guilds],
+        "CHANNEL_DELETE" => [.Guilds],
+        "CHANNEL_PINS_UPDATE" => [.Guilds, .DirectMessages],
+        "THREAD_CREATE" => [.Guilds],
+        "THREAD_UPDATE" => [.Guilds],
+        "THREAD_DELETE" => [.Guilds],
+        "THREAD_LIST_SYNC" => [.Guilds],
+        "THREAD_MEMBER_UPDATE" => [.Guilds],
+        "THREAD_MEMBERS_UPDATE" => [.Guilds],
+        "GUILD_CREATE" => [.Guilds],
+        "GUILD_UPDATE" => [.Guilds],
+        "GUILD_DELETE" => [.Guilds],
+        "GUILD_AUDIT_LOG_ENTRY_CREATE" => [.GuildModeration],
+        "GUILD_BAN_ADD" => [.GuildModeration],
+        "GUILD_BAN_REMOVE" => [.GuildModeration],
+        "GUILD_EMOJIS_UPDATE" => [.GuildExpressions],
+        "GUILD_STICKERS_UPDATE" => [.GuildExpressions],
+        "GUILD_INTEGRATIONS_UPDATE" => [.GuildIntegrations],
+        "GUILD_MEMBER_ADD" => [.GuildMembers],
+        "GUILD_MEMBER_REMOVE" => [.GuildMembers],
+        "GUILD_MEMBER_UPDATE" => [.GuildMembers],
+        "GUILD_ROLE_CREATE" => [.Guilds],
+        "GUILD_ROLE_UPDATE" => [.Guilds],
+        "GUILD_ROLE_DELETE" => [.Guilds],
+        "GUILD_SCHEDULED_EVENT_CREATE" => [.GuildScheduledEvents],
+        "GUILD_SCHEDULED_EVENT_UPDATE" => [.GuildScheduledEvents],
+        "GUILD_SCHEDULED_EVENT_DELETE" => [.GuildScheduledEvents],
+        "GUILD_SCHEDULED_EVENT_USER_ADD" => [.GuildScheduledEvents],
+        "GUILD_SCHEDULED_EVENT_USER_REMOVE" => [.GuildScheduledEvents],
+        "GUILD_SOUNDBOARD_SOUND_CREATE" => [.GuildExpressions],
+        "GUILD_SOUNDBOARD_SOUND_UPDATE" => [.GuildExpressions],
+        "GUILD_SOUNDBOARD_SOUND_DELETE" => [.GuildExpressions],
+        "GUILD_SOUNDBOARD_SOUNDS_UPDATE" => [.GuildExpressions],
+        "INTEGRATION_CREATE" => [.GuildIntegrations],
+        "INTEGRATION_UPDATE" => [.GuildIntegrations],
+        "INTEGRATION_DELETE" => [.GuildIntegrations],
+        "INVITE_CREATE" => [.GuildInvites],
+        "INVITE_DELETE" => [.GuildInvites],
+        "MESSAGE_CREATE" => [.GuildMessages, .DirectMessages],
+        "MESSAGE_UPDATE" => [.GuildMessages, .DirectMessages],
+        "MESSAGE_DELETE" => [.GuildMessages, .DirectMessages],
+        "MESSAGE_DELETE_BULK" => [.GuildMessages],
+        "MESSAGE_REACTION_ADD" => [.GuildMessageReactions, .DirectMessageReactions],
+        "MESSAGE_REACTION_REMOVE" => [.GuildMessageReactions, .DirectMessageReactions],
+        "MESSAGE_REACTION_REMOVE_ALL" => [.GuildMessageReactions, .DirectMessageReactions],
+        "MESSAGE_REACTION_REMOVE_EMOJI" => [.GuildMessageReactions, .DirectMessageReactions],
+        "PRESENCE_UPDATE" => [.GuildPresences],
+        "STAGE_INSTANCE_CREATE" => [.Guilds],
+        "STAGE_INSTANCE_UPDATE" => [.Guilds],
+        "STAGE_INSTANCE_DELETE" => [.Guilds],
+        "TYPING_START" => [.GuildMessageTyping, .DirectMessageTyping],
+        "VOICE_CHANNEL_EFFECT_SEND" => [.GuildVoiceStates],
+        "VOICE_CHANNEL_START_TIME_UPDATE" => [.Guilds],
+        "VOICE_CHANNEL_STATUS_UPDATE" => [.Guilds],
+        "VOICE_STATE_UPDATE" => [.GuildVoiceStates],
+        "WEBHOOKS_UPDATE" => [.GuildWebhooks],
+        "MESSAGE_POLL_VOTE_ADD" => [.GuildMessagePolls, .DirectMessagePolls],
+        "MESSAGE_POLL_VOTE_REMOVE" => [.GuildMessagePolls, .DirectMessagePolls],
+        _ => [],
+    }
+}
+
+@inline
+pub fn Events.ready(mut x: Events, run: |ReadyEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("READY"),
+        .Some(.Ready(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.resumed(mut x: Events, run: || -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("RESUMED"),
+        .Some(.Resumed) => run()?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.rate_limited(mut x: Events, run: |RateLimitedEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("RATE_LIMITED"),
+        .Some(.RateLimited(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.application_command_permissions_update(mut x: Events, run: |GuildApplicationCommandPermissions| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("APPLICATION_COMMAND_PERMISSIONS_UPDATE"),
+        .Some(.ApplicationCommandPermissionsUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.auto_moderation_rule_create(mut x: Events, run: |AutoModerationRule| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("AUTO_MODERATION_RULE_CREATE"),
+        .Some(.AutoModerationRuleCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.auto_moderation_rule_update(mut x: Events, run: |AutoModerationRule| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("AUTO_MODERATION_RULE_UPDATE"),
+        .Some(.AutoModerationRuleUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.auto_moderation_rule_delete(mut x: Events, run: |AutoModerationRule| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("AUTO_MODERATION_RULE_DELETE"),
+        .Some(.AutoModerationRuleDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.auto_moderation_action_execution(mut x: Events, run: |AutoModerationActionExecutionEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("AUTO_MODERATION_ACTION_EXECUTION"),
+        .Some(.AutoModerationActionExecution(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.channel_create(mut x: Events, run: |Channel| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("CHANNEL_CREATE"),
+        .Some(.ChannelCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.channel_update(mut x: Events, run: |Channel| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("CHANNEL_UPDATE"),
+        .Some(.ChannelUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.channel_delete(mut x: Events, run: |Channel| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("CHANNEL_DELETE"),
+        .Some(.ChannelDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.channel_info(mut x: Events, run: |ChannelInfoEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("CHANNEL_INFO"),
+        .Some(.ChannelInfo(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.channel_pins_update(mut x: Events, run: |ChannelPinsUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("CHANNEL_PINS_UPDATE"),
+        .Some(.ChannelPinsUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.thread_create(mut x: Events, run: |ThreadCreateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("THREAD_CREATE"),
+        .Some(.ThreadCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.thread_update(mut x: Events, run: |Channel| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("THREAD_UPDATE"),
+        .Some(.ThreadUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.thread_delete(mut x: Events, run: |ThreadDeleteEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("THREAD_DELETE"),
+        .Some(.ThreadDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.thread_list_sync(mut x: Events, run: |ThreadListSyncEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("THREAD_LIST_SYNC"),
+        .Some(.ThreadListSync(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.thread_member_update(mut x: Events, run: |ThreadMemberUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("THREAD_MEMBER_UPDATE"),
+        .Some(.ThreadMemberUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.thread_members_update(mut x: Events, run: |ThreadMembersUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("THREAD_MEMBERS_UPDATE"),
+        .Some(.ThreadMembersUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.entitlement_create(mut x: Events, run: |Entitlement| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("ENTITLEMENT_CREATE"),
+        .Some(.EntitlementCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.entitlement_update(mut x: Events, run: |Entitlement| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("ENTITLEMENT_UPDATE"),
+        .Some(.EntitlementUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.entitlement_delete(mut x: Events, run: |Entitlement| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("ENTITLEMENT_DELETE"),
+        .Some(.EntitlementDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_create(mut x: Events, run: |GuildCreateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_CREATE"),
+        .Some(.GuildCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_update(mut x: Events, run: |Guild| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_UPDATE"),
+        .Some(.GuildUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_delete(mut x: Events, run: |UnavailableGuild| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_DELETE"),
+        .Some(.GuildDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_audit_log_entry_create(mut x: Events, run: |GuildAuditLogEntryCreateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_AUDIT_LOG_ENTRY_CREATE"),
+        .Some(.GuildAuditLogEntryCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_ban_add(mut x: Events, run: |GuildBanAddEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_BAN_ADD"),
+        .Some(.GuildBanAdd(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_ban_remove(mut x: Events, run: |GuildBanRemoveEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_BAN_REMOVE"),
+        .Some(.GuildBanRemove(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_emojis_update(mut x: Events, run: |GuildEmojisUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_EMOJIS_UPDATE"),
+        .Some(.GuildEmojisUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_stickers_update(mut x: Events, run: |GuildStickersUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_STICKERS_UPDATE"),
+        .Some(.GuildStickersUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_integrations_update(mut x: Events, run: |GuildIntegrationsUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_INTEGRATIONS_UPDATE"),
+        .Some(.GuildIntegrationsUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_member_add(mut x: Events, run: |GuildMemberAddEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_MEMBER_ADD"),
+        .Some(.GuildMemberAdd(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_member_remove(mut x: Events, run: |GuildMemberRemoveEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_MEMBER_REMOVE"),
+        .Some(.GuildMemberRemove(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_member_update(mut x: Events, run: |GuildMemberUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_MEMBER_UPDATE"),
+        .Some(.GuildMemberUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_members_chunk(mut x: Events, run: |GuildMembersChunkEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_MEMBERS_CHUNK"),
+        .Some(.GuildMembersChunk(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_role_create(mut x: Events, run: |GuildRoleCreateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_ROLE_CREATE"),
+        .Some(.GuildRoleCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_role_update(mut x: Events, run: |GuildRoleUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_ROLE_UPDATE"),
+        .Some(.GuildRoleUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_role_delete(mut x: Events, run: |GuildRoleDeleteEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_ROLE_DELETE"),
+        .Some(.GuildRoleDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_scheduled_event_create(mut x: Events, run: |GuildScheduledEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_SCHEDULED_EVENT_CREATE"),
+        .Some(.GuildScheduledEventCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_scheduled_event_update(mut x: Events, run: |GuildScheduledEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_SCHEDULED_EVENT_UPDATE"),
+        .Some(.GuildScheduledEventUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_scheduled_event_delete(mut x: Events, run: |GuildScheduledEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_SCHEDULED_EVENT_DELETE"),
+        .Some(.GuildScheduledEventDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_scheduled_event_user_add(mut x: Events, run: |GuildScheduledEventUserAddEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_SCHEDULED_EVENT_USER_ADD"),
+        .Some(.GuildScheduledEventUserAdd(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_scheduled_event_user_remove(mut x: Events, run: |GuildScheduledEventUserRemoveEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_SCHEDULED_EVENT_USER_REMOVE"),
+        .Some(.GuildScheduledEventUserRemove(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_soundboard_sound_create(mut x: Events, run: |SoundboardSound| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_SOUNDBOARD_SOUND_CREATE"),
+        .Some(.GuildSoundboardSoundCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_soundboard_sound_update(mut x: Events, run: |SoundboardSound| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_SOUNDBOARD_SOUND_UPDATE"),
+        .Some(.GuildSoundboardSoundUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_soundboard_sound_delete(mut x: Events, run: |GuildSoundboardSoundDeleteEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_SOUNDBOARD_SOUND_DELETE"),
+        .Some(.GuildSoundboardSoundDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.guild_soundboard_sounds_update(mut x: Events, run: |GuildSoundboardSoundsUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("GUILD_SOUNDBOARD_SOUNDS_UPDATE"),
+        .Some(.GuildSoundboardSoundsUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.soundboard_sounds(mut x: Events, run: |SoundboardSoundsEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("SOUNDBOARD_SOUNDS"),
+        .Some(.SoundboardSounds(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.integration_create(mut x: Events, run: |IntegrationCreateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("INTEGRATION_CREATE"),
+        .Some(.IntegrationCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.integration_update(mut x: Events, run: |IntegrationUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("INTEGRATION_UPDATE"),
+        .Some(.IntegrationUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.integration_delete(mut x: Events, run: |IntegrationDeleteEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("INTEGRATION_DELETE"),
+        .Some(.IntegrationDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.interaction_create(mut x: Events, run: |Interaction| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("INTERACTION_CREATE"),
+        .Some(.InteractionCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.invite_create(mut x: Events, run: |InviteCreateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("INVITE_CREATE"),
+        .Some(.InviteCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.invite_delete(mut x: Events, run: |InviteDeleteEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("INVITE_DELETE"),
+        .Some(.InviteDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.message_create(mut x: Events, run: |MessageCreateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("MESSAGE_CREATE"),
+        .Some(.MessageCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.message_update(mut x: Events, run: |MessageCreateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("MESSAGE_UPDATE"),
+        .Some(.MessageUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.message_delete(mut x: Events, run: |MessageDeleteEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("MESSAGE_DELETE"),
+        .Some(.MessageDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.message_delete_bulk(mut x: Events, run: |MessageDeleteBulkEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("MESSAGE_DELETE_BULK"),
+        .Some(.MessageDeleteBulk(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.message_reaction_add(mut x: Events, run: |MessageReactionAddEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("MESSAGE_REACTION_ADD"),
+        .Some(.MessageReactionAdd(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.message_reaction_remove(mut x: Events, run: |MessageReactionRemoveEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("MESSAGE_REACTION_REMOVE"),
+        .Some(.MessageReactionRemove(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.message_reaction_remove_all(mut x: Events, run: |MessageReactionRemoveAllEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("MESSAGE_REACTION_REMOVE_ALL"),
+        .Some(.MessageReactionRemoveAll(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.message_reaction_remove_emoji(mut x: Events, run: |MessageReactionRemoveEmojiEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("MESSAGE_REACTION_REMOVE_EMOJI"),
+        .Some(.MessageReactionRemoveEmoji(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.presence_update(mut x: Events, run: |PresenceUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("PRESENCE_UPDATE"),
+        .Some(.PresenceUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.stage_instance_create(mut x: Events, run: |StageInstance| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("STAGE_INSTANCE_CREATE"),
+        .Some(.StageInstanceCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.stage_instance_update(mut x: Events, run: |StageInstance| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("STAGE_INSTANCE_UPDATE"),
+        .Some(.StageInstanceUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.stage_instance_delete(mut x: Events, run: |StageInstance| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("STAGE_INSTANCE_DELETE"),
+        .Some(.StageInstanceDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.subscription_create(mut x: Events, run: |Subscription| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("SUBSCRIPTION_CREATE"),
+        .Some(.SubscriptionCreate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.subscription_update(mut x: Events, run: |Subscription| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("SUBSCRIPTION_UPDATE"),
+        .Some(.SubscriptionUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.subscription_delete(mut x: Events, run: |Subscription| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("SUBSCRIPTION_DELETE"),
+        .Some(.SubscriptionDelete(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.typing_start(mut x: Events, run: |TypingStartEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("TYPING_START"),
+        .Some(.TypingStart(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.user_update(mut x: Events, run: |User| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("USER_UPDATE"),
+        .Some(.UserUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.voice_channel_effect_send(mut x: Events, run: |VoiceChannelEffectSendEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("VOICE_CHANNEL_EFFECT_SEND"),
+        .Some(.VoiceChannelEffectSend(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.voice_channel_start_time_update(mut x: Events, run: |VoiceChannelStartTimeUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("VOICE_CHANNEL_START_TIME_UPDATE"),
+        .Some(.VoiceChannelStartTimeUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.voice_channel_status_update(mut x: Events, run: |VoiceChannelStatusUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("VOICE_CHANNEL_STATUS_UPDATE"),
+        .Some(.VoiceChannelStatusUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.voice_state_update(mut x: Events, run: |VoiceState| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("VOICE_STATE_UPDATE"),
+        .Some(.VoiceStateUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.voice_server_update(mut x: Events, run: |VoiceServerUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("VOICE_SERVER_UPDATE"),
+        .Some(.VoiceServerUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.webhooks_update(mut x: Events, run: |WebhooksUpdateEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("WEBHOOKS_UPDATE"),
+        .Some(.WebhooksUpdate(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.message_poll_vote_add(mut x: Events, run: |MessagePollVoteAddEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("MESSAGE_POLL_VOTE_ADD"),
+        .Some(.MessagePollVoteAdd(event)) => run(event)?,
+        _ => (),
+    }
+}
+
+@inline
+pub fn Events.message_poll_vote_remove(mut x: Events, run: |MessagePollVoteRemoveEvent| -> () from { run } fails E) fails E {
+    match x.received {
+        .None => x.wanted.push("MESSAGE_POLL_VOTE_REMOVE"),
+        .Some(.MessagePollVoteRemove(event)) => run(event)?,
+        _ => (),
+    }
+}

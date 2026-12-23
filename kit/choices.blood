@@ -52,7 +52,7 @@ priv fn attr_translations(attrs: Vec<std.meta.AttrArg>) -> str fails { std.meta.
         let text = std.meta.attr_str(attrs, key, "")?
         if text != "" { pairs.push((LOCALES[i], text)) }
     }
-    localizations_json(pairs)
+    std.json.encode(localizations(pairs))
 }
 
 priv fn choices_plan(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta.Refused } {
@@ -63,6 +63,8 @@ priv fn choices_plan(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
     let choice = std.meta.declared_use(s, "bloodcord.Choice")?
     let chosen_text = std.meta.declared_use(s, "bloodcord.chosen_text")?
     let bad_command = std.meta.declared_use(s, "bloodcord.BadCommand")?
+    let option_type = std.meta.declared_use(s, "bloodcord.ApplicationCommandOptionType")?
+    let localizations_from = std.meta.declared_use(s, "bloodcord.localizations_from")?
     let b = std.meta.builder(s)
     let choices: Vec<std.meta.Expr> = []
     let arms: Vec<std.meta.MatchArm> = []
@@ -71,7 +73,7 @@ priv fn choices_plan(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
         let shown = std.meta.attr_str(v.attrs, "name", std.text.camel_case(v.name, ' '))?
         let translations = attr_translations(v.attrs)?
         let value = std.text.camel_case(v.name, '_')
-        choices.push(quote { $choice { name: $shown, value: $value, name_localizations: $translations } })
+        choices.push(quote { $choice { name: $shown, value: $value, name_localizations: $localizations_from($translations) } })
         let pattern = std.meta.str_pat(mut b, value)
         let unit = std.meta.enum_unit(mut b, s.target, v.name)
         arms.push(std.meta.arm(mut b, pattern, unit))
@@ -81,7 +83,7 @@ priv fn choices_plan(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
     let owned_name = std.meta.copy_expr(mut b, name)
     std.meta.emit(b, [
         std.meta.ImplFn { name: "choices", overflow: .Default, body: quote { [..$choices] } },
-        std.meta.ImplFn { name: "discord_type", overflow: .Default, body: quote { 3 } },
+        std.meta.ImplFn { name: "discord_type", overflow: .Default, body: std.meta.enum_unit(mut b, option_type, "String") },
         std.meta.ImplFn { name: "required", overflow: .Default, body: quote { true } },
         std.meta.ImplFn {
             name: "read",

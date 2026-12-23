@@ -57,6 +57,14 @@ priv fn block_from(answer: Answer) -> Block {
     }
 }
 
+@derive(std.Json)
+priv struct IndexingBody { retry_after: f64 }
+
+priv fn indexing_wait_ms(answer: Answer) -> u64 {
+    let asked = try { seconds_to_ms(std.json.decode<IndexingBody>(answer.body)?.retry_after) } catch { std.json.Bad { .. } => 0 }
+    if asked == 0 { UNEXPLAINED_WAIT_MS } else { asked }
+}
+
 priv fn limited_send(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, longest_wait_ms: u64, request: Request) -> str
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { ApiError } {
     let route = route_of(request.method, request.path)
@@ -72,13 +80,14 @@ priv fn limited_send(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, longes
         }
         let block = block_from(answer)
         if route.has_limits { finish(shared, route, ticket, answer.limit_name, quota_from(answer), block) }
-        if answer.status >= 200 && answer.status <= 299 { return answer.body.clone() }
-        if answer.status != 429 { fail api_error_from(answer.status, answer.body) }
+        let still_indexing = answer.status == 202
+        if answer.status >= 200 && answer.status <= 299 && !still_indexing { return answer.body.clone() }
+        if answer.status != 429 && !still_indexing { fail api_error_from(answer.status, answer.body) }
 
         refusals += 1
-        let retry_after_ms = match block { .ThisBucket { ms } | .Everything { ms } => ms, .Nothing => 0 }
+        let retry_after_ms = if still_indexing { indexing_wait_ms(answer) } else { match block { .ThisBucket { ms } | .Everything { ms } => ms, .Nothing => 0 } }
         if refusals >= MAX_REFUSALS { fail .RateLimited { retry_after_ms } }
-        if !route.has_limits { wait_until(now_ms() + retry_after_ms, route, give_up_at)? }
+        if !route.has_limits || still_indexing { wait_until(now_ms() + retry_after_ms, route, give_up_at)? }
     }
 }
 

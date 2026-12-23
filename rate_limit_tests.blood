@@ -90,7 +90,7 @@ test "lost replies never leave requests stuck" {
 priv struct FakeApi { served: u64 = 0, refused: u64 = 0, used: u64 = 0, window_ends: u64 = 0, busiest_second: u64 = 0, times: Vec<u64> = [] }
 
 @derive(Copy)
-priv struct FakeRules { limit: u64 = 1_000, window_ms: u64 = 1_000, latency_ms: u64 = 40, refuse_first: u64 = 0, retry_after: f64 = 0.0, global: bool = false }
+priv struct FakeRules { limit: u64 = 1_000, window_ms: u64 = 1_000, latency_ms: u64 = 40, refuse_first: u64 = 0, retry_after: f64 = 0.0, global: bool = false, refusal_status: u16 = 429 }
 
 priv layer FakeExchange(rules: FakeRules, api: std.sync.Shared<std.sync.Mutex<FakeApi>>): Exchange needs { std.sys.Clock, std.tasks.Tasks } {
     fn exchange(_request: Request) -> Answer fails { ApiError } {
@@ -112,7 +112,7 @@ priv fn fake_answer(mut api: FakeApi, rules: FakeRules, now: u64) -> Answer {
     if refuse { api.refused += 1 } else { api.used += 1; api.served += 1 }
     let retry_after = if rules.retry_after > 0.0 { rules.retry_after } else { reset_after }
     Answer {
-        status: if refuse { 429 } else { 200 },
+        status: if refuse { rules.refusal_status } else { 200 },
         body: if refuse { "{\"message\":\"You are being rate limited.\",\"retry_after\":$retry_after,\"global\":${rules.global}}" } else { "ok" },
         limit_name: .Some("bucket"),
         limit: .Some("${rules.limit}"),
@@ -240,6 +240,15 @@ test "a refusal that isn't from Discord's API pauses everything" {
 }
 
 test "new sessions wait when Discord says few are left today" {
-    assert wait_for_session_starts(SessionStartLimit { remaining: 900, reset_after: 14_400_000 }) == 0
-    assert wait_for_session_starts(SessionStartLimit { remaining: 5, reset_after: 14_400_000 }) == 14_400_000
+    assert wait_for_session_starts(SessionStartLimit { max_concurrency: 1, total: 1000, remaining: 900, reset_after: 14_400_000 }) == 0
+    assert wait_for_session_starts(SessionStartLimit { max_concurrency: 1, total: 1000, remaining: 5, reset_after: 14_400_000 }) == 14_400_000
+}
+
+test "a search waits until Discord has built its index" {
+    provide { SimulatedTime } {
+        let search = Request { method: .Get, path: "/guilds/1/messages/search" }
+        let sent = send_together(FakeRules { refuse_first: 2, retry_after: 3.0, refusal_status: 202 }, [search])
+        assert sent.served == 1 && sent.failures.len() == 0
+        assert sent.took_ms >= 6_000 && sent.took_ms < 7_000
+    }
 }

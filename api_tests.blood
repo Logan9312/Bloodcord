@@ -1,0 +1,131 @@
+namespace bloodcord
+
+priv layer Answers(reply: str, seen: std.sync.Channel<Request>): Rest {
+    fn send(request: Request) -> str fails { ApiError } {
+        let _ = seen.try_send(request.clone())
+        reply.clone()
+    }
+}
+
+test "an edit sends what was set, null for what was cleared, and nothing else" {
+    assert MessageEdit { content: .Set("new"), embeds: .Clear }.to_json_str() == r#"{"content":"new","embeds":null}"#
+    assert MessageEdit {}.to_json_str() == "{}"
+}
+
+test "a call fills in its path and query" {
+    let seen = std.sync.Channel.new<Request>(0)
+    defer std.sync.Channel.release(move seen)
+    provide { Answers("[]", seen) } {
+        let _ = list_messages(Snowflake { value: 5 }, ListMessagesQuery { before: .Some(Snowflake { value: 9 }), limit: .Some(2) })?
+        assert seen.try_recv()? == Request { method: .Get, path: "/channels/5/messages?before=9&limit=2" }
+        delete_my_message_reaction(Snowflake { value: 5 }, Snowflake { value: 6 }, "a/b ⭐")?
+        assert seen.try_recv()? == Request { method: .Delete, path: "/channels/5/messages/6/reactions/a%2Fb%20%E2%AD%90/@me" }
+    }
+}
+
+test "a reason is added to every call inside WithReason" {
+    let seen = std.sync.Channel.new<Request>(0)
+    defer std.sync.Channel.release(move seen)
+    provide { Answers("", seen) } { provide { WithReason("spam") } {
+        delete_message(Snowflake { value: 5 }, Snowflake { value: 6 })?
+    } }
+    assert seen.try_recv()?.reason == "spam"
+}
+
+test "a reply that doesn't match its type is reported with its text" {
+    let seen = std.sync.Channel.new<Request>(0)
+    defer std.sync.Channel.release(move seen)
+    provide { Answers(r#"{"id":"1"}"#, seen) } {
+        let error = try { let _ = get_my_user()?; Option<ApiError>.None } catch { err => .Some(err) }
+        assert error is .Some(.UnexpectedReply { path: "/users/@me", reply: r#"{"id":"1"}"#, .. })
+    }
+}
+
+test "files are sent as parts next to the message" {
+    let request = Request { method: .Post, path: "/", body: .Some("{}"), parts: attached_files([Upload.text("a\"b.txt", "hi")]) }
+    assert std.bytes.to_str(multipart_body(request, "B"))? == "--B\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{}\r\n--B\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"a%22b.txt\"\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nhi\r\n--B--\r\n"
+}
+
+test "components Discord adds later are kept as JSON" {
+    let row = r#"{"type":1,"components":[{"type":99,"new":true},{"type":2,"style":1,"label":"Go","custom_id":"go"}]}"#
+    let decoded = std.json.decode<Component>(row)?
+    let .ActionRow(actions) = decoded else { assert false; return }
+    assert actions.components[0] == .Unrecognized(r#"{"type":99,"new":true}"#)
+    assert actions.components[1] is .Button(_)
+    assert std.json.decode<Component>(std.json.encode(decoded))? == decoded
+}
+
+test "values Discord adds later to an enum are kept" {
+    assert std.json.decode<ChannelType>("77")? == .Unrecognized { value: 77 }
+    assert std.json.encode(ChannelType.Unrecognized { value: 77 }) == "77"
+}
+
+test "a reaction with a deleted emoji can be read" {
+    let json = r#"{"user_id":"1","channel_id":"2","message_id":"3","emoji":{"id":"4","name":null},"burst":false,"type":0}"#
+    assert Event.from_dispatch("MESSAGE_REACTION_ADD", json) is .MessageReactionAdd(_)
+}
+
+test "Discord's explanation of an invalid request is kept" {
+    assert api_error_from(400, r#"{"message":"Invalid Form Body","code":50035,"errors":{"content":{"_errors":[]}}}"#)
+        == .Refused { status: 400, code: 50035, message: r#"Invalid Form Body {"content":{"_errors":[]}}"# }
+}
+
+test "gateway commands stay under Discord's limit" {
+    let queue = CommandQueue { waiting: ["$i" for i in 0..150u64] }
+    let allowance = CommandAllowance {}
+    for i in 0..COMMANDS_PER_MINUTE { assert next_command(mut queue, mut allowance, 1_000) == .Some("$i") }
+    assert next_command(mut queue, mut allowance, 60_999) == .None
+    assert next_command(mut queue, mut allowance, 61_000) == .Some("$COMMANDS_PER_MINUTE")
+}
+
+test "gateway commands use Discord's format" {
+    assert command_payload(.UpdatePresence(PresenceEdit { activities: [PresenceActivity { name: "chess" }] }))
+        == r#"{"op":3,"d":{"since":null,"activities":[{"name":"chess","type":0}],"status":"online","afk":false}}"#
+    assert command_payload(.UpdateVoiceState(GatewayVoiceState { guild_id: Snowflake { value: 1 }, channel_id: .None }))
+        == r#"{"op":4,"d":{"guild_id":"1","channel_id":null,"self_mute":false,"self_deaf":false}}"#
+    assert command_payload(.RequestGuildMembers(GuildMembersRequest { guild_id: Snowflake { value: 1 }, query: .Some("") }))
+        == r#"{"op":8,"d":{"guild_id":"1","query":"","limit":0}}"#
+}
+
+test "events with the partial data Discord sends can be read" {
+    let presence = r#"{"user":{"id":"1"},"status":"online","client_status":{},"activities":[{"name":"chess","type":0,"created_at":1,"buttons":["Join"]}]}"#
+    assert std.json.decode<PresenceUpdateEvent>(presence)?.activities[0].buttons == ["Join"]
+    let effect = r#"{"channel_id":"1","guild_id":"2","user_id":"3","emoji":{"id":null,"name":"🎉"}}"#
+    assert Event.from_dispatch("VOICE_CHANNEL_EFFECT_SEND", effect) is .VoiceChannelEffectSend(_)
+    assert Event.from_dispatch("GUILD_CREATE", r#"{"id":"1","unavailable":true}"#) is .Unknown { .. }
+}
+
+test "a role tag that Discord marks with null is set" {
+    let tags = std.json.decode<RoleTags>(r#"{"premium_subscriber":null}"#)?
+    assert tags.premium_subscriber.is_set && !tags.guild_connections.is_set
+}
+
+test "lists in a query are repeated, or joined where Discord says so" {
+    let seen = std.sync.Channel.new<Request>(0)
+    defer std.sync.Channel.release(move seen)
+    provide { Answers("{", seen) } {
+        let _ = try guild_search(Snowflake { value: 1 }, GuildSearchQuery { has: [.Link, .File] })
+        assert seen.try_recv()?.path == "/guilds/1/messages/search?has=link&has=file"
+        let _ = try get_entitlements(Snowflake { value: 1 }, GetEntitlementsQuery { sku_ids: [Snowflake { value: 2 }, Snowflake { value: 3 }] })
+        assert seen.try_recv()?.path == "/applications/1/entitlements?sku_ids=2%2C3"
+    }
+}
+
+test "values can be cleared outside PATCH calls too" {
+    let seen = std.sync.Channel.new<Request>(0)
+    defer std.sync.Channel.release(move seen)
+    provide { Answers("", seen) } {
+        update_voice_channel_status(Snowflake { value: 1 }, UpdateVoiceChannelStatus { status: .Clear })?
+        assert seen.try_recv()?.body == .Some(r#"{"status":null}"#)
+        bulk_update_guild_channels(Snowflake { value: 1 }, [BulkUpdateGuildChannelsBody { parent_id: .Clear }, BulkUpdateGuildChannelsBody {}])?
+        assert seen.try_recv()?.body == .Some(r#"[{"parent_id":null},{}]"#)
+    }
+    assert std.json.encode(AllowedMentions {}) == r#"{"parse":[]}"#
+}
+
+test "logged errors never contain webhook tokens" {
+    let request = Request { method: .Patch, path: "/webhooks/1/secret-token/messages/@original" }
+    let error = try { let _ = decode_reply<Message>(request, r#"{"token":"secret-token"}"#)?; "" } catch { err => "$err" }
+    assert error.contains("PATCH /webhooks/:id/:id/messages/@original")
+    assert !error.contains("secret-token")
+}

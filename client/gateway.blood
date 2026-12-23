@@ -1,7 +1,8 @@
 namespace bloodcord
 
 pub shareable service bloodcord.Gateway {
-    fn listen(sink: std.sync.Channel<Event>) fails { GatewayError };
+    fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError };
+    fn send_command(command: GatewayCommand);
 }
 
 priv const OP_DISPATCH: u32 = 0
@@ -15,6 +16,7 @@ priv const OP_HEARTBEAT_ACK: u32 = 11
 
 priv const HELLO_TIMEOUT_MS: u64 = 20_000
 priv const SEND_TIMEOUT_MS: u64 = 10_000
+priv const COMMAND_CHECK_MS: u64 = 100
 priv const MAX_MESSAGE_BYTES: u64 = 67_108_864
 
 @derive(std.Json)
@@ -44,6 +46,13 @@ priv struct SessionStart { session_id: str, resume_gateway_url: str }
 priv struct Outgoing<T> { op: u32, d: T }
 
 priv struct Heartbeat { interval_ms: u64, next_at: u64, acked: bool }
+
+priv fn intent_bits(chosen: Vec<Intent>, handled_events: Vec<str>) -> u64 {
+    let bits: u64 = 0
+    for intent in chosen { bits |= intent.bit() }
+    for event in handled_events { for intent in intents_for(event) { bits |= intent.bit() } }
+    bits
+}
 
 priv struct Progress { ready_at: Option<u64> = .None }
 
@@ -76,10 +85,9 @@ priv fn gateway_receive(mut conn: http.WsConn, deadline: u64) -> Option<Payload>
     }
 }
 
-priv fn heartbeat_send(mut conn: http.WsConn, mut beat: Heartbeat, seq: Option<u64>)
+priv fn heartbeat_send(mut conn: http.WsConn, seq: Option<u64>)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
     gateway_send(mut conn, std.json.encode(Outgoing<Option<u64>> { op: OP_HEARTBEAT, d: seq }))?
-    beat.acked = false
 }
 
 priv fn receive_hello(mut conn: http.WsConn) -> u64
@@ -95,7 +103,7 @@ priv fn receive_hello(mut conn: http.WsConn) -> u64
     interval_ms
 }
 
-priv fn send_opening(mut conn: http.WsConn, config: Config, opening: Opening, mut allowance: IdentifyAllowance)
+priv fn send_opening(mut conn: http.WsConn, config: Config, intents: u64, opening: Opening, mut allowance: IdentifyAllowance)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
     match opening {
         .Identify => {
@@ -105,7 +113,7 @@ priv fn send_opening(mut conn: http.WsConn, config: Config, opening: Opening, mu
                 d: Identify {
                     token: config.token.clone(),
                     properties: IdentifyProperties { os: "linux", browser: "bloodcord", device: "bloodcord" },
-                    intents: config.intents,
+                    intents,
                 },
             }))?
         },
@@ -117,21 +125,25 @@ priv fn send_opening(mut conn: http.WsConn, config: Config, opening: Opening, mu
 }
 
 priv fn gateway_session(
-    mut conn: http.WsConn, config: Config, sink: std.sync.Channel<Event>,
+    mut conn: http.WsConn, config: Config, intents: u64, sink: std.sync.Channel<Event>,
+    commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>,
     opening: Opening, mut link: Link, mut allowance: IdentifyAllowance, mut progress: Progress,
 ) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
     let interval_ms = receive_hello(mut conn)?
     let random_first_delay_ms = random_below(interval_ms)
     let beat = Heartbeat { interval_ms, next_at: http.read_deadline(std.sys.Clock.now(), random_first_delay_ms), acked: true }
-    send_opening(mut conn, config, opening, mut allowance)?
+    send_opening(mut conn, config, intents, opening, mut allowance)?
 
+    let allowance_for_commands = CommandAllowance {}
     while true {
+        if progress.ready_at is .Some(_) { send_waiting_commands(mut conn, commands, mut allowance_for_commands)? }
         if std.sys.Clock.now() >= beat.next_at {
             if !beat.acked { fail .Unresponsive }
-            heartbeat_send(mut conn, mut beat, link.last_seq)?
+            heartbeat_send(mut conn, link.last_seq)?
+            beat.acked = false
             beat.next_at = http.read_deadline(std.sys.Clock.now(), beat.interval_ms)
         }
-        let .Some(message) = gateway_receive(mut conn, beat.next_at)? else { continue }
+        let .Some(message) = gateway_receive(mut conn, std.num.min(beat.next_at, http.read_deadline(std.sys.Clock.now(), COMMAND_CHECK_MS)))? else { continue }
         match message.op {
             OP_DISPATCH => {
                 let name = message.t ?? ""
@@ -140,12 +152,21 @@ priv fn gateway_session(
                 if progress.ready_at is .None { progress.ready_at = .Some(now_ms()) }
                 let _ = sink.try_send(Event.from_dispatch(name, message.d))
             },
-            OP_HEARTBEAT => heartbeat_send(mut conn, mut beat, link.last_seq)?,
+            OP_HEARTBEAT => heartbeat_send(mut conn, link.last_seq)?,
             OP_HEARTBEAT_ACK => beat.acked = true,
             OP_RECONNECT => fail .ReconnectRequested,
             OP_INVALID_SESSION => fail .InvalidSession { resumable: message.d == "true" },
             _ => (),
         }
+    }
+}
+
+priv fn send_waiting_commands(mut conn: http.WsConn, commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>, mut allowance: CommandAllowance)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    loop {
+        let now = now_ms()
+        let .Some(payload) = std.sync.Shared.with_mutex(commands) { mut queue => next_command(mut queue, mut allowance, now) } else { return }
+        gateway_send(mut conn, payload)?
     }
 }
 
@@ -174,7 +195,8 @@ priv fn resume_address(resume_url: str, gateway_url: str) -> str {
 }
 
 priv fn gateway_connection(
-    config: Config, sink: std.sync.Channel<Event>,
+    config: Config, intents: u64, sink: std.sync.Channel<Event>,
+    commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>,
     opening: Opening, mut link: Link, mut allowance: IdentifyAllowance, mut progress: Progress,
 ) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup }
     fails { Disconnect } {
@@ -191,28 +213,22 @@ priv fn gateway_connection(
     let conn = try { http.WsConn.connect(url, [("User-Agent", config.user_agent.clone())], .None, dial)? } catch {
         err => fail Disconnect.Unreachable { detail: "$err" },
     }
-    let ended = try gateway_session(mut conn, config, sink, opening, mut link, mut allowance, mut progress)
+    let ended = try gateway_session(mut conn, config, intents, sink, commands, opening, mut link, mut allowance, mut progress)
     if std.tasks.scope_cancelled() { conn.close(http.WsClose.normal(), 1_000) } else { conn.abort() }
     ended?
 }
 
-@derive(std.Json)
-priv struct SessionStartLimit { remaining: u64, reset_after: u64 }
-
-@derive(std.Json)
-priv struct GatewayInfo { session_start_limit: SessionStartLimit }
-
-priv const SPARE_SESSION_STARTS: u64 = 5
+priv const SPARE_SESSION_STARTS: i64 = 5
 
 priv fn wait_for_session_starts(limit: SessionStartLimit) -> u64 {
-    if limit.remaining > SPARE_SESSION_STARTS { 0 } else { limit.reset_after }
+    if limit.remaining > SPARE_SESSION_STARTS { 0 } else { std.num.max(limit.reset_after, 0).to_u64() }
 }
 
 priv fn session_starts_wait_ms(config: Config, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>) -> u64
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } {
     let limit = try {
         let reply = limited_send(limits, config.longest_rate_limit_wait_ms, Request { method: .Get, path: "/gateway/bot" })?
-        std.json.decode<GatewayInfo>(reply)?.session_start_limit
+        std.json.decode<GatewayBot>(reply)?.session_start_limit
     } catch {
         _ => return 0,
     }
@@ -221,7 +237,10 @@ priv fn session_starts_wait_ms(config: Config, limits: std.sync.Shared<std.sync.
     wait_ms
 }
 
-priv fn gateway_listen(config: Config, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>, sink: std.sync.Channel<Event>)
+priv fn gateway_listen(
+    config: Config, intents: u64, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>,
+    sink: std.sync.Channel<Event>, commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>,
+)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange }
     fails { GatewayError } {
     let link = Link {}
@@ -237,7 +256,7 @@ priv fn gateway_listen(config: Config, limits: std.sync.Shared<std.sync.Mutex<Ra
         try { std.tasks.sleep(std.time.millis(wait_ms.to_i64()))? } catch { std.tasks.Cancelled {} => return }
 
         let progress = Progress {}
-        let ended = try gateway_connection(config, sink, opening, mut link, mut allowance, mut progress)
+        let ended = try gateway_connection(config, intents, sink, commands, opening, mut link, mut allowance, mut progress)
         if std.tasks.scope_cancelled() { return }
         let .Err(why) = ended else { continue }
         let lasted: Lasted = match progress.ready_at {

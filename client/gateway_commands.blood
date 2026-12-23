@@ -1,0 +1,76 @@
+namespace bloodcord
+
+pub enum bloodcord.GatewayCommand {
+    UpdatePresence(PresenceEdit),
+    UpdateVoiceState(GatewayVoiceState),
+    RequestGuildMembers(GuildMembersRequest),
+    RequestSoundboardSounds(SoundboardSoundsRequest),
+    RequestChannelInfo(ChannelInfoRequest),
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.PresenceEdit {
+    pub since: Option<i64> = .None,
+    pub activities: Vec<PresenceActivity> = [],
+    pub status: str = "online",
+    pub afk: bool = false,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.PresenceActivity {
+    pub name: str,
+    pub type: ActivityType = .Playing,
+    @std.Json(omit_empty) pub state: str = "",
+    @std.Json(omit_empty) pub url: str = "",
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GatewayVoiceState {
+    pub guild_id: Snowflake,
+    pub channel_id: Option<Snowflake>,
+    pub self_mute: bool = false,
+    pub self_deaf: bool = false,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.GuildMembersRequest {
+    pub guild_id: Snowflake,
+    @std.Json(omit_empty) pub query: Option<str> = .None,
+    pub limit: i64 = 0,
+    @std.Json(omit_empty) pub presences: Option<bool> = .None,
+    @std.Json(omit_empty) pub user_ids: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub nonce: str = "",
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.SoundboardSoundsRequest { pub guild_ids: Vec<Snowflake> }
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ChannelInfoRequest {
+    pub guild_id: Snowflake,
+    pub fields: Vec<str> = ["status", "voice_start_time"],
+}
+
+priv fn command_payload(x: GatewayCommand) -> str {
+    match x {
+        .UpdatePresence(d) => std.json.encode(Outgoing<PresenceEdit> { op: 3, d: d.clone() }),
+        .UpdateVoiceState(d) => std.json.encode(Outgoing<GatewayVoiceState> { op: 4, d: d.clone() }),
+        .RequestGuildMembers(d) => std.json.encode(Outgoing<GuildMembersRequest> { op: 8, d: d.clone() }),
+        .RequestSoundboardSounds(d) => std.json.encode(Outgoing<SoundboardSoundsRequest> { op: 31, d: d.clone() }),
+        .RequestChannelInfo(d) => std.json.encode(Outgoing<ChannelInfoRequest> { op: 43, d: d.clone() }),
+    }
+}
+
+priv const COMMANDS_PER_MINUTE: u64 = 110
+
+priv struct CommandAllowance { sent_ms: Vec<u64> = [] }
+
+priv struct CommandQueue { waiting: Vec<str> = [] }
+
+priv fn next_command(mut queue: CommandQueue, mut allowance: CommandAllowance, now_ms: u64) -> Option<str> {
+    allowance.sent_ms = [at for at in allowance.sent_ms if at + 60_000 > now_ms]
+    if allowance.sent_ms.len() >= COMMANDS_PER_MINUTE { return .None }
+    let payload = queue.waiting.remove(0) ?? return .None
+    allowance.sent_ms.push(now_ms)
+    .Some(payload)
+}

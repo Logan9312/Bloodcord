@@ -1,0 +1,48 @@
+namespace bloodcord
+
+@derive(std.Json)
+priv struct ComponentTag { type: i64 }
+
+priv fn json_text_at(bytes: [u8], at: u64) -> (str, u64) fails { std.json.Bad } {
+    let end = at
+    std.json.skip_value(bytes, mut end)?
+    let text = try { std.bytes.to_str(bytes[at..end])? } catch {
+        _ => fail std.json.Bad { at, field: .None, expected: "UTF-8", found: .Other },
+    }
+    (text, end)
+}
+
+priv fn component_at(bytes: [u8], at: u64) -> (i64, str, u64) fails { std.json.Bad } {
+    let (json, end) = json_text_at(bytes, at)?
+    (std.json.decode<ComponentTag>(json)?.type, json, end)
+}
+
+@derive(Eq)
+pub struct bloodcord.AnyJson { pub value: std.json.Value }
+
+impl std.Show for bloodcord.AnyJson {
+    fn show(x: Self, mut s: str) { s.push(std.json.encode(x.value)) }
+}
+
+impl std.Json for bloodcord.AnyJson {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.value, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        AnyJson { value: std.Json.from_json_at<std.json.Value>(bytes, mut at, depth)? }
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a value", found: .Missing } }
+}
+
+@derive(Copy, Eq, std.Show)
+pub struct bloodcord.NullFlag { pub is_set: bool }
+
+impl std.Json for bloodcord.NullFlag {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { if x.is_set { std.json.put_raw_or_null(mut out, mut at, "null") } else { std.Json.to_json(false, mut out, mut at) } }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } {
+        let (json, end) = json_text_at(bytes, at)?
+        at = end
+        NullFlag { is_set: json != "false" }
+    }
+    fn absent() -> Self fails { std.json.Bad } { NullFlag { is_set: false } }
+}

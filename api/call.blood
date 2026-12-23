@@ -1,0 +1,117 @@
+namespace bloodcord
+
+@derive(Eq, std.Show)
+pub struct bloodcord.Upload {
+    pub filename: str,
+    pub data: Vec<u8>,
+    pub content_type: str = "application/octet-stream",
+}
+
+pub fn Upload.text(filename: str, text: str) -> Upload {
+    Upload { filename: filename.clone(), data: utf8_bytes(text), content_type: "text/plain; charset=utf-8" }
+}
+
+@derive(Eq, std.Show)
+pub struct bloodcord.Part {
+    pub name: str,
+    pub filename: str = "",
+    pub content_type: str = "",
+    pub data: Vec<u8>,
+}
+
+pub layer bloodcord.WithReason(reason: str): Rest needs { Rest } {
+    fn send(request: Request) -> str fails { ApiError } { Rest.send(Request { reason: reason.clone(), ..request.clone() })? }
+}
+
+priv fn call<T: std.Json>(request: Request) -> T needs { Rest } fails { ApiError } {
+    let reply = Rest.send(request)?
+    decode_reply<T>(request, reply)?
+}
+
+priv fn call_maybe<T: std.Json>(request: Request) -> Option<T> needs { Rest } fails { ApiError } {
+    let reply = Rest.send(request)?
+    if reply == "" { .None } else { .Some(decode_reply<T>(request, reply)?) }
+}
+
+priv fn call_empty(request: Request) needs { Rest } fails { ApiError } { let _ = Rest.send(request)? }
+
+priv fn decode_reply<T: std.Json>(request: Request, reply: str) -> T fails { ApiError } {
+    try { std.json.decode<T>(reply)? } catch {
+        std.json.Bad { at, field, expected, .. } => fail ApiError.UnexpectedReply {
+            path: request.path.clone(),
+            problem: "${route_of(request.method, request.path).template}: expected $expected at byte $at in ${field ?? "the reply"}",
+            reply: reply.clone(),
+        },
+    }
+}
+
+priv fn url_part(text: str) -> str {
+    let part = ""
+    std.url.encode_component(mut part, text)
+    part
+}
+
+priv fn push_query(mut path: str, name: str, value: str) {
+    path.push(if path.contains("?") { "&" } else { "?" })
+    path.push("$name=")
+    std.url.encode_component(mut path, value)
+}
+
+priv fn push_query_joined(mut path: str, name: str, values: Vec<str>) {
+    if values.len() > 0 { push_query(mut path, name, std.text.join(values, ",")) }
+}
+
+priv fn push_query_repeated(mut path: str, name: str, values: Vec<str>) {
+    for value in values { push_query(mut path, name, value) }
+}
+
+priv fn json_list(items: Vec<str>) -> str { "[${std.text.join(items, ",")}]" }
+
+priv fn utf8_bytes(text: str) -> Vec<u8> {
+    let bytes: [u8] = text
+    [byte for byte in bytes]
+}
+
+priv fn file_part(name: str, file: Upload) -> Part {
+    Part { name: name.clone(), filename: file.filename.clone(), content_type: file.content_type.clone(), data: file.data.clone() }
+}
+
+priv fn form_parts(json: str) -> Vec<Part> {
+    let fields = try { std.json.decode<Map<str, str>>(json)? } catch { std.json.Bad { .. } => Map.new<str, str>() }
+    [Part { name: name.clone(), data: utf8_bytes(value) } for (name, value) in fields.entries()]
+}
+
+priv fn joined_parts(groups: Vec<Vec<Part>>) -> Vec<Part> {
+    let parts: Vec<Part> = []
+    for group in groups { for part in group { parts.push(part.clone()) } }
+    parts
+}
+
+priv fn attached_files(files: Vec<Upload>) -> Vec<Part> { [file_part("files[$i]", files[i]) for i in 0..files.len()] }
+
+priv fn optional_file(name: str, file: Option<Upload>) -> Vec<Part> {
+    match file { .Some(found) => [file_part(name, found)], .None => [] }
+}
+
+priv fn multipart_body(request: Request, boundary: str) -> Vec<u8> {
+    let body = std.bytes.Bytes.new()
+    if request.body is .Some(json) {
+        push_part(mut body, boundary, Part { name: "payload_json", content_type: "application/json", data: utf8_bytes(json) })
+    }
+    for part in request.parts { push_part(mut body, boundary, part) }
+    body.push_str("--$boundary--\r\n")
+    [byte for byte in body.view_of()]
+}
+
+priv fn push_part(mut body: std.bytes.Bytes, boundary: str, part: Part) {
+    body.push_str("--$boundary\r\nContent-Disposition: form-data; name=\"${quoted_header_text(part.name)}\"")
+    if part.filename != "" { body.push_str("; filename=\"${quoted_header_text(part.filename)}\"") }
+    if part.content_type != "" { body.push_str("\r\nContent-Type: ${quoted_header_text(part.content_type)}") }
+    body.push_str("\r\n\r\n")
+    for byte in part.data { body.push_byte(byte) }
+    body.push_str("\r\n")
+}
+
+priv fn quoted_header_text(text: str) -> str {
+    text.replace("\"", "%22").replace("\r", "%0D").replace("\n", "%0A")
+}

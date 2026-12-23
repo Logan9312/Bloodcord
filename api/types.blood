@@ -26,29 +26,22 @@ impl std.Json for bloodcord.Snowflake {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.User {
+pub struct bloodcord.PartialUser {
     pub id: Snowflake,
-    pub username: str,
-    @std.Json(omit_empty) pub global_name: Option<str>,
+    @std.Json(omit_empty) pub username: Option<str> = .None,
+    @std.Json(omit_empty) pub global_name: Option<str> = .None,
+    @std.Json(omit_empty) pub avatar: Option<str> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Role {
+pub struct bloodcord.UnavailableGuild {
     pub id: Snowflake,
-    pub name: str,
+    @std.Json(omit_empty) pub unavailable: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Channel {
+pub struct bloodcord.ReadyApplication {
     pub id: Snowflake,
-    pub name: str,
-}
-
-@derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Attachment {
-    pub id: Snowflake,
-    pub filename: str,
-    pub size: u64,
-    pub url: str,
-    @std.Json(omit_empty) pub content_type: Option<str>,
+    pub flags: i64,
+    @std.Json(omit_empty) pub flags_new: Option<str> = .None,
 }
