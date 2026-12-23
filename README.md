@@ -59,20 +59,6 @@ pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.Ap
 
 [`examples/ping`](examples/ping) is a larger bot with choices, subcommands, autocomplete and translations.
 
-## Registering commands
-
-Discord only shows commands you've registered. Each call takes `.Global` for every server, or `.Guild(id)` for one:
-
-| Call | What it does |
-|---|---|
-| `app.overwrite_commands(.Global)?` | Registers every command your bot routes and removes any others |
-| `app.create_command(.Global, GREET)?` | Adds or replaces one command |
-| `app.edit_command(.Global, id, GREET)?` | Changes one command by ID |
-| `app.list_commands(.Global)?` | Lists registered commands |
-| `app.delete_command(.Global, id)?` | Removes one command |
-
-A command registered both globally and in a server shows up twice there.
-
 ## Status
 
 Working:
@@ -83,8 +69,6 @@ Working:
 - Registering commands
 - Handling events at the same time, so a slow handler doesn't hold up the others
 - Passing on events Bloodcord doesn't know, with their name and JSON
-
-So far this has only been tested against a fake Discord in Bloodcord's own tests, not Discord itself.
 
 Planned for v0.1:
 
