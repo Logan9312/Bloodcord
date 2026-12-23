@@ -1,0 +1,38 @@
+namespace autocomplete
+
+const FRUITS: [str; 5] = ["apple", "apricot", "banana", "blueberry", "cherry"]
+
+@derive(bloodcord.Options)
+pub struct Eat { fruit: str }
+
+pub const EAT: bloodcord.Command<Eat> = bloodcord.Command {
+    name: "eat",
+    description: "Eats a fruit",
+    options: Eat.options(fruit: .{ description: "Which fruit", autocomplete: true }),
+}
+
+pub fn eat(command: bloodcord.SlashCommand<Eat>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    command.reply("Enjoy your ${command.options.fruit}!")?
+}
+
+pub fn suggest_fruit(typing: bloodcord.Typing) -> Vec<bloodcord.Choice> {
+    [bloodcord.Choice { name: fruit.clone(), value: fruit.clone() } for fruit in FRUITS if fruit.starts_with(typing.text)]
+}
+
+pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.route(EAT, eat)?
+        bot.autocomplete(EAT, suggest_fruit)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let config = bloodcord.Config.from_env()?
+        provide { bloodcord.Live(config), Bot } {
+            let app = bloodcord.current_application()?
+            let _ = app.overwrite_commands(.Global)?
+            bloodcord.run(bloodcord.dispatch)?
+        }
+    }
+}

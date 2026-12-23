@@ -1,0 +1,5 @@
+Package {
+    name: "options"
+    entry: "options.main"
+    deps: [Dep { name: "bloodcord", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+}

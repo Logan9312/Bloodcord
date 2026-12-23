@@ -57,7 +57,12 @@ pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.Ap
 - **`GREET`** is what Discord shows people. Leaving out or misspelling an option won't compile.
 - **`bot.route`** connects the two.
 
-[`examples/ping`](examples/ping) is a larger bot with choices, subcommands, autocomplete and translations.
+More examples, each a complete bot in one `main.blood`:
+
+- [`ping`](examples/ping/main.blood): the smallest bot
+- [`options`](examples/options/main.blood): choices, optional options, limits and translations
+- [`subcommands`](examples/subcommands/main.blood): `/shop buy` and `/shop sell`
+- [`autocomplete`](examples/autocomplete/main.blood): suggestions while someone types
 
 ## Status
 
@@ -106,20 +111,22 @@ Package {
 
 Then run `blood pkg lock`. Blood gives packages no permissions by default, so `caps` and `grants` list what Bloodcord and Blood's `http` package need.
 
-## Try the example
+## Try the examples
 
 You need [Blood](https://github.com/anomalyco/blood#get-started), Clang 16 or newer, and a Discord bot:
 
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications). On its **Bot** page, reset the token and copy it.
 2. Add the bot to a server you own, using your application ID: `https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&scope=bot+applications.commands`
-3. Run the example with your token:
+3. Run an example with your token:
 
 ```sh
 git clone https://github.com/Logan9312/Bloodcord && cd Bloodcord
 DISCORD_TOKEN=your-token blood run ping.main
 ```
 
-The example replaces every global command the application already has, so use a new application. Then try `/ping` in your server.
+Then try `/ping` in your server. For another example, change `ping` to its name, such as `options.main`.
+
+Each example replaces every global command the application already has, so use a new application.
 
 ## Development
 

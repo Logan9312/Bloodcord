@@ -1,0 +1,53 @@
+namespace options
+
+@derive(Copy, bloodcord.OptionType)
+pub enum Size {
+    Small,
+    Medium,
+    @bloodcord.OptionType(name: "Extra large", name_fr: "Très grand")
+    ExtraLarge,
+}
+
+@derive(bloodcord.Options)
+pub struct Order {
+    item: str,
+    size: Size,
+    quantity: Option<i64>,
+    gift_for: Option<bloodcord.User>,
+}
+
+pub const ORDER: bloodcord.Command<Order> = bloodcord.Command {
+    name: "order",
+    description: "Orders something from the shop",
+    description_localizations: [(.French, "Commande un article")],
+    options: Order.options(
+        item: .{ description: "What to order", max_length: 50 },
+        size: .{ description: "Which size" },
+        quantity: .{ description: "How many", min_value: 1.0, max_value: 10.0 },
+        gift_for: .{ description: "Who it's for" },
+    ),
+}
+
+pub fn order(command: bloodcord.SlashCommand<Order>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    let options = command.options
+    let size = match options.size { .Small => "small", .Medium => "medium", .ExtraLarge => "extra large" }
+    let recipient = match options.gift_for { .Some(user) => user.username.clone(), .None => "you" }
+    command.reply("${options.quantity.unwrap_or(1)} $size ${options.item} for $recipient")?
+}
+
+pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.route(ORDER, order)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let config = bloodcord.Config.from_env()?
+        provide { bloodcord.Live(config), Bot } {
+            let app = bloodcord.current_application()?
+            let _ = app.overwrite_commands(.Global)?
+            bloodcord.run(bloodcord.dispatch)?
+        }
+    }
+}

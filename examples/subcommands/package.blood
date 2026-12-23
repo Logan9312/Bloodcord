@@ -1,0 +1,5 @@
+Package {
+    name: "subcommands"
+    entry: "subcommands.main"
+    deps: [Dep { name: "bloodcord", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+}

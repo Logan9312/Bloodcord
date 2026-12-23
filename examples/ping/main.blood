@@ -1,10 +1,27 @@
 namespace ping
 
+pub const PING: bloodcord.Command<()> = bloodcord.Command {
+    name: "ping",
+    description: "Replies with Pong!",
+    options: bloodcord.no_options(),
+}
+
+pub fn ping(command: bloodcord.SlashCommand<()>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    command.reply("Pong!")?
+}
+
+pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.route(PING, ping)?
+    }
+}
+
 pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
     provide { bloodcord.Host } {
         let config = bloodcord.Config.from_env()?
-        provide { bloodcord.Live(config), DemoStock, ShopBot } {
-            register_all()?
+        provide { bloodcord.Live(config), Bot } {
+            let app = bloodcord.current_application()?
+            let _ = app.overwrite_commands(.Global)?
             bloodcord.run(bloodcord.dispatch)?
         }
     }

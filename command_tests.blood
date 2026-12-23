@@ -234,3 +234,47 @@ test "a bot registers its commands, then answers one over the gateway" {
         }
     }
 }
+
+priv layer FakeApplication(sent: std.sync.Channel<str>): Rest {
+    fn send(request: Request) -> str fails { ApiError } {
+        let _ = sent.try_send("${request.method} ${request.path} ${request.body ?? ""}")
+        let registered = r#"{"id":"7","name":"ping","description":"Pong"}"#
+        match request.method {
+            .Get => if request.path == "/applications/@me" { r#"{"id":"42"}"# } else { "[$registered]" },
+            .Put => "[$registered]",
+            .Post | .Patch => registered,
+            .Delete => "",
+        }
+    }
+}
+
+test "each registration call sends the right request" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { FakeApplication(sent) } {
+        provide { TestBot } {
+            let app = current_application()?
+            assert sent.try_recv()? == "Method.Get /applications/@me "
+
+            let _ = app.overwrite_commands(.Global)?
+            let every_command = sent.try_recv()?
+            assert every_command.starts_with("Method.Put /applications/42/commands [")
+            for name in ["ping", "event", "admin"] { assert every_command.contains("{\"name\":\"$name\"") }
+
+            let _ = app.overwrite_commands(.Guild(Snowflake { value: 99 }))?
+            assert sent.try_recv()?.starts_with("Method.Put /applications/42/guilds/99/commands [")
+
+            assert app.create_command(.Global, PING)?.name == "ping"
+            assert sent.try_recv()?.starts_with("Method.Post /applications/42/commands {\"name\":\"ping\"")
+
+            assert app.edit_command(.Global, Snowflake { value: 7 }, PING)?.name == "ping"
+            assert sent.try_recv()?.starts_with("Method.Patch /applications/42/commands/7 {\"name\":\"ping\"")
+
+            assert app.list_commands(.Global)?[0].id.value == 7
+            assert sent.try_recv()? == "Method.Get /applications/42/commands "
+
+            app.delete_command(.Global, Snowflake { value: 7 })?
+            assert sent.try_recv()? == "Method.Delete /applications/42/commands/7 "
+        }
+    }
+}

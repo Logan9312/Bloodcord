@@ -1,0 +1,49 @@
+namespace subcommands
+
+pub const SHOP: bloodcord.Group = bloodcord.Group { name: "shop", description: "Buy and sell items" }
+
+@derive(bloodcord.Options)
+pub struct Buy { item: str }
+
+pub const BUY: bloodcord.Command<Buy> = bloodcord.Command {
+    name: "buy",
+    description: "Buys an item",
+    options: Buy.options(item: .{ description: "What to buy" }),
+}
+
+pub fn buy(command: bloodcord.SlashCommand<Buy>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    command.reply("Bought ${command.options.item}")?
+}
+
+@derive(bloodcord.Options)
+pub struct Sell { item: str }
+
+pub const SELL: bloodcord.Command<Sell> = bloodcord.Command {
+    name: "sell",
+    description: "Sells an item",
+    options: Sell.options(item: .{ description: "What to sell" }),
+}
+
+pub fn sell(command: bloodcord.SlashCommand<Sell>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    command.reply("Sold ${command.options.item}")?
+}
+
+pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.group(SHOP) { shop =>
+            shop.route(BUY, buy)?
+            shop.route(SELL, sell)?
+        }
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let config = bloodcord.Config.from_env()?
+        provide { bloodcord.Live(config), Bot } {
+            let app = bloodcord.current_application()?
+            let _ = app.overwrite_commands(.Global)?
+            bloodcord.run(bloodcord.dispatch)?
+        }
+    }
+}
