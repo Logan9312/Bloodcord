@@ -20,5 +20,6 @@ jobs:
           curl -fsSLO --output-dir "$RUNNER_TEMP" https://raw.githubusercontent.com/anomalyco/blood/aca318dd3399d2e5fd63f1c4ac201eb34419c615/tools/install/install.sh
           sh "$RUNNER_TEMP/install.sh" --version 0.0.20
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood pkg fetch
       - run: blood check
       - run: blood test
