@@ -1,8 +1,9 @@
 # Bloodcord
 
 - `api/` mirrors Discord, `client/` connects to it, `kit/` holds the opinionated helpers. Names and fields in `api/` stay the same as Discord's.
-- Never edit `api/generated/`. Change `tools/generate.py`, `tools/docs_events.py` or `tools/overrides.py` and run `python3 tools/generate.py`.
+- Never edit `api/generated/`. Change the files in `tools/` and run `python3 tools/generate.py`.
 - The generator stops on anything it doesn't understand. Handle it or add a reasoned override; don't make it skip silently.
+- Our own names go in `tools/overrides.py`, and fixes for mistakes in Discord's docs or OpenAPI file in `tools/corrections.py`. The generator stops when an entry is no longer needed, so delete it.
 - Calls that Discord documents but leaves out of its OpenAPI file go in `tools/missing_calls.py`.
 - To take Discord's newest API, update the commits in `tools/sources.json` and regenerate.
 - Add a feature only when a bot needs it, starting from the bot code you want to write. New features get a short example in `examples/`.

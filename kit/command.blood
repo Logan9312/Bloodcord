@@ -1,8 +1,5 @@
 namespace bloodcord
 
-priv const LOWEST_NUMBER: f64 = -9007199254740992.0
-priv const HIGHEST_NUMBER: f64 = 9007199254740992.0
-
 pub struct bloodcord.Command<C> {
     pub name: str,
     pub name_localizations: Vec<(Locale, str)> = [],
@@ -26,19 +23,6 @@ pub struct bloodcord.Group {
     pub nsfw: bool = false,
 }
 
-pub struct bloodcord.OptionInfo {
-    pub description: str,
-    pub name_localizations: Vec<(Locale, str)> = [],
-    pub description_localizations: Vec<(Locale, str)> = [],
-    pub min_value: f64 = -9007199254740992.0,
-    pub max_value: f64 = 9007199254740992.0,
-    pub min_length: i64 = 0,
-    pub max_length: i64 = 0,
-    pub channel_types: Vec<ChannelType> = [],
-    pub file_types: Vec<str> = [],
-    pub autocomplete: bool = false,
-}
-
 pub struct bloodcord.OptionList<C> {
     pub items: Vec<ApplicationCommandOption>,
 }
@@ -47,31 +31,8 @@ pub fn bloodcord.option_list<C>(items: Vec<ApplicationCommandOption>) -> OptionL
 
 pub fn bloodcord.no_options() -> OptionList<()> { OptionList<()> { items: [] } }
 
-pub fn bloodcord.describe_option(info: OptionInfo, name: str, type: ApplicationCommandOptionType, required: bool, choices: Vec<Choice>) -> ApplicationCommandOption {
-    ApplicationCommandOption {
-        type,
-        name: name.clone(),
-        name_localizations: unless_empty(localizations(info.name_localizations)),
-        description: info.description.clone(),
-        description_localizations: unless_empty(localizations(info.description_localizations)),
-        required: only_true(required),
-        choices: [command_choice(choice) for choice in choices],
-        channel_types: info.channel_types.clone(),
-        min_value: if info.min_value == LOWEST_NUMBER { .None } else { .Some(limit_value(info.min_value, type)) },
-        max_value: if info.max_value == HIGHEST_NUMBER { .None } else { .Some(limit_value(info.max_value, type)) },
-        min_length: if info.min_length == 0 { .None } else { .Some(info.min_length) },
-        max_length: if info.max_length == 0 { .None } else { .Some(info.max_length) },
-        autocomplete: only_true(info.autocomplete),
-        file_types: info.file_types.clone(),
-    }
-}
-
-priv fn limit_value(limit: f64, type: ApplicationCommandOptionType) -> AnyJson {
-    AnyJson { value: if type is .Integer { std.json.Value.from_i64(limit.to_i64()) } else { std.json.Value.from_f64(limit) } }
-}
-
 priv fn command_choice(choice: Choice) -> ApplicationCommandOptionChoice {
-    ApplicationCommandOptionChoice { name: choice.name.clone(), name_localizations: unless_empty(choice.name_localizations), value: AnyJson { value: .Str(choice.value.clone()) } }
+    ApplicationCommandOptionChoice { name: choice.name.clone(), name_localizations: unless_empty(choice.name_localizations), value: choice.value.clone() }
 }
 
 priv fn only_true(value: bool) -> Option<bool> { if value { .Some(true) } else { .None } }
@@ -84,8 +45,8 @@ priv fn localizations(pairs: Vec<(Locale, str)>) -> Map<str, str> {
     found
 }
 
-priv fn permissions_text(permissions: Vec<Permission>) -> str {
-    if permissions.len() == 0 { "" } else { "${permission_bits(permissions)}" }
+priv fn needed_permissions(permissions: Vec<Permission>) -> Option<Flags<Permission>> {
+    if permissions.len() == 0 { .None } else { .Some(Flags.of(permissions)) }
 }
 
 pub fn Command.definition<C>(x: Command<C>) -> ApplicationCommandCreate {
@@ -95,7 +56,7 @@ pub fn Command.definition<C>(x: Command<C>) -> ApplicationCommandCreate {
         description: x.description.clone(),
         description_localizations: localizations(x.description_localizations),
         options: x.options.items.clone(),
-        default_member_permissions: permissions_text(x.default_member_permissions),
+        default_member_permissions: needed_permissions(x.default_member_permissions),
         contexts: x.contexts.clone(),
         integration_types: x.integration_types.clone(),
         nsfw: only_true(x.nsfw),
@@ -109,7 +70,7 @@ priv fn group_definition(group: Group, commands: Vec<ApplicationCommandCreate>) 
         description: group.description.clone(),
         description_localizations: localizations(group.description_localizations),
         options: [command.as_subcommand() for command in commands],
-        default_member_permissions: permissions_text(group.default_member_permissions),
+        default_member_permissions: needed_permissions(group.default_member_permissions),
         contexts: group.contexts.clone(),
         integration_types: group.integration_types.clone(),
         nsfw: only_true(group.nsfw),

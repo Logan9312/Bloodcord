@@ -40,6 +40,48 @@ impl std.Json for bloodcord.ActivityActionType {
 }
 
 @derive(Copy, Eq, std.Show)
+pub enum bloodcord.ActivityType {
+    Playing,
+    Streaming,
+    Listening,
+    Watching,
+    Custom,
+    Competing,
+    Unrecognized { value: i64 },
+}
+
+pub fn ActivityType.code(x: ActivityType) -> i64 {
+    match x {
+        .Playing => 0,
+        .Streaming => 1,
+        .Listening => 2,
+        .Watching => 3,
+        .Custom => 4,
+        .Competing => 5,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn ActivityType.from_code(value: i64) -> ActivityType {
+    match value {
+        0 => .Playing,
+        1 => .Streaming,
+        2 => .Listening,
+        3 => .Watching,
+        4 => .Custom,
+        5 => .Competing,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.ActivityType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ActivityType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ActivityType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { ActivityType.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
 pub enum bloodcord.AfkTimeout {
     OneMinute,
     FiveMinutes,
@@ -1468,6 +1510,57 @@ impl std.Json for bloodcord.DynamicProfileFieldType {
 }
 
 @derive(Eq, std.Show)
+pub enum bloodcord.EmbedType {
+    Rich,
+    Image,
+    Video,
+    Audio,
+    Gifv,
+    Article,
+    Link,
+    PollResult,
+    Components,
+    Unrecognized { value: str },
+}
+
+pub fn EmbedType.code(x: EmbedType) -> str {
+    match x {
+        .Rich => "rich",
+        .Image => "image",
+        .Video => "video",
+        .Audio => "audio",
+        .Gifv => "gifv",
+        .Article => "article",
+        .Link => "link",
+        .PollResult => "poll_result",
+        .Components => "components",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn EmbedType.from_code(value: str) -> EmbedType {
+    match value {
+        "rich" => .Rich,
+        "image" => .Image,
+        "video" => .Video,
+        "audio" => .Audio,
+        "gifv" => .Gifv,
+        "article" => .Article,
+        "link" => .Link,
+        "poll_result" => .PollResult,
+        "components" => .Components,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.EmbedType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EmbedType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EmbedType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { EmbedType.from_code(std.Json.absent<str>()?) }
+}
+
+@derive(Eq, std.Show)
 pub enum bloodcord.EmbeddedActivityLocationKind {
     GuildChannel,
     PrivateChannel,
@@ -2487,6 +2580,132 @@ impl std.Json for bloodcord.InviteType {
     fn absent() -> Self fails { std.json.Bad } { InviteType.from_code(std.Json.absent<i64>()?) }
 }
 
+@derive(Eq, std.Show)
+pub enum bloodcord.Locale {
+    Arabic,
+    Bulgarian,
+    ChineseChina,
+    ChineseTaiwan,
+    Croatian,
+    Czech,
+    Danish,
+    Dutch,
+    EnglishUk,
+    EnglishUs,
+    Finnish,
+    French,
+    German,
+    Greek,
+    Hebrew,
+    Hindi,
+    Hungarian,
+    Indonesian,
+    Italian,
+    Japanese,
+    Korean,
+    Lithuanian,
+    Norwegian,
+    Polish,
+    PortugueseBrazil,
+    Romanian,
+    Russian,
+    Spanish,
+    SpanishLatam,
+    Swedish,
+    Thai,
+    Turkish,
+    Ukrainian,
+    Vietnamese,
+    Unrecognized { value: str },
+}
+
+pub fn Locale.code(x: Locale) -> str {
+    match x {
+        .Arabic => "ar",
+        .Bulgarian => "bg",
+        .ChineseChina => "zh-CN",
+        .ChineseTaiwan => "zh-TW",
+        .Croatian => "hr",
+        .Czech => "cs",
+        .Danish => "da",
+        .Dutch => "nl",
+        .EnglishUk => "en-GB",
+        .EnglishUs => "en-US",
+        .Finnish => "fi",
+        .French => "fr",
+        .German => "de",
+        .Greek => "el",
+        .Hebrew => "he",
+        .Hindi => "hi",
+        .Hungarian => "hu",
+        .Indonesian => "id",
+        .Italian => "it",
+        .Japanese => "ja",
+        .Korean => "ko",
+        .Lithuanian => "lt",
+        .Norwegian => "no",
+        .Polish => "pl",
+        .PortugueseBrazil => "pt-BR",
+        .Romanian => "ro",
+        .Russian => "ru",
+        .Spanish => "es-ES",
+        .SpanishLatam => "es-419",
+        .Swedish => "sv-SE",
+        .Thai => "th",
+        .Turkish => "tr",
+        .Ukrainian => "uk",
+        .Vietnamese => "vi",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn Locale.from_code(value: str) -> Locale {
+    match value {
+        "ar" => .Arabic,
+        "bg" => .Bulgarian,
+        "zh-CN" => .ChineseChina,
+        "zh-TW" => .ChineseTaiwan,
+        "hr" => .Croatian,
+        "cs" => .Czech,
+        "da" => .Danish,
+        "nl" => .Dutch,
+        "en-GB" => .EnglishUk,
+        "en-US" => .EnglishUs,
+        "fi" => .Finnish,
+        "fr" => .French,
+        "de" => .German,
+        "el" => .Greek,
+        "he" => .Hebrew,
+        "hi" => .Hindi,
+        "hu" => .Hungarian,
+        "id" => .Indonesian,
+        "it" => .Italian,
+        "ja" => .Japanese,
+        "ko" => .Korean,
+        "lt" => .Lithuanian,
+        "no" => .Norwegian,
+        "pl" => .Polish,
+        "pt-BR" => .PortugueseBrazil,
+        "ro" => .Romanian,
+        "ru" => .Russian,
+        "es-ES" => .Spanish,
+        "es-419" => .SpanishLatam,
+        "sv-SE" => .Swedish,
+        "th" => .Thai,
+        "tr" => .Turkish,
+        "uk" => .Ukrainian,
+        "vi" => .Vietnamese,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.Locale {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { Locale.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { Locale.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { Locale.from_code(std.Json.absent<str>()?) }
+}
+
 @derive(Copy, Eq, std.Show)
 pub enum bloodcord.MenuActionItemStyle {
     Default,
@@ -3147,6 +3366,45 @@ impl std.Json for bloodcord.PremiumType {
     fn absent() -> Self fails { std.json.Bad } { PremiumType.from_code(std.Json.absent<i64>()?) }
 }
 
+@derive(Eq, std.Show)
+pub enum bloodcord.PresenceStatus {
+    Online,
+    Idle,
+    Dnd,
+    Invisible,
+    Offline,
+    Unrecognized { value: str },
+}
+
+pub fn PresenceStatus.code(x: PresenceStatus) -> str {
+    match x {
+        .Online => "online",
+        .Idle => "idle",
+        .Dnd => "dnd",
+        .Invisible => "invisible",
+        .Offline => "offline",
+        .Unrecognized(value) => value.clone(),
+    }
+}
+
+pub fn PresenceStatus.from_code(value: str) -> PresenceStatus {
+    match value {
+        "online" => .Online,
+        "idle" => .Idle,
+        "dnd" => .Dnd,
+        "invisible" => .Invisible,
+        "offline" => .Offline,
+        _ => .Unrecognized(value.clone()),
+    }
+}
+
+impl std.Json for bloodcord.PresenceStatus {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PresenceStatus.from_code(std.Json.from_json<str>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PresenceStatus.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { PresenceStatus.from_code(std.Json.absent<str>()?) }
+}
+
 @derive(Copy, Eq, std.Show)
 pub enum bloodcord.PurchaseType {
     GuildProduct,
@@ -3604,6 +3862,39 @@ impl std.Json for bloodcord.StageInstancePrivacyLevel {
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StageInstancePrivacyLevel.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StageInstancePrivacyLevel.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
     fn absent() -> Self fails { std.json.Bad } { StageInstancePrivacyLevel.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.StatusDisplayType {
+    Name,
+    State,
+    Details,
+    Unrecognized { value: i64 },
+}
+
+pub fn StatusDisplayType.code(x: StatusDisplayType) -> i64 {
+    match x {
+        .Name => 0,
+        .State => 1,
+        .Details => 2,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn StatusDisplayType.from_code(value: i64) -> StatusDisplayType {
+    match value {
+        0 => .Name,
+        1 => .State,
+        2 => .Details,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.StatusDisplayType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StatusDisplayType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StatusDisplayType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { StatusDisplayType.from_code(std.Json.absent<i64>()?) }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -4102,6 +4393,36 @@ impl std.Json for bloodcord.VideoQualityMode {
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { VideoQualityMode.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { VideoQualityMode.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
     fn absent() -> Self fails { std.json.Bad } { VideoQualityMode.from_code(std.Json.absent<i64>()?) }
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.VoiceEffectAnimationType {
+    Premium,
+    Basic,
+    Unrecognized { value: i64 },
+}
+
+pub fn VoiceEffectAnimationType.code(x: VoiceEffectAnimationType) -> i64 {
+    match x {
+        .Premium => 0,
+        .Basic => 1,
+        .Unrecognized(value) => value,
+    }
+}
+
+pub fn VoiceEffectAnimationType.from_code(value: i64) -> VoiceEffectAnimationType {
+    match value {
+        0 => .Premium,
+        1 => .Basic,
+        _ => .Unrecognized(value),
+    }
+}
+
+impl std.Json for bloodcord.VoiceEffectAnimationType {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { VoiceEffectAnimationType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { VoiceEffectAnimationType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
+    fn absent() -> Self fails { std.json.Bad } { VoiceEffectAnimationType.from_code(std.Json.absent<i64>()?) }
 }
 
 @derive(Copy, Eq, std.Show)

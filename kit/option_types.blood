@@ -10,10 +10,14 @@ pub enum bloodcord.BadCommand {
     UnknownComponent { custom_id: str },
 }
 
-@deriver(bloodcord.derive_choices, attrs: bloodcord.ChoiceAttrs, uses: [bloodcord.Choice, bloodcord.chosen_text, bloodcord.localizations_from, bloodcord.BadCommand, bloodcord.ApplicationCommandOptionType])
+@deriver(
+    bloodcord.derive_choices,
+    outputs: ["default", "struct {T}.Details", "fn {T}.choices"],
+    uses: [bloodcord.Choice, bloodcord.ChoiceInfo, bloodcord.ChoiceList, bloodcord.choice_list, bloodcord.describe_choice, bloodcord.Scalar, bloodcord.chosen_text, bloodcord.BadCommand, bloodcord.ApplicationCommandOptionType],
+)
 pub trait bloodcord.OptionType {
     fn discord_type() -> ApplicationCommandOptionType;
-    fn choices() -> Vec<Choice> { [] }
+    fn automatic_choices() -> Vec<Choice> { [] }
     fn required() -> bool { true }
     fn read(data: ApplicationCommandData, name: str) -> Self from {} fails { BadCommand };
 }
@@ -25,10 +29,6 @@ pub fn bloodcord.chosen_text(data: ApplicationCommandData, name: str) -> str fai
     OptionType.read<str>(data, name)?
 }
 
-pub fn bloodcord.localizations_from(json: str) -> Map<str, str> {
-    try { std.json.decode<Map<str, str>>(json)? } catch { std.json.Bad { .. } => Map.new<str, str>() }
-}
-
 priv fn find_option(data: ApplicationCommandData, name: str) -> Option<CommandOptionValue> {
     for option in data.options {
         if option.name == name { return .Some(option.clone()) }
@@ -36,23 +36,26 @@ priv fn find_option(data: ApplicationCommandData, name: str) -> Option<CommandOp
     .None
 }
 
-priv fn read_value<T: std.Json>(data: ApplicationCommandData, name: str, type: ApplicationCommandOptionType) -> T fails { BadCommand } {
-    let .Some(option) = find_option(data, name) else { fail BadCommand.MissingOption { name: name.clone() } }
+priv fn given_value(data: ApplicationCommandData, name: str, type: ApplicationCommandOptionType) -> Scalar fails { BadCommand } {
+    let option = find_option(data, name) ?? fail BadCommand.MissingOption { name: name.clone() }
     if option.type != type { fail BadCommand.WrongOptionType { name: name.clone() } }
-    try { std.json.decode<T>(option.value)? } catch {
-        std.json.Bad { .. } => fail BadCommand.WrongOptionType { name: name.clone() },
-    }
+    option.value ?? fail BadCommand.MissingOption { name: name.clone() }
+}
+
+priv fn given_text(data: ApplicationCommandData, name: str, type: ApplicationCommandOptionType) -> str fails { BadCommand } {
+    let .Text(text) = given_value(data, name, type)? else { fail BadCommand.WrongOptionType { name: name.clone() } }
+    text
 }
 
 priv fn read_resolved<T: std.Clone>(data: ApplicationCommandData, name: str, type: ApplicationCommandOptionType, found: Map<str, T>) -> T fails { BadCommand } {
-    let id = read_value<str>(data, name, type)?
+    let id = given_text(data, name, type)?
     let .Some(value) = found.get_cloned(id) else { fail BadCommand.MissingOption { name: name.clone() } }
     value
 }
 
 impl<T: OptionType> bloodcord.OptionType for Option<T> {
     fn discord_type() -> ApplicationCommandOptionType { OptionType.discord_type<T>() }
-    fn choices() -> Vec<Choice> { OptionType.choices<T>() }
+    fn automatic_choices() -> Vec<Choice> { OptionType.automatic_choices<T>() }
     fn required() -> bool { false }
     fn read(data: ApplicationCommandData, name: str) -> Option<T> fails { BadCommand } {
         if find_option(data, name) is .None { return .None }
@@ -62,17 +65,23 @@ impl<T: OptionType> bloodcord.OptionType for Option<T> {
 
 impl bloodcord.OptionType for str {
     fn discord_type() -> ApplicationCommandOptionType { .String }
-    fn read(data: ApplicationCommandData, name: str) -> str fails { BadCommand } { read_value<str>(data, name, .String)? }
+    fn read(data: ApplicationCommandData, name: str) -> str fails { BadCommand } { given_text(data, name, .String)? }
 }
 
 impl bloodcord.OptionType for i64 {
     fn discord_type() -> ApplicationCommandOptionType { .Integer }
-    fn read(data: ApplicationCommandData, name: str) -> i64 fails { BadCommand } { read_value<i64>(data, name, .Integer)? }
+    fn read(data: ApplicationCommandData, name: str) -> i64 fails { BadCommand } {
+        let .Integer(number) = given_value(data, name, .Integer)? else { fail BadCommand.WrongOptionType { name: name.clone() } }
+        number
+    }
 }
 
 impl bloodcord.OptionType for bool {
     fn discord_type() -> ApplicationCommandOptionType { .Boolean }
-    fn read(data: ApplicationCommandData, name: str) -> bool fails { BadCommand } { read_value<bool>(data, name, .Boolean)? }
+    fn read(data: ApplicationCommandData, name: str) -> bool fails { BadCommand } {
+        let .Boolean(chosen) = given_value(data, name, .Boolean)? else { fail BadCommand.WrongOptionType { name: name.clone() } }
+        chosen
+    }
 }
 
 impl bloodcord.OptionType for User {
@@ -99,7 +108,7 @@ impl bloodcord.OptionType for Role {
 impl bloodcord.OptionType for Mentionable {
     fn discord_type() -> ApplicationCommandOptionType { .Mentionable }
     fn read(data: ApplicationCommandData, name: str) -> Mentionable fails { BadCommand } {
-        let id = read_value<str>(data, name, .Mentionable)?
+        let id = given_text(data, name, .Mentionable)?
         if data.resolved.users.get_view(id) is .Some(user) { return .User(user.to_owned()) }
         .Role(read_resolved<Role>(data, name, .Mentionable, data.resolved.roles)?)
     }
@@ -107,7 +116,13 @@ impl bloodcord.OptionType for Mentionable {
 
 impl bloodcord.OptionType for f64 {
     fn discord_type() -> ApplicationCommandOptionType { .Number }
-    fn read(data: ApplicationCommandData, name: str) -> f64 fails { BadCommand } { read_value<f64>(data, name, .Number)? }
+    fn read(data: ApplicationCommandData, name: str) -> f64 fails { BadCommand } {
+        match given_value(data, name, .Number)? {
+            .Number(number) => number,
+            .Integer(number) => number.to_f64(),
+            _ => fail BadCommand.WrongOptionType { name: name.clone() },
+        }
+    }
 }
 
 impl bloodcord.OptionType for Attachment {

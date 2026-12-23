@@ -24,8 +24,8 @@ ONE_TYPE = {
     "ForumTag": "ForumTagResponse UpdateThreadTagRequest CreateOrUpdateThreadTagRequest",
     "DefaultReactionEmoji": "DefaultReactionEmojiResponse UpdateDefaultReactionEmojiRequest",
     "Message": "MessageResponse BasicMessageResponse SearchMessageResponse",
-    "MessageCreate": "MessageCreateRequest BaseCreateMessageCreateRequest IncomingWebhookInteractionRequest",
-    "MessageEdit": "MessageEditRequestPartial IncomingWebhookUpdateRequestPartial IncomingWebhookUpdateForInteractionCallbackRequestPartial",
+    "MessageCreate": "MessageCreateRequest BaseCreateMessageCreateRequest",
+    "MessageEdit": "MessageEditRequestPartial IncomingWebhookUpdateRequestPartial",
     "WebhookMessageCreate": "IncomingWebhookRequestPartial",
     "AllowedMentions": "MessageAllowedMentionsRequest",
     "MessageInteractionMetadata": "ApplicationCommandInteractionMetadataResponse MessageComponentInteractionMetadataResponse ModalSubmitInteractionMetadataResponse",
@@ -116,6 +116,7 @@ ENUM_NAMES = {
     "ActionTypes": "ApplicationWebhookEventType",
     "AfkTimeouts": "AfkTimeout",
     "ApplicationIntegrationType": "InstallType",
+    "AvailableLocalesEnum": "Locale",
     "AutomodActionType": "AutoModerationActionType",
     "AutomodEventType": "AutoModerationEventType",
     "AutomodKeywordPresetType": "AutoModerationKeywordPreset",
@@ -151,88 +152,202 @@ ENUM_NAMES = {
     "VideoQualityModes": "VideoQualityMode",
 }
 
-MISSING_ENUM_VALUES = {"ChannelTypes": [("GUILD_MEDIA", 16)], "MessageReferenceType": [("FORWARD", 1)]}
-
-MISSING_FIELDS = {
-    "ThreadMember": {"presence": {"type": ["object", "null"]}},
-    "ApplicationCommandCreate": {"nsfw": {"type": "boolean"}},
-    "ApplicationCommandEdit": {"nsfw": {"type": "boolean"}},
-}
-
-PLAIN_TEXT_ENUMS = {"AvailableLocalesEnum"}
+LOCALE_NAMES = {"pt-BR": "PortugueseBrazil", "ro": "Romanian"}
 
 FIELD_TYPES = {
     ("RoleTags", "premium_subscriber"): "NullFlag",
     ("RoleTags", "available_for_purchase"): "NullFlag",
     ("RoleTags", "guild_connections"): "NullFlag",
     ("ThreadMember", "presence"): "PresenceUpdateEvent",
-    ("GetEntitlementsQuery", "sku_ids"): "Vec<Snowflake>",
-    ("GetCurrentUserApplicationEntitlementsQuery", "sku_ids"): "Vec<Snowflake>",
-    ("PruneGuild", "include_roles"): "Vec<Snowflake>",
-    ("PreviewPruneGuildQuery", "include_roles"): "Vec<Snowflake>",
-    ("Message", "nonce"): "AnyJson",
+    ("GetEntitlementsQuery", "sku_ids"): "Vec<SkuId>",
+    ("GetCurrentUserApplicationEntitlementsQuery", "sku_ids"): "Vec<SkuId>",
+    ("PruneGuild", "include_roles"): "Vec<RoleId>",
+    ("PreviewPruneGuildQuery", "include_roles"): "Vec<RoleId>",
+    ("Message", "nonce"): "Scalar",
     ("MessageCreate", "nonce"): "str",
-    ("ApplicationCommandOptionChoice", "value"): "AnyJson",
-    ("ApplicationCommandOption", "min_value"): "AnyJson",
-    ("ApplicationCommandOption", "max_value"): "AnyJson",
-    ("ApplicationOAuth2InstallParams", "permissions"): "str",
+    ("ApplicationCommandOptionChoice", "value"): "Scalar",
+    ("ApplicationCommandOption", "min_value"): "Scalar",
+    ("ApplicationCommandOption", "max_value"): "Scalar",
     ("ApplicationRoleConnectionsMetadataItem", "name_localizations"): "Map<str, str>",
     ("ApplicationRoleConnectionsMetadataItem", "description_localizations"): "Map<str, str>",
-    ("ApplicationCommandCreate", "default_member_permissions"): "str",
-    ("ApplicationCommandEdit", "default_member_permissions"): "str",
-    ("PermissionOverwrite", "allow"): "str",
-    ("PermissionOverwrite", "deny"): "str",
-    ("SetChannelPermissionOverwrite", "allow"): "str",
-    ("SetChannelPermissionOverwrite", "deny"): "str",
-    ("Integration", "id"): "Snowflake",
-    ("FormField", "response"): "AnyJson",
-    ("InviteCreate", "role_ids"): "Vec<Snowflake>",
-    ("InviteCreate", "target_user_ids"): "Vec<Snowflake>",
-    ("ThreadSearchQuery", "tag"): "Vec<Snowflake>",
+    ("Integration", "id"): "IntegrationId",
+    ("FormField", "response"): "Scalar",
+    ("InviteCreate", "role_ids"): "Vec<RoleId>",
+    ("InviteCreate", "target_user_ids"): "Vec<UserId>",
+    ("ThreadSearchQuery", "tag"): "Vec<ForumTagId>",
     ("LobbyMessageCreate", "nonce"): "str",
+    ("WidgetMember", "status"): "PresenceStatus",
+    ("GuildEdit", "features"): "Vec<GuildFeature>",
+    ("Embed", "type"): "EmbedType",
+    ("ProvisionalToken", "expires_at_s"): "UnixSeconds",
 }
 
-ALWAYS_NULL = {("WidgetMember", "avatar")}
-
-SENT_WHEN_EMPTY = {("AllowedMentions", "parse")}
-
-COMMA_SEPARATED = {
-    ("get_entitlements", "sku_ids"),
-    ("get_current_user_application_entitlements", "sku_ids"),
-    ("preview_prune_guild", "include_roles"),
+FLAG_TABLES = {
+    "ActivityFlag": "Activity Flags",
+    "ApplicationFlag": "Application Flags",
+    "AttachmentFlag": "Attachment Flags",
+    "ChannelFlag": "Channel Flags",
+    "ContentScanFlag": "Content Scan Metadata Flags",
+    "EmbedFlag": "Embed Flags",
+    "EmbedMediaFlag": "Embed Media Flags",
+    "GuildInviteFlag": "Guild Invite Flags",
+    "GuildMemberFlag": "Guild Member Flags",
+    "LobbyMemberFlag": "Lobby Member Flags",
+    "MessageFlag": "Message Flags",
+    "Permission": "Bitwise Permission Flags",
+    "RoleFlag": "Role Flags",
+    "SkuFlag": "SKU Flags",
+    "SystemChannelFlag": "System Channel Flags",
+    "UnfurledMediaFlag": "Unfurled Media Item Flags",
+    "UserFlag": "User Flags",
 }
 
-RETIRED_CALLS = {
-    ("PATCH", "/guilds/{}/members/@me/nick"): "deprecated for update_my_guild_member",
-    ("PUT", "/applications/{}/guilds/{}/commands/permissions"): "disabled by Discord",
+FLAGS_SENT_AS_TEXT = {"Permission"}
+
+FLAG_FIELDS = {
+    "permissions": "Permission",
+    "default_member_permissions": "Permission",
+    "app_permissions": "Permission",
+    "allow": "Permission",
+    "deny": "Permission",
+    "system_channel_flags": "SystemChannelFlag",
+    "public_flags": "UserFlag",
+    "flags_new": "ApplicationFlag",
 }
 
-NOT_ALWAYS_SENT = {
-    "Application": {"flags", "flags_new"},
-    "Channel": {"flags"},
-    "CustomClientTheme": {"base_theme"},
-    "Emoji": {"animated", "available", "managed", "require_colons", "roles"},
-    "Entitlement": {"user_id"},
-    "Guild": {"max_members", "max_stage_video_channel_users", "max_video_channel_users", "premium_subscription_count", "region", "stickers", "widget_enabled"},
-    "GuildMember": {"user", "mute", "deaf", "joined_at", "pending", "flags"},
-    "GuildWithCounts": {"max_members", "max_stage_video_channel_users", "max_video_channel_users", "premium_subscription_count", "region", "stickers", "widget_enabled"},
-    "InviteApplication": {"description", "flags", "flags_new", "verify_key"},
-    "Message": {"components", "flags"},
-    "Poll": {"expiry", "results"},
-    "ThreadMember": {"id", "user_id"},
-    "User": {"flags", "public_flags"},
-    "Webhook": {"name"},
+FLAGS_OF = {
+    "Activity": "ActivityFlag",
+    "AddLobbyMember": "LobbyMemberFlag",
+    "Application": "ApplicationFlag",
+    "ApplicationEdit": "ApplicationFlag",
+    "Attachment": "AttachmentFlag",
+    "BasicGuildMember": "GuildMemberFlag",
+    "BotAddGuildMember": "GuildMemberFlag",
+    "BulkLobbyMember": "LobbyMemberFlag",
+    "Channel": "ChannelFlag",
+    "ChannelEdit": "ChannelFlag",
+    "ContentScanMetadata": "ContentScanFlag",
+    "Embed": "EmbedFlag",
+    "EmbedImage": "EmbedMediaFlag",
+    "EmbedVideo": "EmbedMediaFlag",
+    "GuildMember": "GuildMemberFlag",
+    "IntegrationApplication": "ApplicationFlag",
+    "Invite": "GuildInviteFlag",
+    "InviteApplication": "ApplicationFlag",
+    "LobbyMember": "LobbyMemberFlag",
+    "LobbyMessage": "MessageFlag",
+    "LobbyMessageCreate": "MessageFlag",
+    "Message": "MessageFlag",
+    "MessageCreate": "MessageFlag",
+    "MessageEdit": "MessageFlag",
+    "MinimalContentMessage": "MessageFlag",
+    "PartialApplication": "ApplicationFlag",
+    "Role": "RoleFlag",
+    "Sku": "SkuFlag",
+    "UnfurledMedia": "UnfurledMediaFlag",
+    "UpdateGuildMember": "GuildMemberFlag",
+    "User": "UserFlag",
+    "WebhookMessageCreate": "MessageFlag",
 }
+
+ID_FIELDS = {
+    "Snowflake": "authorizing_integration_owners banner_asset_id conjure_project_id entity_id listing_id overwrite_id role_subscription_listing_id subscription_listing_id target_id version",
+    "Application": "application_id bot_id client_id target_application_id",
+    "ApplicationCommand": "command_id",
+    "Attachment": "attachment_id",
+    "AutoModerationRule": "rule_id",
+    "Channel": "afk_channel_id channel_id channel_ids default_channel_ids exempt_channels parent_id public_updates_channel_id rules_channel_id safety_alerts_channel_id system_channel_id target_channel_id thread_id webhook_channel_id widget_channel_id",
+    "Emoji": "emoji_id",
+    "Entitlement": "entitlement_id entitlement_ids",
+    "ForumTag": "applied_tags",
+    "Guild": "guild_id identity_guild_id source_guild_id",
+    "GuildJoinRequest": "request_id",
+    "GuildScheduledEvent": "event_id guild_scheduled_event_id",
+    "GuildScheduledEventException": "event_exception_id exception_id guild_scheduled_event_exception_id guild_scheduled_event_exception_ids",
+    "Integration": "integration_id",
+    "Lobby": "lobby_id",
+    "Message": "alert_system_message_id interacted_message_id last_message_id message_id messages original_response_message_id replied_to_message_id target_message_id",
+    "Role": "exempt_roles mention_roles mentions_role_id role_id role_ids roles",
+    "Sku": "primary_sku_id renewal_sku_ids sku_id sku_ids",
+    "SoundboardSound": "sound_id",
+    "Sticker": "cover_sticker_id sticker_id sticker_ids",
+    "StickerPack": "pack_id",
+    "Subscription": "subscription_id",
+    "Team": "team_id",
+    "User": "author_id author_ids banned_users creator_id failed_users forward_source_author_id gifter_user_id mentions message_author_id owner_id owner_user_id participants provisional_user_id recipient_id removed_member_ids replied_to_user_id target_user_id user_id user_id_1 user_id_2 user_ids users",
+    "Webhook": "webhook_id",
+}
+
+IDS_OF = {
+    "ActivityEmoji": "Emoji",
+    "ApplicationCommandCreate": "ApplicationCommand",
+    "ApplicationCommandPermission": "Snowflake",
+    "AttachmentEdit": "Attachment",
+    "BulkLobbyMember": "User",
+    "BulkUpdateGuildChannelsBody": "Channel",
+    "ChannelInfoChannel": "Channel",
+    "ConnectedAccountGuild": "Guild",
+    "GuildApplicationCommandPermissions": "Snowflake",
+    "GuildPreview": "Guild",
+    "GuildWithCounts": "Guild",
+    "IntegrationApplication": "Application",
+    "IntegrationDeleteEvent": "Integration",
+    "InviteApplication": "Application",
+    "InviteChannel": "Channel",
+    "InviteChannelRecipient": "User",
+    "InviteGuild": "Guild",
+    "InviteGuildRole": "Role",
+    "LobbyMember": "User",
+    "LobbyMessage": "Message",
+    "MessageDeleteEvent": "Message",
+    "MessageInteraction": "Interaction",
+    "MessageInteractionMetadata": "Interaction",
+    "MessageMentionChannel": "Channel",
+    "MyGuild": "Guild",
+    "OnboardingPromptEdit": "OnboardingPrompt",
+    "OnboardingPromptOptionEdit": "OnboardingPromptOption",
+    "PartialApplication": "Application",
+    "PartialEmoji": "Emoji",
+    "PartialIntegration": "Integration",
+    "PermissionOverwrite": "Snowflake",
+    "RolePosition": "Role",
+    "SelectDefaultValue": "Snowflake",
+    "StickerItem": "Sticker",
+    "ThreadMember": "Channel",
+    "ThreadMembersUpdateEvent": "Channel",
+    "UnfurledMedia": "Attachment",
+    "VoiceChannelStartTimeUpdateEvent": "Channel",
+    "VoiceChannelStatusUpdateEvent": "Channel",
+    "WebhookSourceChannel": "Channel",
+    "WebhookSourceGuild": "Guild",
+    "Widget": "Guild",
+    "WidgetChannel": "Channel",
+}
+
+PAGES_OF = {
+    "GetAnswerVotersQuery": "User",
+    "GetEntitlementsQuery": "Entitlement",
+    "GetGuildJoinRequestsQuery": "GuildJoinRequest",
+    "GetSkuSubscriptionsQuery": "Subscription",
+    "GuildSearchQuery": "Message",
+    "ListGuildAuditLogEntriesQuery": "AuditLogEntry",
+    "ListGuildBansQuery": "User",
+    "ListGuildMembersQuery": "User",
+    "ListGuildScheduledEventExceptionUsersQuery": "User",
+    "ListGuildScheduledEventUsersQuery": "User",
+    "ListMessageReactionsByEmojiQuery": "User",
+    "ListMessagesQuery": "Message",
+    "ListMyGuildsQuery": "Guild",
+    "ListMyPrivateArchivedThreadsQuery": "Channel",
+    "ListThreadMembersQuery": "User",
+    "ThreadSearchQuery": "Channel",
+}
+
+SENT_WHEN_EMPTY = {("AllowedMentions", "parse"), ("PermissionOverwrite", "allow"), ("PermissionOverwrite", "deny")}
 
 EDIT_BODIES_FOR_PUT = {"put_guilds_onboarding", "set_guild_application_command_permissions", "update_guild_incident_actions", "update_voice_channel_status"}
 
-ALWAYS_HAS_REPLY = {"create_channel_invite"}
-
-BODY_SCHEMA = {"execute_webhook": "IncomingWebhookRequestPartial"}
-
 REPLIES_THAT_ARE_ERRORS = {"SearchIndexNotReadyResponse"}
-
-ATTACHES_FILES = {"create_thread", "execute_webhook"}
 
 HAND_USED_REQUESTS = [
     "ModalInteractionCallbackRequestData",
@@ -271,28 +386,33 @@ DOC_TYPES = {
 
 HAND_WRITTEN_DOC_TYPES = {"Interaction", "UnavailableGuild"}
 
-EVENT_NOT_ALWAYS_SENT = {"PRESENCE_UPDATE": {"guild_id"}}
+EVENT_ENUMS = {
+    "events/gateway-events#activity-object-activity-types": "ActivityType",
+    "events/gateway-events#activity-object-status-display-types": "StatusDisplayType",
+    "events/gateway-events#voice-channel-effect-send-animation-types": "VoiceEffectAnimationType",
+    "resources/channel#channel-object-channel-types": "ChannelType",
+    "resources/invite#invite-object-invite-target-types": "InviteTargetType",
+    "resources/message#get-reactions-reaction-types": "ReactionType",
+}
 
 EVENT_FIELD_TYPES = {
+    ("PRESENCE_UPDATE", "status"): "PresenceStatus",
+    ("ClientStatus", "desktop"): "PresenceStatus",
+    ("ClientStatus", "mobile"): "PresenceStatus",
+    ("ClientStatus", "web"): "PresenceStatus",
+    ("ClientStatus", "vr"): "PresenceStatus",
     ("Activity", "buttons"): "Vec<str>",
     ("VOICE_CHANNEL_EFFECT_SEND", "emoji"): "PartialEmoji",
-    ("Activity", "type"): "ActivityType",
     ("MESSAGE_REACTION_ADD", "emoji"): "PartialEmoji",
     ("MESSAGE_REACTION_REMOVE", "emoji"): "PartialEmoji",
     ("MESSAGE_REACTION_REMOVE_EMOJI", "emoji"): "PartialEmoji",
-    ("GUILD_MEMBERS_CHUNK", "not_found"): "Vec<Snowflake>",
+    ("GUILD_MEMBERS_CHUNK", "not_found"): "Vec<UserId>",
     ("INVITE_CREATE", "target_application"): "InviteApplication",
     ("READY", "application"): "ReadyApplication",
     ("PRESENCE_UPDATE", "user"): "PartialUser",
-    ("VOICE_CHANNEL_EFFECT_SEND", "sound_id"): "AnyJson",
-}
-
-EVENT_PAYLOADS = {
-    "THREAD_DELETE": [("id", "Snowflake"), ("guild_id", "Snowflake"), ("parent_id", "Option<Snowflake>"), ("type", "ChannelType")],
+    ("VOICE_CHANNEL_EFFECT_SEND", "sound_id"): "SoundboardSoundId",
 }
 
 EVENT_DECODERS = {"Interaction": "Interaction.from_json_str(json)?"}
 
 EVENT_SAME_AS = {"MESSAGE_UPDATE": "MESSAGE_CREATE"}
-
-EXTRA_EVENT_FIELDS = {"THREAD_CREATE": [("newly_created", "Option<bool>")]}

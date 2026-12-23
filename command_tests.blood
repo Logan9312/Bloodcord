@@ -2,7 +2,6 @@ namespace bloodcord
 
 @derive(Copy, OptionType, Eq, std.Show)
 priv enum EventKind {
-    @bloodcord.OptionType(name: "Game night", name_fr: "Soirée jeux")
     GameNight,
     Tournament,
 }
@@ -38,11 +37,17 @@ priv const EVENT: Command<CreateEvent> = Command {
             min_length: 3,
             max_length: 100,
         },
-        kind: .{ description: "What kind" },
+        kind: .{
+            description: "What kind",
+            choices: EventKind.choices(
+                game_night: .{ name: "Games", name_localizations: [(.French, "Soirée jeux")] },
+                tournament: .{ name: "Tournament" },
+            ),
+        },
         host: .{ description: "Who runs it" },
         channel: .{ description: "Where", channel_types: [.GuildVoice, .GuildForum] },
         hours: .{ description: "How long", min_value: 0.5, max_value: 12.0 },
-        players: .{ description: "Player limit", min_value: 0.0, max_value: 100.0 },
+        players: .{ description: "Player limit", min_value: 0, max_value: 100 },
         ping: .{ description: "Role to ping" },
         invite: .{ description: "Who to invite" },
         banner: .{ description: "Banner image", file_types: [".png", ".jpg"] },
@@ -82,7 +87,7 @@ priv struct Remove { title: str }
 priv fn remove(command: SlashCommand<Remove>) needs { Rest } fails { ApiError } { command.reply("Removed ${command.options.title}")? }
 
 priv fn suggest_title(typing: Typing) -> Vec<Choice> {
-    [Choice { name: title.clone(), value: title.clone() } for title in ["Finals", "Friendly", "Practice"] if title.starts_with(typing.text)]
+    [Choice { name: title.clone(), value: .Text(title.clone()) } for title in ["Finals", "Friendly", "Practice"] if title.starts_with(typing.text)]
 }
 
 priv layer TestBot: Handler needs { Rest } {
@@ -152,7 +157,17 @@ priv fn event_command(options: str) -> Event {
 }
 
 test "a definition sends every setting Discord has for slash commands" {
-    assert std.json.encode(EVENT.definition()) == r#"{"name":"event","name_localizations":{"fr":"evenement","zh-TW":"活動"},"description":"Creates an event","description_localizations":{"fr":"Crée un événement"},"options":[{"type":3,"name":"title","name_localizations":{"fr":"titre"},"description":"What to call it","description_localizations":{"fr":"Le nom"},"required":true,"min_length":3,"max_length":100},{"type":3,"name":"kind","description":"What kind","required":true,"choices":[{"name":"Game night","name_localizations":{"fr":"Soirée jeux"},"value":"game_night"},{"name":"tournament","value":"tournament"}]},{"type":6,"name":"host","description":"Who runs it","required":true},{"type":7,"name":"channel","description":"Where","required":true,"channel_types":[2,15]},{"type":10,"name":"hours","description":"How long","required":true,"min_value":0.5,"max_value":12.0},{"type":4,"name":"players","description":"Player limit","min_value":0,"max_value":100},{"type":8,"name":"ping","description":"Role to ping"},{"type":9,"name":"invite","description":"Who to invite"},{"type":11,"name":"banner","description":"Banner image","file_types":[".png",".jpg"]},{"type":5,"name":"hidden","description":"Hide it"}],"default_member_permissions":"8589934624","contexts":[0,1,2],"integration_types":[0,1],"nsfw":true}"#
+    assert std.json.encode(EVENT.definition()) == r#"{"name":"event","name_localizations":{"fr":"evenement","zh-TW":"活動"},"description":"Creates an event","description_localizations":{"fr":"Crée un événement"},"options":[{"type":3,"name":"title","name_localizations":{"fr":"titre"},"description":"What to call it","description_localizations":{"fr":"Le nom"},"required":true,"min_length":3,"max_length":100},{"type":3,"name":"kind","description":"What kind","required":true,"choices":[{"name":"Games","name_localizations":{"fr":"Soirée jeux"},"value":"game_night"},{"name":"Tournament","value":"tournament"}]},{"type":6,"name":"host","description":"Who runs it","required":true},{"type":7,"name":"channel","description":"Where","required":true,"channel_types":[2,15]},{"type":10,"name":"hours","description":"How long","required":true,"min_value":0.5,"max_value":12.0},{"type":4,"name":"players","description":"Player limit","min_value":0,"max_value":100},{"type":8,"name":"ping","description":"Role to ping"},{"type":9,"name":"invite","description":"Who to invite"},{"type":11,"name":"banner","description":"Banner image","file_types":[".png",".jpg"]},{"type":5,"name":"hidden","description":"Hide it"}],"default_member_permissions":"8589934624","contexts":[0,1,2],"integration_types":[0,1],"nsfw":true}"#
+}
+
+@derive(Copy, OptionType)
+priv enum Size { Small, ExtraLarge }
+
+@derive(Options)
+priv struct Drink { size: Option<Size> }
+
+test "choices without details are named after their variants" {
+    assert std.json.encode(Drink.options(size: .{ description: "How big" }).items) == r#"[{"type":3,"name":"size","description":"How big","choices":[{"name":"Small","value":"small"},{"name":"Extra Large","value":"extra_large"}]}]"#
 }
 
 test "a handler reads every option type" {
@@ -261,7 +276,7 @@ test "each registration call sends the right request" {
             assert every_command.starts_with("Method.Put /applications/42/commands [")
             for name in ["ping", "event", "admin"] { assert every_command.contains("{\"name\":\"$name\"") }
 
-            let _ = app.overwrite_commands(.Guild(Snowflake { value: 99 }))?
+            let _ = app.overwrite_commands(.Guild(.{ value: 99 }))?
             assert sent.try_recv()?.starts_with("Method.Put /applications/42/guilds/99/commands [")
         }
     }

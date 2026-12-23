@@ -16,7 +16,7 @@ pub fn eat(command: bloodcord.SlashCommand<Eat>) needs { bloodcord.Rest } fails 
 }
 
 pub fn suggest_fruit(typing: bloodcord.Typing) -> Vec<bloodcord.Choice> {
-    [bloodcord.Choice { name: fruit.clone(), value: fruit.clone() } for fruit in FRUITS if fruit.starts_with(typing.text)]
+    [bloodcord.Choice { name: fruit.clone(), value: .Text(fruit.clone()) } for fruit in FRUITS if fruit.starts_with(typing.text)]
 }
 
 pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {

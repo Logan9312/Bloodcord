@@ -1,43 +1,5 @@
 namespace bloodcord
 
-pub struct bloodcord.ChoiceAttrs {
-    pub name: str = "",
-    pub name_ar: str = "",
-    pub name_bg: str = "",
-    pub name_cs: str = "",
-    pub name_da: str = "",
-    pub name_de: str = "",
-    pub name_el: str = "",
-    pub name_en_gb: str = "",
-    pub name_en_us: str = "",
-    pub name_es_419: str = "",
-    pub name_es_es: str = "",
-    pub name_fi: str = "",
-    pub name_fr: str = "",
-    pub name_he: str = "",
-    pub name_hi: str = "",
-    pub name_hr: str = "",
-    pub name_hu: str = "",
-    pub name_id: str = "",
-    pub name_it: str = "",
-    pub name_ja: str = "",
-    pub name_ko: str = "",
-    pub name_lt: str = "",
-    pub name_nl: str = "",
-    pub name_no: str = "",
-    pub name_pl: str = "",
-    pub name_pt_br: str = "",
-    pub name_ro: str = "",
-    pub name_ru: str = "",
-    pub name_sv_se: str = "",
-    pub name_th: str = "",
-    pub name_tr: str = "",
-    pub name_uk: str = "",
-    pub name_vi: str = "",
-    pub name_zh_cn: str = "",
-    pub name_zh_tw: str = "",
-}
-
 @budget(max_steps: 4000000)
 pub fn bloodcord.derive_choices(s: std.meta.Schema) -> std.meta.DerivePlan {
     try { choices_plan(s)? } catch {
@@ -45,50 +7,87 @@ pub fn bloodcord.derive_choices(s: std.meta.Schema) -> std.meta.DerivePlan {
     }
 }
 
-priv fn attr_translations(attrs: Vec<std.meta.AttrArg>) -> str fails { std.meta.Refused } {
-    let pairs: Vec<(Locale, str)> = []
-    for i in 0..LOCALES.len() {
-        let key = "name_".concat(LOCALES[i].code().lower().replace("-", "_"))
-        let text = std.meta.attr_str(attrs, key, "")?
-        if text != "" { pairs.push((LOCALES[i], text)) }
-    }
-    std.json.encode(localizations(pairs))
+pub struct bloodcord.ChoiceInfo {
+    pub name: str,
+    pub name_localizations: Vec<(Locale, str)> = [],
+}
+
+pub struct bloodcord.ChoiceList<C> { pub items: Vec<Choice> = [] }
+
+pub fn bloodcord.choice_list<C>(items: Vec<Choice>) -> ChoiceList<C> { ChoiceList<C> { items: items.clone() } }
+
+pub fn bloodcord.describe_choice(info: ChoiceInfo, value: str) -> Choice {
+    Choice { name: info.name.clone(), value: .Text(value.clone()), name_localizations: localizations(info.name_localizations) }
 }
 
 priv fn choices_plan(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta.Refused } {
-    let std.meta.DefShape.Enum { linear: false, variants } = std.meta.def_info(s, s.target).shape else {
+    let info = std.meta.def_info(s, s.target)
+    let std.meta.DefShape.Enum { linear: false, variants } = info.shape else {
         fail std.meta.Refused { field: "", reason: "bloodcord.OptionType expects an enum with one variant per choice" }
     }
     if variants.len() > 25 { fail std.meta.Refused { field: "", reason: "Discord allows at most 25 choices" } }
     let choice = std.meta.declared_use(s, "bloodcord.Choice")?
+    let scalar = std.meta.declared_use(s, "bloodcord.Scalar")?
+    let choice_info = std.meta.declared_use(s, "bloodcord.ChoiceInfo")?
+    let choice_list = std.meta.declared_use(s, "bloodcord.ChoiceList")?
+    let make_list = std.meta.declared_use(s, "bloodcord.choice_list")?
+    let describe = std.meta.declared_use(s, "bloodcord.describe_choice")?
     let chosen_text = std.meta.declared_use(s, "bloodcord.chosen_text")?
     let bad_command = std.meta.declared_use(s, "bloodcord.BadCommand")?
     let option_type = std.meta.declared_use(s, "bloodcord.ApplicationCommandOptionType")?
-    let localizations_from = std.meta.declared_use(s, "bloodcord.localizations_from")?
+    let target = s.target
+    let trait_def = s.trait_def
     let b = std.meta.builder(s)
-    let choices: Vec<std.meta.Expr> = []
+    let target_ty = std.meta.named_ty(mut b, target)
+    let info_ty = std.meta.named_ty(mut b, choice_info)
+    let list_ty = std.meta.push_ty(mut b, std.meta.TyNode.Named { def: choice_list, args: [target_ty] })
+    let details_ty = std.meta.push_ty(mut b, std.meta.TyNode.Emitted { item: 0 })
+    let details: Vec<std.meta.StructField> = []
+    let described: Vec<std.meta.Expr> = []
+    let automatic: Vec<std.meta.Expr> = []
     let arms: Vec<std.meta.MatchArm> = []
     for v in variants {
         if v.fields.len() != 0 { fail std.meta.Refused { field: v.name.clone(), reason: "a choice can't have fields" } }
-        let shown = std.meta.attr_str(v.attrs, "name", std.text.camel_case(v.name, ' '))?
-        let translations = attr_translations(v.attrs)?
         let value = std.text.camel_case(v.name, '_')
-        choices.push(quote { $choice { name: $shown, value: $value, name_localizations: $localizations_from($translations) } })
+        let shown = title_case(std.text.camel_case(v.name, ' '))
+        details.push(std.meta.StructField { name: value.clone(), ty: info_ty })
+        let argument = std.meta.param(mut b, 0)
+        let given = std.meta.field_expr(mut b, argument, value)
+        described.push(quote { $describe($given, $value) })
+        automatic.push(quote { $choice { name: $shown, value: $scalar.Text($value) } })
         let pattern = std.meta.str_pat(mut b, value)
-        let unit = std.meta.enum_unit(mut b, s.target, v.name)
+        let unit = std.meta.enum_unit(mut b, target, v.name)
         arms.push(std.meta.arm(mut b, pattern, unit))
     }
     let data = std.meta.param(mut b, 0)
     let name = std.meta.param(mut b, 1)
     let owned_name = std.meta.copy_expr(mut b, name)
-    std.meta.emit(b, [
-        std.meta.ImplFn { name: "choices", overflow: .Default, body: quote { [..$choices] } },
-        std.meta.ImplFn { name: "discord_type", overflow: .Default, body: std.meta.enum_unit(mut b, option_type, "String") },
-        std.meta.ImplFn { name: "required", overflow: .Default, body: quote { true } },
-        std.meta.ImplFn {
-            name: "read",
+    let text_option = std.meta.enum_unit(mut b, option_type, "String")
+    std.meta.items(b, [
+        std.meta.Item.Struct { name: "${info.name}.Details", fields: details },
+        std.meta.Item.Fn {
+            name: "${info.name}.choices",
+            params: [std.meta.ParamSig { name: "details", ty: details_ty, convention: .Read, attrs: [], refined: .None }],
+            return_type: list_ty,
+            needs: [],
             overflow: .Default,
-            body: quote { match $chosen_text($data, $name)? { ..$arms, _ => fail $bad_command.WrongOptionType { name: $owned_name } } },
+            body: quote { $make_list::<$target_ty>([..$described]) },
+        },
+        std.meta.Item.Impl {
+            trait_def,
+            self_type: target_ty,
+            fns: [
+                std.meta.ImplFn { name: "automatic_choices", overflow: .Default, body: quote { [..$automatic] } },
+                std.meta.ImplFn { name: "discord_type", overflow: .Default, body: text_option },
+                std.meta.ImplFn { name: "required", overflow: .Default, body: quote { true } },
+                std.meta.ImplFn {
+                    name: "read",
+                    overflow: .Default,
+                    body: quote { match $chosen_text($data, $name)? { ..$arms, _ => fail $bad_command.WrongOptionType { name: $owned_name } } },
+                },
+            ],
         },
     ])
 }
+
+priv fn title_case(words: str) -> str { std.text.join(["${word[..1].upper()}${word[1..]}" for word in words.split(" ")], " ") }

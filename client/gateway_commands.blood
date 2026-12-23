@@ -10,9 +10,9 @@ pub enum bloodcord.GatewayCommand {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.PresenceEdit {
-    pub since: Option<i64> = .None,
+    pub since: Option<UnixMillis> = .None,
     pub activities: Vec<PresenceActivity> = [],
-    pub status: str = "online",
+    pub status: PresenceStatus = .Online,
     pub afk: bool = false,
 }
 
@@ -26,29 +26,33 @@ pub struct bloodcord.PresenceActivity {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GatewayVoiceState {
-    pub guild_id: Snowflake,
-    pub channel_id: Option<Snowflake>,
+    pub guild_id: GuildId,
+    pub channel_id: Option<ChannelId>,
     pub self_mute: bool = false,
     pub self_deaf: bool = false,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GuildMembersRequest {
-    pub guild_id: Snowflake,
+    pub guild_id: GuildId,
     @std.Json(omit_empty) pub query: Option<str> = .None,
     pub limit: i64 = 0,
     @std.Json(omit_empty) pub presences: Option<bool> = .None,
-    @std.Json(omit_empty) pub user_ids: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub user_ids: Vec<UserId> = [],
     @std.Json(omit_empty) pub nonce: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SoundboardSoundsRequest { pub guild_ids: Vec<Snowflake> }
+pub struct bloodcord.SoundboardSoundsRequest { pub guild_ids: Vec<GuildId> }
+
+@derive(Copy, std.Json, Eq, std.Show)
+@std.Json(rename_all: "snake_case")
+pub enum bloodcord.ChannelInfoField { Status, VoiceStartTime }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ChannelInfoRequest {
-    pub guild_id: Snowflake,
-    pub fields: Vec<str> = ["status", "voice_start_time"],
+    pub guild_id: GuildId,
+    pub fields: Vec<ChannelInfoField> = [.Status, .VoiceStartTime],
 }
 
 priv fn command_payload(x: GatewayCommand) -> str {

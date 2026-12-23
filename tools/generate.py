@@ -7,9 +7,12 @@ import sys
 import tarfile
 import urllib.request
 
+import corrections as c
 import docs_events
+import docs_flags
 import missing_calls
 import overrides as o
+import tracked
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "api" / "generated"
@@ -17,6 +20,11 @@ CACHE = ROOT / ".blood" / "discord"
 METHODS = ("get", "post", "put", "patch", "delete")
 SPEC = "discord/discord-api-spec"
 DOCS = "discord/discord-api-docs"
+
+CHECKED_ELSEWHERE = {"ENUMS_ONLY_IN_THE_DOCS", "ID_FIELDS", "ONE_TYPE", "RETIRED_CALLS"}
+
+tracked.track(c)
+tracked.track(o)
 
 
 class Unhandled(Exception):
@@ -48,11 +56,11 @@ def check_documented_calls(spec, docs):
                   for page in docs.values() for method, route in re.findall(r'<Route method="(\w+)">(.*?)</Route>', page)}
     if len(documented) < 200:
         raise Unhandled("the docs no longer list their calls the way this generator reads them")
-    missing = documented - known - set(o.RETIRED_CALLS)
+    missing = documented - known - set(c.RETIRED_CALLS)
     if missing:
         raise Unhandled(f"the docs have calls that the OpenAPI file lacks; add them to missing_calls.py: {sorted(missing)}")
-    if set(o.RETIRED_CALLS) - documented:
-        raise Unhandled(f"RETIRED_CALLS lists calls the docs no longer have: {set(o.RETIRED_CALLS) - documented}")
+    if set(c.RETIRED_CALLS) - documented:
+        raise Unhandled(f"RETIRED_CALLS lists calls the docs no longer have: {set(c.RETIRED_CALLS) - documented}")
 
 
 def add_missing_calls(spec):
@@ -60,6 +68,10 @@ def add_missing_calls(spec):
         if set(ours) & set(theirs):
             raise Unhandled(f"Discord's OpenAPI file now has {set(ours) & set(theirs)}; remove them from missing_calls.py")
         theirs.update(ours)
+    for name, listed in c.ENUMS_ONLY_IN_THE_DOCS.items():
+        if name in spec["components"]["schemas"]:
+            raise Unhandled(f"Discord's OpenAPI file now has {name}; remove it from ENUMS_ONLY_IN_THE_DOCS")
+        spec["components"]["schemas"][name] = {"oneOf": [{"title": title, "const": value} for title, value in listed]}
 
 
 def pascal(text):
@@ -69,6 +81,10 @@ def pascal(text):
 
 def identifier(name):
     return f"r#{name}" if name in o.KEYWORDS else name
+
+
+def type_names(kind):
+    return re.findall(r"\w+", re.sub(r"\bFlags<\w+>", "", kind or ""))
 
 
 def ref_name(schema):
@@ -91,7 +107,7 @@ class Generator:
         self.schemas = spec["components"]["schemas"]
         self.received = set()
         self.enums = {name for name, schema in self.schemas.items() if schema.get("oneOf") and all("const" in one for one in schema["oneOf"])}
-        self.names = {schema: name for name, schemas in o.ONE_TYPE.items() for schema in schemas.split()}
+        self.names = tracked.Tracked({schema: name for name, schemas in o.ONE_TYPE.items() for schema in schemas.split()})
         unknown = [schema for schema in [*self.names, *o.ENUM_NAMES] if schema not in self.schemas]
         if unknown:
             raise Unhandled(f"overrides name schemas Discord no longer has: {unknown}")
@@ -99,6 +115,33 @@ class Generator:
         self.used_enums = set()
         self.component_unions = {}
         self.fields = {}
+        self.added = {}
+        self.used_flags = set()
+        self.used_ids = {"InteractionId"}
+        self.id_fields = tracked.Tracked({field: kind for kind, fields in o.ID_FIELDS.items() for field in fields.split()})
+
+    def id_type(self, owner, field):
+        if field == "id":
+            kind = o.IDS_OF.get(owner, owner)
+        elif field in ("before", "after", "around", "min_id", "max_id"):
+            kind = o.PAGES_OF.get(owner)
+        else:
+            kind = self.id_fields.get(field)
+        if not kind:
+            raise Unhandled(f"{owner}.{field} is an ID of something unknown; add it to ID_FIELDS, IDS_OF or PAGES_OF")
+        if kind == "Snowflake":
+            return kind
+        self.used_ids.add(f"{kind}Id")
+        return f"{kind}Id"
+
+    def flags_type(self, owner, field):
+        kind = o.FLAGS_OF.get(owner) if field == "flags" else o.FLAG_FIELDS.get(field)
+        if kind:
+            self.used_flags.add(kind)
+            return f"Flags<{kind}>"
+        if "flags" in field and owner not in c.UNDOCUMENTED_FLAGS:
+            raise Unhandled(f"{owner}.{field} has unknown flags; add it to FLAGS_OF, FLAG_FIELDS or UNDOCUMENTED_FLAGS")
+        return None
 
     def struct_name(self, schema):
         if schema in self.names:
@@ -117,7 +160,8 @@ class Generator:
     def add_struct(self, name, schema):
         struct = self.structs.setdefault(name, Struct(name))
         if not any(schema is known for known in struct.schemas):
-            for field, value in o.MISSING_FIELDS.get(name, {}).items():
+            for field, value in c.MISSING_FIELDS.get(name, {}).items():
+                self.added.setdefault((name, field), []).append(field not in schema["properties"])
                 schema["properties"].setdefault(field, value)
             struct.schemas.append(schema)
             for field, value in self.properties(schema).items():
@@ -140,6 +184,10 @@ class Generator:
         """Returns (blood type, nullable)."""
         if (owner, field) in o.FIELD_TYPES:
             return o.FIELD_TYPES[owner, field], self.is_nullable(schema)
+        if ref_name(schema) == "SnowflakeType":
+            return self.id_type(owner, field), False
+        if ref_name(schema) in ("Int53Type", "UInt32Type"):
+            return self.flags_type(owner, field) or "i64", False
         if ref_name(schema):
             if field == "components" and self.is_component(ref_name(schema)):
                 return self.component_union([ref_name(schema)], owner, field), False
@@ -166,16 +214,20 @@ class Generator:
         kinds = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
         nullable = "null" in kinds
         if kinds == ["null"]:
-            if (owner, field) in o.ALWAYS_NULL:
+            if (owner, field) in c.ALWAYS_NULL:
                 return None, True
             raise Unhandled(f"{owner}.{field} is always null; add it to FIELD_TYPES as NullFlag, or to ALWAYS_NULL")
         kind = next(kind for kind in kinds if kind != "null")
         if schema.get("allOf"):
             return self.type_of(schema["allOf"][0], owner, field)[0], nullable
+        if kind == "string" and schema.get("format") == "date-time":
+            return "Timestamp", nullable
+        if kind == "string" and owner != "TeamMember":
+            return self.flags_type(owner, field) or "str", nullable
         if kind == "string":
             return "str", nullable
         if kind == "integer":
-            return "i64", nullable
+            return self.flags_type(owner, field) or "i64", nullable
         if kind == "number":
             return "f64", nullable
         if kind == "boolean":
@@ -194,12 +246,6 @@ class Generator:
         return "null" in schema.get("type", []) or any(one.get("type") == "null" for one in schema.get("oneOf", []))
 
     def type_of_ref(self, name):
-        if name == "SnowflakeType":
-            return "Snowflake"
-        if name in ("Int53Type", "UInt32Type"):
-            return "i64"
-        if name in o.PLAIN_TEXT_ENUMS:
-            return "str"
         if name in self.enums:
             self.used_enums.add(name)
             return self.enum_name(name)
@@ -217,7 +263,7 @@ class Generator:
         return name
 
     def types_inside(self, name):
-        return {word for _, field_type, *_ in self.struct_fields(self.structs[name]) for word in re.findall(r"\w+", field_type)}
+        return {word for _, field_type, *_ in self.struct_fields(self.structs[name]) for word in type_names(field_type)}
 
     def mark_inputs(self, name):
         if name in self.component_unions:
@@ -228,7 +274,7 @@ class Generator:
             struct.is_input = True
             for schema in struct.schemas:
                 for field, value in self.properties(schema).items():
-                    for word in re.findall(r"\w+", self.type_of(value, name, field)[0] or ""):
+                    for word in type_names(self.type_of(value, name, field)[0]):
                         self.mark_inputs(word)
 
     def mark_received(self, schema):
@@ -270,7 +316,9 @@ class Generator:
             if len(types) != 1:
                 raise Unhandled(f"{struct.name}.{field} is {list(types)} in different schemas; set it in FIELD_TYPES")
             always = len(uses) == len(struct.schemas) and all(field in self.required(schema) for schema, _ in uses)
-            if field in o.NOT_ALWAYS_SENT.get(struct.name, ()):
+            if field in c.NOT_ALWAYS_SENT.get(struct.name, ()):
+                if not always:
+                    raise Unhandled(f"Discord now says {struct.name}.{field} can be missing; remove it from NOT_ALWAYS_SENT")
                 always = False
             constant = constants.pop() if len(constants) == 1 else None
             rows.append((field, next(iter(types)), always, nullable, constant))
@@ -280,7 +328,7 @@ class Generator:
     def enum_variants(self, schema):
         listed = [(one["title"], one["const"]) for one in self.schemas[schema]["oneOf"]]
         known = {value for _, value in listed}
-        for title, value in o.MISSING_ENUM_VALUES.get(schema, []):
+        for title, value in c.MISSING_ENUM_VALUES.get(schema, []):
             if value in known:
                 raise Unhandled(f"Discord now lists {schema} {title}; remove it from MISSING_ENUM_VALUES")
             listed.append((title, value))
@@ -291,6 +339,26 @@ class Generator:
             if self.enum_name(schema) == field_type:
                 return next(name for name, code in self.enum_variants(schema) if code == value)
         raise Unhandled(f"no variant {value} in {field_type}")
+
+    def type_without_override(self, name, field):
+        override = o.FIELD_TYPES.pop((name, field))
+        try:
+            return {self.type_of(self.properties(schema)[field], name, field)[0] for schema in self.structs[name].schemas if field in self.properties(schema)}
+        except Unhandled:
+            return None
+        finally:
+            o.FIELD_TYPES[name, field] = override
+
+    def outdated_overrides(self):
+        found = tracked.unused(o, CHECKED_ELSEWHERE) + tracked.unused(c, CHECKED_ELSEWHERE)
+        found += [f"ONE_TYPE: {schema}" for schema in self.names if schema not in self.names.used]
+        found += [f"ID_FIELDS: {field}" for field in self.id_fields if field not in self.id_fields.used]
+        found += [f"MISSING_FIELDS: {name}.{field}" for (name, field), was_missing in self.added.items() if not any(was_missing)]
+        found += [f"NOT_ALWAYS_SENT: {name}.{field}" for name, fields in c.NOT_ALWAYS_SENT.items()
+                  for field in fields if name not in self.structs or field not in {row[0] for row in self.struct_fields(self.structs[name])}]
+        found += [f"FIELD_TYPES: {name}.{field}" for (name, field), kind in list(o.FIELD_TYPES.items())
+                  if name in self.structs and self.type_without_override(name, field) == {kind}]
+        return found
 
     def render_struct(self, struct):
         lines = []
@@ -308,7 +376,7 @@ class Generator:
             elif field_type == "NullFlag":
                 declared, default, attribute = field_type, "NullFlag { is_set: false }", ""
             elif (struct.name, field) in o.SENT_WHEN_EMPTY:
-                declared, default, attribute = field_type, "[]", ""
+                declared, default, attribute = field_type, "[]" if field_type.startswith("Vec<") else f"{field_type} {{}}", ""
             else:
                 attribute = "" if always else "@std.Json(omit_empty) "
                 default = None
@@ -321,6 +389,8 @@ class Generator:
                     declared, default = field_type, "[]"
                 elif field_type.startswith("Map<") and (empty_means_unset or not nullable):
                     declared, default = field_type, f"Map.new<{field_type[4:-1]}>()"
+                elif field == "flags" and not struct.is_input and not nullable and field_type.startswith("Flags<"):
+                    attribute, declared, default = "", field_type, f"{field_type} {{}}"
                 elif field_type == "str" and empty_means_unset:
                     declared, default = "str", '""'
                 else:
@@ -435,8 +505,8 @@ impl std.Json for bloodcord.{name} {{
         if content:
             json_schema = content.get("application/json", {}).get("schema")
             form_schema = content.get("multipart/form-data", {}).get("schema")
-            if name in o.BODY_SCHEMA:
-                json_schema = {"$ref": f"#/components/schemas/{o.BODY_SCHEMA[name]}"}
+            if name in c.BODY_SCHEMA:
+                json_schema = {"$ref": f"#/components/schemas/{c.BODY_SCHEMA[name]}"}
             form_fields = self.binary_fields(form_schema) if form_schema else {}
             if json_schema:
                 if "properties" in json_schema:
@@ -452,7 +522,7 @@ impl std.Json for bloodcord.{name} {{
                 if text["properties"]:
                     form = self.add_struct(call_type, text)
             files = form_fields
-        for word in re.findall(r"\w+", body or form or ""):
+        for word in type_names(body or form):
             self.mark_inputs(word)
 
         replies = {}
@@ -474,7 +544,7 @@ impl std.Json for bloodcord.{name} {{
         if len(kinds) > 1:
             raise Unhandled(f"{name} replies with one of {kinds}; add them to ONE_TYPE")
         reply = kinds[0] if kinds else None
-        maybe_empty = bool(reply) and None in replies and name not in o.ALWAYS_HAS_REPLY
+        maybe_empty = bool(reply) and None in replies and name not in c.ALWAYS_HAS_REPLY
         is_csv = any("text/csv" in response.get("content", {}) for response in call["responses"].values())
         return dict(name=name, type=call_type, path=path, method=method, arguments=arguments, query=query, body=body, form=form,
                     files=files or {}, reply=reply, maybe_empty=maybe_empty, is_csv=is_csv)
@@ -515,7 +585,7 @@ impl std.Json for bloodcord.{name} {{
                 arguments.append(f"query: {query_type}")
             else:
                 optional.append(f"query: {query_type} = {query_type} {{}}")
-        takes_files = "files" in call["files"] or call["name"] in o.ATTACHES_FILES
+        takes_files = "files" in call["files"] or call["name"] in c.ATTACHES_FILES
         if takes_files:
             optional.append("files: Vec<Upload> = []")
         optional_files = [name for name, required in call["files"].items() if not required and name != "files"]
@@ -550,7 +620,7 @@ impl std.Json for bloodcord.{name} {{
         for name, kind, required in call["query"]:
             if kind.startswith("Vec<"):
                 shown = "${item.code()}" if kind[4:-1] in {self.enum_name(enum) for enum in self.used_enums} else "$item"
-                push = "push_query_joined" if (call["name"], name) in o.COMMA_SEPARATED else "push_query_repeated"
+                push = "push_query_joined" if (call["name"], name) in c.COMMA_SEPARATED else "push_query_repeated"
                 lines.append(f'    {push}(mut path, "{name}", ["{shown}" for item in query.{name}])\n')
             else:
                 value = f"query.{name}" if required else "value"
@@ -562,7 +632,26 @@ impl std.Json for bloodcord.{name} {{
         return text
 
 
-def generate(spec, events_text, gateway_text):
+def render_id(name):
+    return f"""@derive(Copy, Eq, std.Hash)
+pub struct bloodcord.{name} {{ pub value: u64 }}
+
+pub fn {name}.created_at(x: {name}) -> Timestamp {{ snowflake_time(x.value) }}
+
+impl std.Show for bloodcord.{name} {{
+    fn show(x: Self, mut s: str) {{ s.push_u64(x.value) }}
+}}
+
+impl std.Json for bloodcord.{name} {{
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {{ std.Json.to_json("${{x.value}}", mut out, mut at) }}
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails {{ std.json.Bad }} {{ {name} {{ value: whole_number_at(bytes, mut at, 0, "ID")? }} }}
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails {{ std.json.Bad }} {{ {name} {{ value: whole_number_at(bytes, mut at, depth, "ID")? }} }}
+    fn absent() -> Self fails {{ std.json.Bad }} {{ fail std.json.Bad {{ at: 0, field: .None, expected: "ID", found: .Missing }} }}
+}}
+"""
+
+
+def generate(spec, docs):
     generator = Generator(spec)
     calls = []
     seen = set()
@@ -576,22 +665,33 @@ def generate(spec, events_text, gateway_text):
         generator.mark_inputs(generator.type_of_ref(schema))
     generator.type_of_ref("ResolvedObjectsResponse")
     generator.mark_received(generator.schemas["ResolvedObjectsResponse"])
-    for schema in ["InteractionTypes", "InteractionContextType", "InteractionCallbackTypes"]:
+    for schema in [*c.ENUMS_ONLY_IN_THE_DOCS, "AvailableLocalesEnum", "InteractionTypes", "InteractionContextType", "InteractionCallbackTypes"]:
         generator.type_of_ref(schema)
     rendered_calls = "\n".join(generator.render_call(call) for call in calls)
-    events = docs_events.render(generator, events_text, gateway_text)
+    events = docs_events.render(generator, docs["developers/events/gateway-events.mdx"], docs["developers/events/gateway.mdx"], Unhandled)
+    locales = docs_flags.read_locales(docs, {one["const"] for one in generator.schemas["AvailableLocalesEnum"]["oneOf"]}, pascal, Unhandled)
+    generator.schemas["AvailableLocalesEnum"]["oneOf"] = [{"title": name, "const": code} for name, code in locales]
 
-    clashes = set(generator.structs) & ({generator.enum_name(name) for name in generator.used_enums} | set(generator.component_unions))
+    enum_names = [generator.enum_name(name) for name in generator.used_enums]
+    if len(set(enum_names)) != len(enum_names):
+        raise Unhandled(f"two enums share a name: {sorted(name for name in set(enum_names) if enum_names.count(name) > 1)}")
+    clashes = set(generator.structs) & ({*enum_names, *generator.used_ids, *generator.used_flags} | set(generator.component_unions))
     if clashes:
         raise Unhandled(f"two types share a name: {clashes}")
     enums = "\n".join(generator.render_enum(name) for name in sorted(generator.used_enums, key=generator.enum_name))
     structs = "\n".join(generator.render_struct(generator.structs[name]) for name in sorted(generator.structs))
     unions = "\n".join(generator.render_component_union(name, members) for name, members in sorted(generator.component_unions.items()))
     head = "namespace bloodcord\n\n"
+    flags = docs_flags.render(docs, generator.used_flags, pascal, Unhandled)
+    outdated = generator.outdated_overrides()
+    if outdated:
+        raise Unhandled("these overrides have no effect any more; remove them:\n" + "\n".join(outdated))
     print(f"{len(calls)} calls, {len(generator.structs)} structs, {len(generator.used_enums)} enums, {events['count']} events", file=sys.stderr)
     print(f"skipped: {', '.join([*o.SKIPPED_CALLS, *o.SKIPPED_EVENTS])}", file=sys.stderr)
     return {"enums.blood": head + enums, "types.blood": head + structs, "components.blood": head + unions,
-            "calls.blood": head + rendered_calls, "events.blood": head + events["text"]}
+            "calls.blood": head + rendered_calls, "events.blood": head + events["text"],
+            "ids.blood": head + "\n".join(render_id(name) for name in ["Snowflake", *sorted(generator.used_ids)]),
+            "flags.blood": head + flags}
 
 
 def main():
@@ -606,7 +706,7 @@ def main():
     try:
         add_missing_calls(spec)
         check_documented_calls(spec, docs)
-        files = generate(spec, docs["developers/events/gateway-events.mdx"], docs["developers/events/gateway.mdx"])
+        files = generate(spec, docs)
     except Unhandled as problem:
         sys.exit(f"Discord's API has something the generator can't handle: {problem}")
     OUTPUT.mkdir(parents=True, exist_ok=True)

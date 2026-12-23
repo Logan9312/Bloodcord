@@ -17,8 +17,56 @@ priv fn component_at(bytes: [u8], at: u64) -> (i64, str, u64) fails { std.json.B
     (std.json.decode<ComponentTag>(json)?.type, json, end)
 }
 
+priv fn whole_number_at(bytes: [u8], mut at: u64, depth: u64, expected: str) -> u64 fails { std.json.Bad } {
+    at = std.json.skip_ws(bytes, at)
+    if at >= bytes.len || bytes[at] != '"' { return std.Json.from_json_at<u64>(bytes, mut at, depth)? }
+    let start = at
+    let text = std.Json.from_json_at<str>(bytes, mut at, depth)?
+    try { std.num.parse_u64(text)? } catch {
+        _ => fail std.json.Bad { at: start, field: .None, expected: expected.clone(), found: .Other },
+    }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.Scalar {
+    Text { value: str },
+    Integer { value: i64 },
+    Number { value: f64 },
+    Boolean { value: bool },
+}
+
+impl std.Json for bloodcord.Scalar {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Text(value) => std.Json.to_json(value, mut out, mut at),
+            .Integer(value) => std.Json.to_json(value, mut out, mut at),
+            .Number(value) => std.Json.to_json(value, mut out, mut at),
+            .Boolean(value) => std.Json.to_json(value, mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        at = std.json.skip_ws(bytes, at)
+        let first = if at < bytes.len { bytes[at] } else { 0 }
+        if first == '"' { return .Text(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
+        if first == 't' || first == 'f' { return .Boolean(std.Json.from_json_at<bool>(bytes, mut at, depth)?) }
+        let whole = at
+        let integer = (try std.Json.from_json_at<i64>(bytes, mut whole, depth)).ok()
+        if integer is .Some(value) && !continues_number(bytes, whole) {
+            at = whole
+            return .Integer(value)
+        }
+        .Number(std.Json.from_json_at<f64>(bytes, mut at, depth)?)
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a value", found: .Missing } }
+}
+
+priv fn continues_number(bytes: [u8], at: u64) -> bool { at < bytes.len && (bytes[at] == '.' || bytes[at] == 'e' || bytes[at] == 'E') }
+
 @derive(Eq)
 pub struct bloodcord.AnyJson { pub value: std.json.Value }
+
+pub fn AnyJson.read<T: std.Json>(x: AnyJson) -> T fails { std.json.Bad } { std.json.decode<T>("$x")? }
 
 impl std.Show for bloodcord.AnyJson {
     fn show(x: Self, mut s: str) { s.push(std.json.encode(x.value)) }

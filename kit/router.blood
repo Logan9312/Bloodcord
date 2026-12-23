@@ -125,8 +125,13 @@ priv fn target_id(data: ApplicationCommandData) -> str fails { BadCommand } {
     "$id"
 }
 
-priv fn typed_text(json: str) -> str {
-    try { std.json.decode<str>(json)? } catch { std.json.Bad { .. } => json.clone() }
+priv fn typed_text(typed: Option<Scalar>) -> str {
+    match typed {
+        .Some(.Text(text)) => text.clone(),
+        .Some(.Integer(number)) => "$number",
+        .Some(.Number(number)) => "$number",
+        _ => "",
+    }
 }
 
 priv fn Commands.define(mut x: Commands, definition: ApplicationCommandCreate) {
@@ -145,7 +150,7 @@ priv fn Commands.enter(x: Commands, group: Group) -> Option<Commands> {
 }
 
 priv fn ApplicationCommandCreate.has_top_level_settings(x: ApplicationCommandCreate) -> bool {
-    x.default_member_permissions != "" || x.contexts.len() > 0 || x.integration_types.len() > 0 || x.nsfw is .Some(_)
+    x.default_member_permissions is .Some(_) || x.contexts.len() > 0 || x.integration_types.len() > 0 || x.nsfw is .Some(_)
 }
 
 priv fn Commands.leave(mut x: Commands, group: Group, inner: Commands) {

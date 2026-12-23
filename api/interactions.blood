@@ -2,12 +2,12 @@ namespace bloodcord
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ApplicationCommandData {
-    pub id: Snowflake,
+    pub id: ApplicationCommandId,
     pub name: str,
     pub type: ApplicationCommandType = .Chat,
     @std.Json(omit_empty) pub options: Vec<CommandOptionValue> = [],
     pub resolved: Resolved = Resolved {},
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
     @std.Json(omit_empty) pub target_id: Option<Snowflake> = .None,
 }
 
@@ -15,7 +15,7 @@ pub struct bloodcord.ApplicationCommandData {
 pub struct bloodcord.CommandOptionValue {
     pub name: str,
     pub type: ApplicationCommandOptionType,
-    @std.Json(raw, omit_empty) pub value: str = "",
+    @std.Json(omit_empty) pub value: Option<Scalar> = .None,
     pub focused: bool = false,
     @std.Json(omit_empty) pub options: Vec<CommandOptionValue> = [],
 }
@@ -32,6 +32,7 @@ pub struct bloodcord.Resolved {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.MessageComponentData {
+    @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
     pub component_type: ComponentType,
     @std.Json(omit_empty) pub values: Vec<str> = [],
@@ -58,7 +59,7 @@ pub struct bloodcord.SubmittedField {
     pub type: ComponentType,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
-    @std.Json(omit_empty) pub value: Option<AnyJson> = .None,
+    @std.Json(omit_empty) pub value: Option<Scalar> = .None,
     @std.Json(omit_empty) pub values: Vec<str> = [],
 }
 
@@ -93,28 +94,28 @@ impl std.Json for bloodcord.InteractionData {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.InteractionGuild {
-    pub id: Snowflake,
-    @std.Json(omit_empty) pub locale: Option<str> = .None,
+    pub id: GuildId,
+    @std.Json(omit_empty) pub locale: Option<Locale> = .None,
     @std.Json(omit_empty) pub features: Vec<GuildFeature> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Interaction {
-    pub id: Snowflake,
-    pub application_id: Snowflake,
+    pub id: InteractionId,
+    pub application_id: ApplicationId,
     pub type: InteractionType,
     pub token: str,
     pub data: InteractionData = .None,
     @std.Json(omit_empty) pub guild: Option<InteractionGuild> = .None,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
     @std.Json(omit_empty) pub channel: Option<Channel> = .None,
-    @std.Json(omit_empty) pub channel_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub channel_id: Option<ChannelId> = .None,
     @std.Json(omit_empty) pub member: Option<GuildMember> = .None,
     @std.Json(omit_empty) pub user: Option<User> = .None,
     @std.Json(omit_empty) pub message: Option<Message> = .None,
-    @std.Json(omit_empty) pub app_permissions: Option<str> = .None,
-    @std.Json(omit_empty) pub locale: Option<str> = .None,
-    @std.Json(omit_empty) pub guild_locale: Option<str> = .None,
+    @std.Json(omit_empty) pub app_permissions: Option<Flags<Permission>> = .None,
+    @std.Json(omit_empty) pub locale: Option<Locale> = .None,
+    @std.Json(omit_empty) pub guild_locale: Option<Locale> = .None,
     @std.Json(omit_empty) pub entitlements: Vec<Entitlement> = [],
     @std.Json(omit_empty) pub authorizing_integration_owners: Map<str, Snowflake> = Map.new<str, Snowflake>(),
     @std.Json(omit_empty) pub context: Option<InteractionContextType> = .None,
@@ -145,7 +146,7 @@ pub struct bloodcord.AutocompleteChoices {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.DeferredMessage {
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<MessageFlag>> = .None,
 }
 
 @derive(Eq, std.Show)
@@ -182,7 +183,7 @@ pub fn InteractionResponse.to_json_str(x: InteractionResponse) -> str {
     std.json.encode(wire)
 }
 
-pub fn bloodcord.create_interaction_response(interaction_id: Snowflake, interaction_token: str, body: InteractionResponse, files: Vec<Upload> = [])
+pub fn bloodcord.create_interaction_response(interaction_id: InteractionId, interaction_token: str, body: InteractionResponse, files: Vec<Upload> = [])
     needs { Rest } fails { ApiError } {
     let path = "/interactions/$interaction_id/${url_part(interaction_token)}/callback"
     call_empty(Request { method: .Post, path, body: .Some(body.to_json_str()), parts: attached_files(files) })?

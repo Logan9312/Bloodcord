@@ -219,7 +219,7 @@ test "an interaction without an id is malformed, not id 0" {
 }
 
 test "snowflakes above the JSON number limit survive a round trip" {
-    let id = std.json.decode<Snowflake>("\"18446744073709551615\"")?
+    let id = std.json.decode<UserId>("\"18446744073709551615\"")?
     assert id.value == 18446744073709551615
     assert std.json.encode(id) == "\"18446744073709551615\""
 }

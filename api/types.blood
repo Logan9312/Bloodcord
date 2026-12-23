@@ -1,33 +1,103 @@
 namespace bloodcord
 
-@derive(Copy, Eq, std.Hash)
-pub struct bloodcord.Snowflake { pub value: u64 }
+priv const DISCORD_EPOCH_MS: i64 = 1_420_070_400_000
 
-impl std.Show for bloodcord.Snowflake {
-    fn show(x: Self, mut s: str) { s.push_u64(x.value) }
+priv fn snowflake_time(value: u64) -> Timestamp { Timestamp.from_unix_ms((value >> 22).to_i64() + DISCORD_EPOCH_MS) }
+
+pub trait bloodcord.Flag {
+    fn bit(x: Self) -> u64;
+    fn is_text() -> bool { false }
 }
 
-impl std.Json for bloodcord.Snowflake {
-    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
-    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
-        std.Json.from_json_at<Self>(bytes, mut at, 0)?
+@derive(Copy, Eq, std.Hash)
+pub struct bloodcord.Flags<F> { pub bits: u64 = 0 }
+
+pub fn Flags.of<F: Flag>(flags: Vec<F>) -> Flags<F> { Flags<F> {}.with(flags) }
+
+pub fn Flags.has<F: Flag>(x: Flags<F>, flag: F) -> bool { x.bits & Flag.bit(flag) != 0 }
+
+pub fn Flags.with<F: Flag>(x: Flags<F>, flags: Vec<F>) -> Flags<F> {
+    let bits = x.bits
+    for flag in flags { bits |= Flag.bit(flag) }
+    Flags<F> { bits }
+}
+
+pub fn Flags.without<F: Flag>(x: Flags<F>, flags: Vec<F>) -> Flags<F> { Flags<F> { bits: x.bits & ~Flags.of(flags).bits } }
+
+impl<F> std.Show for bloodcord.Flags<F> {
+    fn show(x: Self, mut s: str) { s.push_u64(x.bits) }
+}
+
+impl<F: Flag> std.Json for bloodcord.Flags<F> {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        if Flag.is_text<F>() { std.Json.to_json("${x.bits}", mut out, mut at) } else { std.Json.to_json(x.bits, mut out, mut at) }
     }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        Flags<F> { bits: whole_number_at(bytes, mut at, depth, "flags")? }
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "flags", found: .Missing } }
+}
+
+@derive(Copy, Eq, std.Ord, std.Hash)
+pub struct bloodcord.Timestamp { pub time: std.time.Timestamp }
+
+pub fn Timestamp.from_unix_ms(ms: i64) -> Timestamp { Timestamp { time: std.time.Timestamp { ns: ms * 1_000_000 } } }
+
+pub fn Timestamp.unix_ms(x: Timestamp) -> i64 { x.time.ns / 1_000_000 }
+
+impl std.Show for bloodcord.Timestamp {
+    fn show(x: Self, mut s: str) { s.push(std.time.format_rfc3339(x.time)) }
+}
+
+impl std.Json for bloodcord.Timestamp {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("$x", mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
         let start = at
         let text = std.Json.from_json_at<str>(bytes, mut at, depth)?
-        let value = try { std.num.parse_u64(text)? } catch {
-            _ => fail std.json.Bad { at: start, field: .None, expected: "snowflake", found: .Other },
+        try { Timestamp { time: std.time.parse_rfc3339(text)? } } catch {
+            _ => fail std.json.Bad { at: start, field: .None, expected: "a date and time", found: .Other },
         }
-        Snowflake { value }
     }
-    fn absent() -> Self fails { std.json.Bad } {
-        fail std.json.Bad { at: 0, field: .None, expected: "snowflake", found: .Missing }
-    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a date and time", found: .Missing } }
+}
+
+@derive(Copy, Eq, std.Ord, std.Hash)
+pub struct bloodcord.UnixSeconds { pub value: i64 }
+
+pub fn UnixSeconds.time(x: UnixSeconds) -> Timestamp { Timestamp.from_unix_ms(x.value * 1000) }
+
+@derive(Copy, Eq, std.Ord, std.Hash)
+pub struct bloodcord.UnixMillis { pub value: i64 }
+
+pub fn UnixMillis.time(x: UnixMillis) -> Timestamp { Timestamp.from_unix_ms(x.value) }
+
+impl std.Show for bloodcord.UnixSeconds {
+    fn show(x: Self, mut s: str) { s.push("${x.value}") }
+}
+
+impl std.Json for bloodcord.UnixSeconds {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.value, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { UnixSeconds { value: std.Json.from_json_at<i64>(bytes, mut at, depth)? } }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a Unix time", found: .Missing } }
+}
+
+impl std.Show for bloodcord.UnixMillis {
+    fn show(x: Self, mut s: str) { s.push("${x.value}") }
+}
+
+impl std.Json for bloodcord.UnixMillis {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.value, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { UnixMillis { value: std.Json.from_json_at<i64>(bytes, mut at, depth)? } }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a Unix time", found: .Missing } }
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.PartialUser {
-    pub id: Snowflake,
+    pub id: UserId,
     @std.Json(omit_empty) pub username: Option<str> = .None,
     @std.Json(omit_empty) pub global_name: Option<str> = .None,
     @std.Json(omit_empty) pub avatar: Option<str> = .None,
@@ -35,13 +105,13 @@ pub struct bloodcord.PartialUser {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.UnavailableGuild {
-    pub id: Snowflake,
+    pub id: GuildId,
     @std.Json(omit_empty) pub unavailable: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ReadyApplication {
-    pub id: Snowflake,
-    pub flags: i64,
-    @std.Json(omit_empty) pub flags_new: Option<str> = .None,
+    pub id: ApplicationId,
+    pub flags: Flags<ApplicationFlag>,
+    @std.Json(omit_empty) pub flags_new: Option<Flags<ApplicationFlag>> = .None,
 }

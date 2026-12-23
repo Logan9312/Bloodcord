@@ -3,7 +3,7 @@ namespace bloodcord
 @deriver(
     bloodcord.derive_options,
     outputs: ["default", "struct {T}.Details", "fn {T}.options"],
-    uses: [bloodcord.OptionType, bloodcord.OptionInfo, bloodcord.OptionList, bloodcord.option_list, bloodcord.describe_option, std.Option],
+    uses: [bloodcord.OptionType, bloodcord.OptionInfo, bloodcord.TextOption, bloodcord.IntegerOption, bloodcord.NumberOption, bloodcord.ChannelOption, bloodcord.AttachmentOption, bloodcord.ChoiceOption, bloodcord.Channel, bloodcord.Attachment, bloodcord.User, bloodcord.Role, bloodcord.Mentionable, bloodcord.OptionList, bloodcord.option_list, bloodcord.describe_option, std.Option],
 )
 pub trait bloodcord.Options {
     fn read(data: ApplicationCommandData) -> Self from {} fails { BadCommand };
@@ -28,10 +28,38 @@ priv fn is_optional(s: std.meta.Schema, ty: std.meta.Ty) -> bool fails { std.met
     }
 }
 
+priv fn details_for(s: std.meta.Schema, mut b: std.meta.Builder, ty: std.meta.Ty) -> std.meta.Ty fails { std.meta.Refused } {
+    let name = match s.types[ty.id] {
+        .Str => "bloodcord.TextOption",
+        .Scalar { kind: .I64 } => "bloodcord.IntegerOption",
+        .Scalar { kind: .F64 } => "bloodcord.NumberOption",
+        .Named { def, args } => {
+            if def.id == std.meta.declared_use(s, "std.Option")?.id { return details_for(s, mut b, args[0])? }
+            if def.id == std.meta.declared_use(s, "bloodcord.Channel")?.id { "bloodcord.ChannelOption" }
+            else if def.id == std.meta.declared_use(s, "bloodcord.Attachment")?.id { "bloodcord.AttachmentOption" }
+            else if is_one_of(s, def, ["bloodcord.User", "bloodcord.Role", "bloodcord.Mentionable"])? { "bloodcord.OptionInfo" }
+            else {
+                let choice_option = std.meta.declared_use(s, "bloodcord.ChoiceOption")?
+                return std.meta.push_ty(mut b, std.meta.TyNode.Named { def: choice_option, args: [ty] })
+            }
+        },
+        _ => "bloodcord.OptionInfo",
+    }
+    std.meta.named_ty(mut b, std.meta.declared_use(s, name)?)
+}
+
+priv fn is_one_of(s: std.meta.Schema, def: std.meta.Def, names: Vec<str>) -> bool fails { std.meta.Refused } {
+    for name in names { if def.id == std.meta.declared_use(s, name)?.id { return true } }
+    false
+}
+
 priv fn check_option_order(s: std.meta.Schema, fields: Vec<std.meta.Field>) fails { std.meta.Refused } {
     if fields.len() > 25 { fail std.meta.Refused { field: "", reason: "Discord allows at most 25 options" } }
     let seen_optional = false
     for field in fields {
+        if field.name.len() > 32 || field.name != field.name.lower() {
+            fail std.meta.Refused { field: field.name.clone(), reason: "Discord wants option names in lowercase, up to 32 characters" }
+        }
         if is_optional(s, field.ty)? { seen_optional = true } else if seen_optional {
             fail std.meta.Refused { field: field.name.clone(), reason: "Discord wants required options before optional ones" }
         }
@@ -45,14 +73,12 @@ priv fn options_plan(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
     }
     check_option_order(s, fields)?
     let option_type = std.meta.declared_use(s, "bloodcord.OptionType")?
-    let option_info = std.meta.declared_use(s, "bloodcord.OptionInfo")?
     let option_list = std.meta.declared_use(s, "bloodcord.OptionList")?
     let make_list = std.meta.declared_use(s, "bloodcord.option_list")?
     let describe = std.meta.declared_use(s, "bloodcord.describe_option")?
     let target = s.target
     let b = std.meta.builder(s)
     let target_ty = std.meta.named_ty(mut b, target)
-    let info_ty = std.meta.named_ty(mut b, option_info)
     let list_ty = std.meta.push_ty(mut b, std.meta.TyNode.Named { def: option_list, args: [target_ty] })
     let details_ty = std.meta.push_ty(mut b, std.meta.TyNode.Emitted { item: 0 })
     let details: Vec<std.meta.StructField> = []
@@ -61,10 +87,11 @@ priv fn options_plan(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
     for field in fields {
         let name = field.name.clone()
         let ty = field.ty
+        let info_ty = details_for(s, mut b, ty)?
         details.push(std.meta.StructField { name: name.clone(), ty: info_ty })
         let argument = std.meta.param(mut b, 0)
         let given = std.meta.field_expr(mut b, argument, name)
-        described.push(quote { $describe($given, $name, $option_type.discord_type::<$ty>(), $option_type.required::<$ty>(), $option_type.choices::<$ty>()) })
+        described.push(quote { $describe::<$ty, $info_ty>($given, $name) })
         let data = std.meta.param(mut b, 0)
         values.push(std.meta.FieldInit { name: name.clone(), value: quote { $option_type.read::<$ty>($data, $name)? } })
     }

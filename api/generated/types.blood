@@ -37,8 +37,8 @@ pub struct bloodcord.ActivitiesAttachment {
 pub struct bloodcord.ActivityLocation {
     pub id: str,
     pub kind: EmbeddedActivityLocationKind,
-    pub channel_id: Snowflake,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    pub channel_id: ChannelId,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -50,33 +50,33 @@ pub struct bloodcord.AddGroupDmUser {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.AddLobbyMember {
     @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<LobbyMemberFlag>> = .None,
     @std.Json(omit_empty) pub additional_name: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.AllowedMentions {
     pub parse: Vec<AllowedMentionType> = [],
-    @std.Json(omit_empty) pub users: Vec<Snowflake> = [],
-    @std.Json(omit_empty) pub roles: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub users: Vec<UserId> = [],
+    @std.Json(omit_empty) pub roles: Vec<RoleId> = [],
     @std.Json(omit_empty) pub replied_user: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Application {
-    pub id: Snowflake,
+    pub id: ApplicationId,
     pub name: str,
     pub icon: Option<str>,
     pub description: str,
     pub type: Option<ApplicationType>,
     @std.Json(omit_empty) pub cover_image: Option<str> = .None,
-    @std.Json(omit_empty) pub primary_sku_id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
-    @std.Json(omit_empty) pub flags_new: Option<str> = .None,
+    @std.Json(omit_empty) pub primary_sku_id: Option<SkuId> = .None,
+    pub flags: Flags<ApplicationFlag> = Flags<ApplicationFlag> {},
+    @std.Json(omit_empty) pub flags_new: Option<Flags<ApplicationFlag>> = .None,
     @std.Json(omit_empty) pub conjure_project_id: Option<Snowflake> = .None,
     @std.Json(omit_empty) pub bot: Option<User> = .None,
     @std.Json(omit_empty) pub slug: Option<str> = .None,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
     @std.Json(omit_empty) pub rpc_origins: Vec<str> = [],
     @std.Json(omit_empty) pub bot_public: Option<bool> = .None,
     @std.Json(omit_empty) pub bot_require_code_grant: Option<bool> = .None,
@@ -105,10 +105,10 @@ pub struct bloodcord.Application {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ApplicationCommand {
-    pub id: Snowflake,
-    pub application_id: Snowflake,
+    pub id: ApplicationCommandId,
+    pub application_id: ApplicationId,
     pub version: Snowflake,
-    pub default_member_permissions: Option<str>,
+    pub default_member_permissions: Option<Flags<Permission>>,
     pub type: ApplicationCommandType,
     pub name: str,
     @std.Json(omit_empty) pub name_localized: Option<str> = .None,
@@ -116,7 +116,7 @@ pub struct bloodcord.ApplicationCommand {
     pub description: str,
     @std.Json(omit_empty) pub description_localized: Option<str> = .None,
     @std.Json(omit_empty) pub description_localizations: Option<Map<str, str>> = .None,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
     @std.Json(omit_empty) pub dm_permission: Option<bool> = .None,
     @std.Json(omit_empty) pub contexts: Option<Vec<InteractionContextType>> = .None,
     @std.Json(omit_empty) pub integration_types: Vec<InstallType> = [],
@@ -132,14 +132,14 @@ pub struct bloodcord.ApplicationCommandCreate {
     @std.Json(omit_empty) pub description: str = "",
     @std.Json(omit_empty) pub description_localizations: Map<str, str> = Map.new<str, str>(),
     @std.Json(omit_empty) pub options: Vec<ApplicationCommandOption> = [],
-    @std.Json(omit_empty) pub default_member_permissions: str = "",
+    @std.Json(omit_empty) pub default_member_permissions: Option<Flags<Permission>> = .None,
     @std.Json(omit_empty) pub dm_permission: Option<bool> = .None,
     @std.Json(omit_empty) pub contexts: Vec<InteractionContextType> = [],
     @std.Json(omit_empty) pub integration_types: Vec<InstallType> = [],
     @std.Json(omit_empty) pub handler: Option<ApplicationCommandHandler> = .None,
     @std.Json(omit_empty) pub type: Option<ApplicationCommandType> = .None,
     @std.Json(omit_empty) pub nsfw: Option<bool> = .None,
-    @std.Json(omit_empty) pub id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub id: Option<ApplicationCommandId> = .None,
 }
 
 @derive(Eq, std.Show)
@@ -149,7 +149,7 @@ pub struct bloodcord.ApplicationCommandEdit {
     pub description: std.FieldPatch<str> = .Unchanged,
     pub description_localizations: std.FieldPatch<Map<str, str>> = .Unchanged,
     pub options: std.FieldPatch<Vec<ApplicationCommandOption>> = .Unchanged,
-    pub default_member_permissions: std.FieldPatch<str> = .Unchanged,
+    pub default_member_permissions: std.FieldPatch<Flags<Permission>> = .Unchanged,
     pub dm_permission: std.FieldPatch<bool> = .Unchanged,
     pub contexts: std.FieldPatch<Vec<InteractionContextType>> = .Unchanged,
     pub integration_types: std.FieldPatch<Vec<InstallType>> = .Unchanged,
@@ -189,8 +189,8 @@ pub struct bloodcord.ApplicationCommandOption {
     @std.Json(omit_empty) pub channel_types: Vec<ChannelType> = [],
     @std.Json(omit_empty) pub autocomplete: Option<bool> = .None,
     @std.Json(omit_empty) pub choices: Vec<ApplicationCommandOptionChoice> = [],
-    @std.Json(omit_empty) pub min_value: Option<AnyJson> = .None,
-    @std.Json(omit_empty) pub max_value: Option<AnyJson> = .None,
+    @std.Json(omit_empty) pub min_value: Option<Scalar> = .None,
+    @std.Json(omit_empty) pub max_value: Option<Scalar> = .None,
     @std.Json(omit_empty) pub min_length: Option<i64> = .None,
     @std.Json(omit_empty) pub max_length: Option<i64> = .None,
     @std.Json(omit_empty) pub options: Vec<ApplicationCommandOption> = [],
@@ -201,7 +201,7 @@ pub struct bloodcord.ApplicationCommandOptionChoice {
     pub name: str,
     @std.Json(omit_empty) pub name_localized: str = "",
     @std.Json(omit_empty) pub name_localizations: Option<Map<str, str>> = .None,
-    pub value: AnyJson,
+    pub value: Scalar,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -216,8 +216,8 @@ pub struct bloodcord.ApplicationEdit {
     pub description: std.FieldPatch<ApplicationEditDescription> = .Unchanged,
     pub icon: std.FieldPatch<str> = .Unchanged,
     pub cover_image: std.FieldPatch<str> = .Unchanged,
-    pub team_id: std.FieldPatch<Snowflake> = .Unchanged,
-    pub flags: std.FieldPatch<i64> = .Unchanged,
+    pub team_id: std.FieldPatch<TeamId> = .Unchanged,
+    pub flags: std.FieldPatch<Flags<ApplicationFlag>> = .Unchanged,
     pub interactions_endpoint_url: std.FieldPatch<str> = .Unchanged,
     pub explicit_content_filter: std.FieldPatch<ApplicationExplicitContentFilterType> = .Unchanged,
     pub max_participants: std.FieldPatch<i64> = .Unchanged,
@@ -269,7 +269,7 @@ pub struct bloodcord.ApplicationIdentities {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ApplicationIdentity {
-    pub user_id: Snowflake,
+    pub user_id: UserId,
     pub provider_type: str,
     @std.Json(omit_empty) pub provider_id: Option<str> = .None,
     pub provider_issued_user_id: str,
@@ -290,7 +290,7 @@ pub struct bloodcord.ApplicationIntegrationTypeConfiguration {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ApplicationOAuth2InstallParams {
     @std.Json(omit_empty) pub scopes: Vec<OAuth2Scope> = [],
-    @std.Json(omit_empty) pub permissions: str = "",
+    @std.Json(omit_empty) pub permissions: Option<Flags<Permission>> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -312,7 +312,7 @@ pub struct bloodcord.ApplicationUserRoleConnection {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Attachment {
-    pub id: Snowflake,
+    pub id: AttachmentId,
     pub filename: str,
     pub size: i64,
     pub url: str,
@@ -324,18 +324,18 @@ pub struct bloodcord.Attachment {
     @std.Json(omit_empty) pub description: Option<str> = .None,
     @std.Json(omit_empty) pub content_type: Option<str> = .None,
     @std.Json(omit_empty) pub ephemeral: Option<bool> = .None,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    pub flags: Flags<AttachmentFlag> = Flags<AttachmentFlag> {},
     @std.Json(omit_empty) pub placeholder: Option<str> = .None,
     @std.Json(omit_empty) pub placeholder_version: Option<i64> = .None,
     @std.Json(omit_empty) pub title: Option<str> = .None,
     @std.Json(omit_empty) pub application: Option<Application> = .None,
-    @std.Json(omit_empty) pub clip_created_at: Option<str> = .None,
+    @std.Json(omit_empty) pub clip_created_at: Option<Timestamp> = .None,
     @std.Json(omit_empty) pub clip_participants: Vec<User> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.AttachmentEdit {
-    pub id: Snowflake,
+    pub id: AttachmentId,
     @std.Json(omit_empty) pub filename: str = "",
     @std.Json(omit_empty) pub description: str = "",
     @std.Json(omit_empty) pub duration_secs: Option<f64> = .None,
@@ -346,9 +346,9 @@ pub struct bloodcord.AttachmentEdit {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.AuditLogEntry {
-    pub id: Snowflake,
+    pub id: AuditLogEntryId,
     pub action_type: AuditLogActionType,
-    pub user_id: Option<Snowflake>,
+    pub user_id: Option<UserId>,
     pub target_id: Option<Snowflake>,
     @std.Json(omit_empty) pub changes: Vec<AuditLogObjectChange> = [],
     @std.Json(omit_empty) pub options: Map<str, str> = Map.new<str, str>(),
@@ -371,22 +371,22 @@ pub struct bloodcord.AutoModerationAction {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.AutoModerationActionMetadata {
     @std.Json(omit_empty) pub custom_message: str = "",
-    @std.Json(omit_empty) pub channel_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub channel_id: Option<ChannelId> = .None,
     @std.Json(omit_empty) pub duration_seconds: Option<i64> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.AutoModerationRule {
-    pub id: Snowflake,
-    pub guild_id: Snowflake,
-    pub creator_id: Snowflake,
+    pub id: AutoModerationRuleId,
+    pub guild_id: GuildId,
+    pub creator_id: UserId,
     pub name: str,
     pub event_type: AutoModerationEventType,
     pub actions: Vec<AutoModerationAction>,
     pub trigger_type: AutoModerationTriggerType,
     pub enabled: bool,
-    pub exempt_roles: Vec<Snowflake>,
-    pub exempt_channels: Vec<Snowflake>,
+    pub exempt_roles: Vec<RoleId>,
+    pub exempt_channels: Vec<ChannelId>,
     pub trigger_metadata: AutoModerationTriggerMetadata,
 }
 
@@ -396,8 +396,8 @@ pub struct bloodcord.AutoModerationRuleCreate {
     pub event_type: AutoModerationEventType,
     @std.Json(omit_empty) pub actions: Vec<AutoModerationAction> = [],
     @std.Json(omit_empty) pub enabled: Option<bool> = .None,
-    @std.Json(omit_empty) pub exempt_roles: Vec<Snowflake> = [],
-    @std.Json(omit_empty) pub exempt_channels: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub exempt_roles: Vec<RoleId> = [],
+    @std.Json(omit_empty) pub exempt_channels: Vec<ChannelId> = [],
     pub trigger_type: AutoModerationTriggerType,
     @std.Json(omit_empty) pub trigger_metadata: Option<AutoModerationTriggerMetadata> = .None,
 }
@@ -408,8 +408,8 @@ pub struct bloodcord.AutoModerationRuleEdit {
     pub event_type: Option<AutoModerationEventType> = .None,
     pub actions: std.FieldPatch<Vec<AutoModerationAction>> = .Unchanged,
     pub enabled: std.FieldPatch<bool> = .Unchanged,
-    pub exempt_roles: std.FieldPatch<Vec<Snowflake>> = .Unchanged,
-    pub exempt_channels: std.FieldPatch<Vec<Snowflake>> = .Unchanged,
+    pub exempt_roles: std.FieldPatch<Vec<RoleId>> = .Unchanged,
+    pub exempt_channels: std.FieldPatch<Vec<ChannelId>> = .Unchanged,
     pub trigger_type: Option<AutoModerationTriggerType> = .None,
     pub trigger_metadata: std.FieldPatch<AutoModerationTriggerMetadata> = .Unchanged,
 }
@@ -450,29 +450,29 @@ pub struct bloodcord.BasicGuildMember {
     pub avatar: Option<str>,
     @std.Json(omit_empty) pub avatar_decoration_data: Option<UserAvatarDecoration> = .None,
     pub banner: Option<str>,
-    pub communication_disabled_until: Option<str>,
-    pub flags: i64,
-    pub joined_at: str,
+    pub communication_disabled_until: Option<Timestamp>,
+    pub flags: Flags<GuildMemberFlag>,
+    pub joined_at: Timestamp,
     pub nick: Option<str>,
     pub pending: bool,
-    pub premium_since: Option<str>,
-    pub roles: Vec<Snowflake>,
+    pub premium_since: Option<Timestamp>,
+    pub roles: Vec<RoleId>,
     @std.Json(omit_empty) pub collectibles: Option<UserCollectibles> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.BotAddGuildMember {
     @std.Json(omit_empty) pub nick: str = "",
-    @std.Json(omit_empty) pub roles: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub roles: Vec<RoleId> = [],
     @std.Json(omit_empty) pub mute: Option<bool> = .None,
     @std.Json(omit_empty) pub deaf: Option<bool> = .None,
     pub access_token: str,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<GuildMemberFlag>> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.BotPartnerSdkToken {
-    @std.Json(omit_empty) pub provisional_user_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub provisional_user_id: Option<UserId> = .None,
     pub external_user_id: str,
     @std.Json(omit_empty) pub preferred_global_name: str = "",
 }
@@ -484,41 +484,41 @@ pub struct bloodcord.BotPartnerSdkUnmergeProvisionalAccount {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.BulkAddInviteTargetUsers {
-    pub user_ids: Vec<Snowflake>,
+    pub user_ids: Vec<UserId>,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.BulkBanUsers {
-    @std.Json(omit_empty) pub user_ids: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub user_ids: Vec<UserId> = [],
     @std.Json(omit_empty) pub delete_message_seconds: Option<i64> = .None,
-    @std.Json(omit_empty) pub banned_users: Vec<Snowflake> = [],
-    @std.Json(omit_empty) pub failed_users: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub banned_users: Vec<UserId> = [],
+    @std.Json(omit_empty) pub failed_users: Vec<UserId> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.BulkDeleteMessages {
-    pub messages: Vec<Snowflake>,
+    pub messages: Vec<MessageId>,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.BulkLobbyMember {
-    pub id: Snowflake,
+    pub id: UserId,
     @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<LobbyMemberFlag>> = .None,
     @std.Json(omit_empty) pub additional_name: str = "",
     @std.Json(omit_empty) pub remove_member: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.BulkRemoveInviteTargetUsers {
-    pub user_ids: Vec<Snowflake>,
+    pub user_ids: Vec<UserId>,
 }
 
 @derive(Eq, std.Show)
 pub struct bloodcord.BulkUpdateGuildChannelsBody {
-    pub id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub id: std.FieldPatch<ChannelId> = .Unchanged,
     pub position: std.FieldPatch<i64> = .Unchanged,
-    pub parent_id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub parent_id: std.FieldPatch<ChannelId> = .Unchanged,
     pub lock_permissions: std.FieldPatch<bool> = .Unchanged,
 }
 
@@ -543,25 +543,25 @@ pub struct bloodcord.Button {
     @std.Json(omit_empty) pub disabled: Option<bool> = .None,
     @std.Json(omit_empty) pub emoji: Option<PartialEmoji> = .None,
     @std.Json(omit_empty) pub url: Option<str> = .None,
-    @std.Json(omit_empty) pub sku_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub sku_id: Option<SkuId> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Channel {
-    pub id: Snowflake,
+    pub id: ChannelId,
     pub type: ChannelType,
-    @std.Json(omit_empty) pub last_message_id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
-    @std.Json(omit_empty) pub last_pin_timestamp: Option<str> = .None,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub last_message_id: Option<MessageId> = .None,
+    pub flags: Flags<ChannelFlag> = Flags<ChannelFlag> {},
+    @std.Json(omit_empty) pub last_pin_timestamp: Option<Timestamp> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
     @std.Json(omit_empty) pub name: Option<str> = .None,
-    @std.Json(omit_empty) pub parent_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub parent_id: Option<ChannelId> = .None,
     @std.Json(omit_empty) pub rate_limit_per_user: Option<i64> = .None,
     @std.Json(omit_empty) pub bitrate: Option<i64> = .None,
     @std.Json(omit_empty) pub user_limit: Option<i64> = .None,
     @std.Json(omit_empty) pub rtc_region: Option<str> = .None,
     @std.Json(omit_empty) pub video_quality_mode: Option<VideoQualityMode> = .None,
-    @std.Json(omit_empty) pub permissions: Option<str> = .None,
+    @std.Json(omit_empty) pub permissions: Option<Flags<Permission>> = .None,
     @std.Json(omit_empty) pub topic: Option<str> = .None,
     @std.Json(omit_empty) pub default_auto_archive_duration: Option<ThreadAutoArchiveDuration> = .None,
     @std.Json(omit_empty) pub default_thread_rate_limit_per_user: Option<i64> = .None,
@@ -573,16 +573,17 @@ pub struct bloodcord.Channel {
     @std.Json(omit_empty) pub default_sort_order: Option<ThreadSortOrder> = .None,
     @std.Json(omit_empty) pub default_forum_layout: Option<ForumLayout> = .None,
     @std.Json(omit_empty) pub default_tag_setting: Option<ThreadSearchTagSetting> = .None,
+    @std.Json(omit_empty) pub app_permissions: Option<Flags<Permission>> = .None,
     @std.Json(omit_empty) pub recipients: Vec<User> = [],
     @std.Json(omit_empty) pub icon: Option<str> = .None,
-    @std.Json(omit_empty) pub owner_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub owner_id: Option<UserId> = .None,
     @std.Json(omit_empty) pub managed: Option<bool> = .None,
-    @std.Json(omit_empty) pub application_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub application_id: Option<ApplicationId> = .None,
     @std.Json(omit_empty) pub thread_metadata: Option<ThreadMetadata> = .None,
     @std.Json(omit_empty) pub message_count: Option<i64> = .None,
     @std.Json(omit_empty) pub member_count: Option<i64> = .None,
     @std.Json(omit_empty) pub total_message_sent: Option<i64> = .None,
-    @std.Json(omit_empty) pub applied_tags: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub applied_tags: Vec<ForumTagId> = [],
     @std.Json(omit_empty) pub member: Option<ThreadMember> = .None,
 }
 
@@ -597,7 +598,7 @@ pub struct bloodcord.ChannelEdit {
     pub user_limit: std.FieldPatch<i64> = .Unchanged,
     pub nsfw: std.FieldPatch<bool> = .Unchanged,
     pub rate_limit_per_user: std.FieldPatch<i64> = .Unchanged,
-    pub parent_id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub parent_id: std.FieldPatch<ChannelId> = .Unchanged,
     pub permission_overwrites: std.FieldPatch<Vec<PermissionOverwrite>> = .Unchanged,
     pub rtc_region: std.FieldPatch<str> = .Unchanged,
     pub video_quality_mode: std.FieldPatch<VideoQualityMode> = .Unchanged,
@@ -607,13 +608,13 @@ pub struct bloodcord.ChannelEdit {
     pub default_sort_order: std.FieldPatch<ThreadSortOrder> = .Unchanged,
     pub default_forum_layout: std.FieldPatch<ForumLayout> = .Unchanged,
     pub default_tag_setting: std.FieldPatch<ThreadSearchTagSetting> = .Unchanged,
-    pub flags: std.FieldPatch<i64> = .Unchanged,
+    pub flags: std.FieldPatch<Flags<ChannelFlag>> = .Unchanged,
     pub available_tags: std.FieldPatch<Vec<ForumTag>> = .Unchanged,
     pub archived: std.FieldPatch<bool> = .Unchanged,
     pub locked: std.FieldPatch<bool> = .Unchanged,
     pub invitable: std.FieldPatch<bool> = .Unchanged,
     pub auto_archive_duration: std.FieldPatch<ThreadAutoArchiveDuration> = .Unchanged,
-    pub applied_tags: std.FieldPatch<Vec<Snowflake>> = .Unchanged,
+    pub applied_tags: std.FieldPatch<Vec<ForumTagId>> = .Unchanged,
 }
 
 pub fn ChannelEdit.to_json_str(x: ChannelEdit) -> str {
@@ -651,8 +652,8 @@ pub fn ChannelEdit.to_json_str(x: ChannelEdit) -> str {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ChannelFollower {
-    pub channel_id: Snowflake,
-    pub webhook_id: Snowflake,
+    pub channel_id: ChannelId,
+    pub webhook_id: WebhookId,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -736,7 +737,7 @@ pub struct bloodcord.ConnectedAccount {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ConnectedAccountGuild {
-    pub id: Snowflake,
+    pub id: GuildId,
     pub name: str,
     pub icon: Option<str>,
 }
@@ -760,7 +761,7 @@ pub struct bloodcord.Container {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ContentScanMetadata {
-    pub flags: i64,
+    pub flags: Flags<ContentScanFlag>,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -773,7 +774,7 @@ pub struct bloodcord.CreateApplicationEmoji {
 pub struct bloodcord.CreateGuildEmoji {
     pub name: str,
     pub image: str,
-    @std.Json(omit_empty) pub roles: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub roles: Vec<RoleId> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -812,9 +813,9 @@ pub struct bloodcord.CreateOrJoinLobby {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.CreateStageInstance {
     pub topic: str,
-    pub channel_id: Snowflake,
+    pub channel_id: ChannelId,
     @std.Json(omit_empty) pub privacy_level: Option<StageInstancePrivacyLevel> = .None,
-    @std.Json(omit_empty) pub guild_scheduled_event_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub guild_scheduled_event_id: Option<GuildScheduledEventId> = .None,
     @std.Json(omit_empty) pub send_start_notification: Option<bool> = .None,
 }
 
@@ -843,9 +844,9 @@ pub fn CurrentUserEdit.to_json_str(x: CurrentUserEdit) -> str {
 
 @derive(Eq, std.Show)
 pub struct bloodcord.CurrentVoiceStateEdit {
-    pub request_to_speak_timestamp: std.FieldPatch<str> = .Unchanged,
+    pub request_to_speak_timestamp: std.FieldPatch<Timestamp> = .Unchanged,
     pub suppress: std.FieldPatch<bool> = .Unchanged,
-    pub channel_id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
 }
 
 pub fn CurrentVoiceStateEdit.to_json_str(x: CurrentVoiceStateEdit) -> str {
@@ -876,7 +877,7 @@ pub struct bloodcord.CustomClientThemeShare {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.DefaultReactionEmoji {
-    @std.Json(omit_empty) pub emoji_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub emoji_id: Option<EmojiId> = .None,
     @std.Json(omit_empty) pub emoji_name: Option<str> = .None,
 }
 
@@ -917,7 +918,7 @@ pub fn EditLobby.to_json_str(x: EditLobby) -> str {
 
 @derive(Eq, std.Show)
 pub struct bloodcord.EditLobbyChannelLink {
-    pub channel_id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
 }
 
 pub fn EditLobbyChannelLink.to_json_str(x: EditLobbyChannelLink) -> str {
@@ -930,12 +931,12 @@ pub fn EditLobbyChannelLink.to_json_str(x: EditLobbyChannelLink) -> str {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Embed {
-    @std.Json(omit_empty) pub type: str = "",
+    @std.Json(omit_empty) pub type: Option<EmbedType> = .None,
     @std.Json(omit_empty) pub url: str = "",
     @std.Json(omit_empty) pub title: str = "",
     @std.Json(omit_empty) pub description: str = "",
     @std.Json(omit_empty) pub color: Option<i64> = .None,
-    @std.Json(omit_empty) pub timestamp: str = "",
+    @std.Json(omit_empty) pub timestamp: Option<Timestamp> = .None,
     @std.Json(omit_empty) pub fields: Vec<EmbedField> = [],
     @std.Json(omit_empty) pub author: Option<EmbedAuthor> = .None,
     @std.Json(omit_empty) pub provider: Option<EmbedProvider> = .None,
@@ -944,7 +945,7 @@ pub struct bloodcord.Embed {
     @std.Json(omit_empty) pub video: Option<EmbedVideo> = .None,
     @std.Json(omit_empty) pub audio: Option<EmbedAudio> = .None,
     @std.Json(omit_empty) pub footer: Option<EmbedFooter> = .None,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<EmbedFlag>> = .None,
     @std.Json(omit_empty) pub components: Vec<Component> = [],
 }
 
@@ -988,7 +989,7 @@ pub struct bloodcord.EmbedImage {
     @std.Json(omit_empty) pub placeholder: str = "",
     @std.Json(omit_empty) pub placeholder_version: Option<i64> = .None,
     @std.Json(omit_empty) pub description: str = "",
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<EmbedMediaFlag>> = .None,
     @std.Json(omit_empty) pub is_animated: Option<bool> = .None,
 }
 
@@ -1008,25 +1009,25 @@ pub struct bloodcord.EmbedVideo {
     @std.Json(omit_empty) pub placeholder: str = "",
     @std.Json(omit_empty) pub placeholder_version: Option<i64> = .None,
     @std.Json(omit_empty) pub description: str = "",
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<EmbedMediaFlag>> = .None,
     @std.Json(omit_empty) pub is_animated: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.EmbeddedActivityInstance {
-    pub application_id: Snowflake,
+    pub application_id: ApplicationId,
     pub instance_id: str,
     pub launch_id: str,
     pub location: ActivityLocation,
-    pub users: Vec<Snowflake>,
+    pub users: Vec<UserId>,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Emoji {
-    pub id: Snowflake,
+    pub id: EmojiId,
     pub name: str,
     @std.Json(omit_empty) pub user: Option<User> = .None,
-    @std.Json(omit_empty) pub roles: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub roles: Vec<RoleId> = [],
     @std.Json(omit_empty) pub require_colons: Option<bool> = .None,
     @std.Json(omit_empty) pub managed: Option<bool> = .None,
     @std.Json(omit_empty) pub animated: Option<bool> = .None,
@@ -1035,26 +1036,26 @@ pub struct bloodcord.Emoji {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Entitlement {
-    pub id: Snowflake,
-    pub sku_id: Snowflake,
-    pub application_id: Snowflake,
-    @std.Json(omit_empty) pub user_id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    pub id: EntitlementId,
+    pub sku_id: SkuId,
+    pub application_id: ApplicationId,
+    @std.Json(omit_empty) pub user_id: Option<UserId> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
     pub deleted: bool,
-    pub starts_at: Option<str>,
-    pub ends_at: Option<str>,
+    pub starts_at: Option<Timestamp>,
+    pub ends_at: Option<Timestamp>,
     pub type: EntitlementType,
-    @std.Json(omit_empty) pub fulfilled_at: Option<str> = .None,
+    @std.Json(omit_empty) pub fulfilled_at: Option<Timestamp> = .None,
     @std.Json(omit_empty) pub fulfillment_status: Option<EntitlementFulfillmentStatus> = .None,
     @std.Json(omit_empty) pub consumed: Option<bool> = .None,
-    @std.Json(omit_empty) pub gifter_user_id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub parent_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub gifter_user_id: Option<UserId> = .None,
+    @std.Json(omit_empty) pub parent_id: Option<ChannelId> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.EntitlementCreate {
-    pub sku_id: Snowflake,
-    pub owner_id: Snowflake,
+    pub sku_id: SkuId,
+    pub owner_id: UserId,
     pub owner_type: EntitlementOwnerType,
 }
 
@@ -1081,7 +1082,7 @@ pub struct bloodcord.FileUpload {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.FollowChannel {
-    pub webhook_channel_id: Snowflake,
+    pub webhook_channel_id: ChannelId,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1091,17 +1092,17 @@ pub struct bloodcord.FormField {
     @std.Json(omit_empty) pub description: Option<str> = .None,
     @std.Json(omit_empty) pub required: Option<bool> = .None,
     @std.Json(omit_empty) pub choices: Vec<str> = [],
-    @std.Json(omit_empty) pub response: Option<AnyJson> = .None,
+    @std.Json(omit_empty) pub response: Option<Scalar> = .None,
     @std.Json(omit_empty) pub placeholder: Option<str> = .None,
     @std.Json(omit_empty) pub values: Vec<str> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ForumTag {
-    @std.Json(omit_empty) pub id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub id: Option<ForumTagId> = .None,
     pub name: str,
     @std.Json(omit_empty) pub moderated: Option<bool> = .None,
-    @std.Json(omit_empty) pub emoji_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub emoji_id: Option<EmojiId> = .None,
     @std.Json(omit_empty) pub emoji_name: Option<str> = .None,
 }
 
@@ -1255,7 +1256,7 @@ pub struct bloodcord.GithubWebhook {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Guild {
-    pub id: Snowflake,
+    pub id: GuildId,
     pub name: str,
     pub icon: Option<str>,
     pub description: Option<str>,
@@ -1264,15 +1265,15 @@ pub struct bloodcord.Guild {
     pub discovery_splash: Option<str>,
     pub features: Vec<GuildFeature>,
     pub banner: Option<str>,
-    pub owner_id: Snowflake,
-    pub application_id: Option<Snowflake>,
+    pub owner_id: UserId,
+    pub application_id: Option<ApplicationId>,
     @std.Json(omit_empty) pub r#region: Option<str> = .None,
-    pub afk_channel_id: Option<Snowflake>,
+    pub afk_channel_id: Option<ChannelId>,
     pub afk_timeout: AfkTimeout,
-    pub system_channel_id: Option<Snowflake>,
-    pub system_channel_flags: i64,
+    pub system_channel_id: Option<ChannelId>,
+    pub system_channel_flags: Flags<SystemChannelFlag>,
     @std.Json(omit_empty) pub widget_enabled: Option<bool> = .None,
-    pub widget_channel_id: Option<Snowflake>,
+    pub widget_channel_id: Option<ChannelId>,
     pub verification_level: VerificationLevel,
     pub roles: Vec<Role>,
     pub default_message_notifications: UserNotificationSettings,
@@ -1285,12 +1286,12 @@ pub struct bloodcord.Guild {
     pub vanity_url_code: Option<str>,
     pub premium_tier: PremiumGuildTier,
     @std.Json(omit_empty) pub premium_subscription_count: Option<i64> = .None,
-    pub preferred_locale: str,
-    pub rules_channel_id: Option<Snowflake>,
-    pub safety_alerts_channel_id: Option<Snowflake>,
-    pub public_updates_channel_id: Option<Snowflake>,
+    pub preferred_locale: Locale,
+    pub rules_channel_id: Option<ChannelId>,
+    pub safety_alerts_channel_id: Option<ChannelId>,
+    pub public_updates_channel_id: Option<ChannelId>,
     pub premium_progress_bar_enabled: bool,
-    @std.Json(omit_empty) pub premium_progress_bar_enabled_user_updated_at: Option<str> = .None,
+    @std.Json(omit_empty) pub premium_progress_bar_enabled_user_updated_at: Option<Timestamp> = .None,
     pub nsfw: bool,
     pub nsfw_level: GuildNSFWContentLevel,
     pub emojis: Vec<Emoji>,
@@ -1301,8 +1302,8 @@ pub struct bloodcord.Guild {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GuildApplicationCommandPermissions {
     pub id: Snowflake,
-    pub application_id: Snowflake,
-    pub guild_id: Snowflake,
+    pub application_id: ApplicationId,
+    pub guild_id: GuildId,
     pub permissions: Vec<ApplicationCommandPermission>,
 }
 
@@ -1334,7 +1335,7 @@ pub struct bloodcord.GuildChannelCreate {
     @std.Json(omit_empty) pub user_limit: Option<i64> = .None,
     @std.Json(omit_empty) pub nsfw: Option<bool> = .None,
     @std.Json(omit_empty) pub rate_limit_per_user: Option<i64> = .None,
-    @std.Json(omit_empty) pub parent_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub parent_id: Option<ChannelId> = .None,
     @std.Json(omit_empty) pub permission_overwrites: Vec<PermissionOverwrite> = [],
     @std.Json(omit_empty) pub rtc_region: str = "",
     @std.Json(omit_empty) pub video_quality_mode: Option<VideoQualityMode> = .None,
@@ -1356,19 +1357,19 @@ pub struct bloodcord.GuildEdit {
     pub verification_level: std.FieldPatch<VerificationLevel> = .Unchanged,
     pub default_message_notifications: std.FieldPatch<UserNotificationSettings> = .Unchanged,
     pub explicit_content_filter: std.FieldPatch<GuildExplicitContentFilter> = .Unchanged,
-    pub preferred_locale: std.FieldPatch<str> = .Unchanged,
+    pub preferred_locale: std.FieldPatch<Locale> = .Unchanged,
     pub afk_timeout: std.FieldPatch<AfkTimeout> = .Unchanged,
-    pub afk_channel_id: std.FieldPatch<Snowflake> = .Unchanged,
-    pub system_channel_id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub afk_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    pub system_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
     pub splash: std.FieldPatch<str> = .Unchanged,
     pub banner: std.FieldPatch<str> = .Unchanged,
-    pub system_channel_flags: std.FieldPatch<i64> = .Unchanged,
-    pub features: std.FieldPatch<Vec<str>> = .Unchanged,
+    pub system_channel_flags: std.FieldPatch<Flags<SystemChannelFlag>> = .Unchanged,
+    pub features: std.FieldPatch<Vec<GuildFeature>> = .Unchanged,
     pub discovery_splash: std.FieldPatch<str> = .Unchanged,
     pub home_header: std.FieldPatch<str> = .Unchanged,
-    pub rules_channel_id: std.FieldPatch<Snowflake> = .Unchanged,
-    pub safety_alerts_channel_id: std.FieldPatch<Snowflake> = .Unchanged,
-    pub public_updates_channel_id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub rules_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    pub safety_alerts_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    pub public_updates_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
     pub premium_progress_bar_enabled: std.FieldPatch<bool> = .Unchanged,
 }
 
@@ -1402,7 +1403,7 @@ pub fn GuildEdit.to_json_str(x: GuildEdit) -> str {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GuildHomeSettings {
-    pub guild_id: Snowflake,
+    pub guild_id: GuildId,
     pub enabled: bool,
     @std.Json(omit_empty) pub welcome_message: Option<WelcomeMessage> = .None,
     pub new_member_actions: Vec<NewMemberAction>,
@@ -1411,8 +1412,8 @@ pub struct bloodcord.GuildHomeSettings {
 
 @derive(Eq, std.Show)
 pub struct bloodcord.GuildIncidentActions {
-    pub invites_disabled_until: std.FieldPatch<str> = .Unchanged,
-    pub dms_disabled_until: std.FieldPatch<str> = .Unchanged,
+    pub invites_disabled_until: std.FieldPatch<Timestamp> = .Unchanged,
+    pub dms_disabled_until: std.FieldPatch<Timestamp> = .Unchanged,
 }
 
 pub fn GuildIncidentActions.to_json_str(x: GuildIncidentActions) -> str {
@@ -1426,19 +1427,19 @@ pub fn GuildIncidentActions.to_json_str(x: GuildIncidentActions) -> str {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GuildIncidentsData {
-    pub invites_disabled_until: Option<str>,
-    pub dms_disabled_until: Option<str>,
+    pub invites_disabled_until: Option<Timestamp>,
+    pub dms_disabled_until: Option<Timestamp>,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GuildJoinRequest {
-    pub id: Snowflake,
-    pub created_at: str,
-    pub reviewed_at: Option<str>,
+    pub id: GuildJoinRequestId,
+    pub created_at: Timestamp,
+    pub reviewed_at: Option<Timestamp>,
     pub application_status: Option<GuildJoinRequestApplicationStatus>,
     pub rejection_reason: Option<str>,
-    pub guild_id: Snowflake,
-    pub user_id: Snowflake,
+    pub guild_id: GuildId,
+    pub user_id: UserId,
     @std.Json(omit_empty) pub user: Option<User> = .None,
     @std.Json(omit_empty) pub form_responses: Option<Vec<FormField>> = .None,
     @std.Json(omit_empty) pub actioned_by_user: Option<User> = .None,
@@ -1455,25 +1456,25 @@ pub struct bloodcord.GuildMember {
     pub avatar: Option<str>,
     @std.Json(omit_empty) pub avatar_decoration_data: Option<UserAvatarDecoration> = .None,
     pub banner: Option<str>,
-    pub communication_disabled_until: Option<str>,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
-    @std.Json(omit_empty) pub joined_at: Option<str> = .None,
+    pub communication_disabled_until: Option<Timestamp>,
+    pub flags: Flags<GuildMemberFlag> = Flags<GuildMemberFlag> {},
+    @std.Json(omit_empty) pub joined_at: Option<Timestamp> = .None,
     pub nick: Option<str>,
     @std.Json(omit_empty) pub pending: Option<bool> = .None,
-    pub premium_since: Option<str>,
-    pub roles: Vec<Snowflake>,
+    pub premium_since: Option<Timestamp>,
+    pub roles: Vec<RoleId>,
     @std.Json(omit_empty) pub collectibles: Option<UserCollectibles> = .None,
     @std.Json(omit_empty) pub user: Option<User> = .None,
     @std.Json(omit_empty) pub mute: Option<bool> = .None,
     @std.Json(omit_empty) pub deaf: Option<bool> = .None,
-    @std.Json(omit_empty) pub permissions: Option<str> = .None,
+    @std.Json(omit_empty) pub permissions: Option<Flags<Permission>> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GuildOnboarding {
-    pub guild_id: Snowflake,
+    pub guild_id: GuildId,
     pub prompts: Vec<OnboardingPrompt>,
-    pub default_channel_ids: Vec<Snowflake>,
+    pub default_channel_ids: Vec<ChannelId>,
     pub enabled: bool,
     pub mode: GuildOnboardingMode,
 }
@@ -1482,7 +1483,7 @@ pub struct bloodcord.GuildOnboarding {
 pub struct bloodcord.GuildOnboardingEdit {
     pub prompts: std.FieldPatch<Vec<OnboardingPromptEdit>> = .Unchanged,
     pub enabled: std.FieldPatch<bool> = .Unchanged,
-    pub default_channel_ids: std.FieldPatch<Vec<Snowflake>> = .Unchanged,
+    pub default_channel_ids: std.FieldPatch<Vec<ChannelId>> = .Unchanged,
     pub mode: std.FieldPatch<GuildOnboardingMode> = .Unchanged,
 }
 
@@ -1499,7 +1500,7 @@ pub fn GuildOnboardingEdit.to_json_str(x: GuildOnboardingEdit) -> str {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GuildPreview {
-    pub id: Snowflake,
+    pub id: GuildId,
     pub name: str,
     pub icon: Option<str>,
     pub description: Option<str>,
@@ -1526,16 +1527,16 @@ pub struct bloodcord.GuildPrune {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GuildScheduledEvent {
-    pub id: Snowflake,
-    pub guild_id: Snowflake,
+    pub id: GuildScheduledEventId,
+    pub guild_id: GuildId,
     pub name: str,
     pub description: Option<str>,
-    pub channel_id: Option<Snowflake>,
-    pub creator_id: Option<Snowflake>,
+    pub channel_id: Option<ChannelId>,
+    pub creator_id: Option<UserId>,
     @std.Json(omit_empty) pub creator: Option<User> = .None,
     pub image: Option<str>,
-    pub scheduled_start_time: str,
-    pub scheduled_end_time: Option<str>,
+    pub scheduled_start_time: Timestamp,
+    pub scheduled_end_time: Option<Timestamp>,
     pub status: GuildScheduledEventStatus,
     pub entity_type: GuildScheduledEventEntityType,
     pub entity_id: Option<Snowflake>,
@@ -1552,11 +1553,11 @@ pub struct bloodcord.GuildScheduledEventCreate {
     pub name: str,
     @std.Json(omit_empty) pub description: str = "",
     @std.Json(omit_empty) pub image: str = "",
-    pub scheduled_start_time: str,
-    @std.Json(omit_empty) pub scheduled_end_time: str = "",
+    pub scheduled_start_time: Timestamp,
+    @std.Json(omit_empty) pub scheduled_end_time: Option<Timestamp> = .None,
     pub privacy_level: GuildScheduledEventPrivacyLevel,
     pub entity_type: GuildScheduledEventEntityType,
-    @std.Json(omit_empty) pub channel_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub channel_id: Option<ChannelId> = .None,
     @std.Json(omit_empty) pub recurrence_rule: Option<RecurrenceRule> = .None,
     @std.Json(omit_empty) pub entity_metadata: Option<GuildScheduledEventEntityMetadata> = .None,
 }
@@ -1567,11 +1568,11 @@ pub struct bloodcord.GuildScheduledEventEdit {
     pub name: str = "",
     pub description: std.FieldPatch<str> = .Unchanged,
     pub image: std.FieldPatch<str> = .Unchanged,
-    pub scheduled_start_time: str = "",
-    pub scheduled_end_time: std.FieldPatch<str> = .Unchanged,
+    pub scheduled_start_time: Option<Timestamp> = .None,
+    pub scheduled_end_time: std.FieldPatch<Timestamp> = .Unchanged,
     pub entity_type: std.FieldPatch<GuildScheduledEventEntityType> = .Unchanged,
     pub privacy_level: Option<GuildScheduledEventPrivacyLevel> = .None,
-    pub channel_id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
     pub recurrence_rule: std.FieldPatch<RecurrenceRule> = .Unchanged,
     pub entity_metadata: std.FieldPatch<GuildScheduledEventEntityMetadata> = .Unchanged,
 }
@@ -1583,7 +1584,7 @@ pub fn GuildScheduledEventEdit.to_json_str(x: GuildScheduledEventEdit) -> str {
     if x.name != "" { w.field_str("name", x.name) }
     w.field_patch("description", x.description)
     w.field_patch("image", x.image)
-    if x.scheduled_start_time != "" { w.field_str("scheduled_start_time", x.scheduled_start_time) }
+    w.field_opt("scheduled_start_time", x.scheduled_start_time)
     w.field_patch("scheduled_end_time", x.scheduled_end_time)
     w.field_patch("entity_type", x.entity_type)
     w.field_opt("privacy_level", x.privacy_level)
@@ -1601,25 +1602,25 @@ pub struct bloodcord.GuildScheduledEventEntityMetadata {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GuildScheduledEventException {
-    pub event_id: Snowflake,
-    pub event_exception_id: Snowflake,
-    pub scheduled_start_time: Option<str>,
-    pub scheduled_end_time: Option<str>,
+    pub event_id: GuildScheduledEventId,
+    pub event_exception_id: GuildScheduledEventExceptionId,
+    pub scheduled_start_time: Option<Timestamp>,
+    pub scheduled_end_time: Option<Timestamp>,
     pub is_canceled: bool,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GuildScheduledEventExceptionCreate {
-    @std.Json(omit_empty) pub scheduled_start_time: str = "",
-    @std.Json(omit_empty) pub scheduled_end_time: str = "",
-    pub original_scheduled_start_time: str,
+    @std.Json(omit_empty) pub scheduled_start_time: Option<Timestamp> = .None,
+    @std.Json(omit_empty) pub scheduled_end_time: Option<Timestamp> = .None,
+    pub original_scheduled_start_time: Timestamp,
     @std.Json(omit_empty) pub is_canceled: Option<bool> = .None,
 }
 
 @derive(Eq, std.Show)
 pub struct bloodcord.GuildScheduledEventExceptionEdit {
-    pub scheduled_start_time: std.FieldPatch<str> = .Unchanged,
-    pub scheduled_end_time: std.FieldPatch<str> = .Unchanged,
+    pub scheduled_start_time: std.FieldPatch<Timestamp> = .Unchanged,
+    pub scheduled_end_time: std.FieldPatch<Timestamp> = .Unchanged,
     pub is_canceled: std.FieldPatch<bool> = .Unchanged,
 }
 
@@ -1649,11 +1650,11 @@ pub struct bloodcord.GuildTemplate {
     pub name: str,
     pub description: Option<str>,
     pub usage_count: i64,
-    pub creator_id: Snowflake,
+    pub creator_id: UserId,
     pub creator: Option<User>,
-    pub created_at: str,
-    pub updated_at: str,
-    pub source_guild_id: Snowflake,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+    pub source_guild_id: GuildId,
     pub serialized_source_guild: GuildTemplateSnapshot,
     pub is_dirty: Option<bool>,
 }
@@ -1669,7 +1670,7 @@ pub struct bloodcord.GuildTemplateChannel {
     pub user_limit: i64,
     pub nsfw: bool,
     pub rate_limit_per_user: i64,
-    pub parent_id: Option<Snowflake>,
+    pub parent_id: Option<ChannelId>,
     pub default_auto_archive_duration: Option<ThreadAutoArchiveDuration>,
     pub permission_overwrites: Vec<PermissionOverwrite>,
     pub available_tags: Option<Vec<GuildTemplateChannelTags>>,
@@ -1686,7 +1687,7 @@ pub struct bloodcord.GuildTemplateChannel {
 pub struct bloodcord.GuildTemplateChannelTags {
     pub id: Option<i64>,
     pub name: str,
-    pub emoji_id: Option<Snowflake>,
+    pub emoji_id: Option<EmojiId>,
     pub emoji_name: Option<str>,
     pub moderated: Option<bool>,
 }
@@ -1695,7 +1696,7 @@ pub struct bloodcord.GuildTemplateChannelTags {
 pub struct bloodcord.GuildTemplateRole {
     pub id: i64,
     pub name: str,
-    pub permissions: str,
+    pub permissions: Flags<Permission>,
     pub color: i64,
     pub colors: Option<RoleColors>,
     pub hoist: bool,
@@ -1712,18 +1713,18 @@ pub struct bloodcord.GuildTemplateSnapshot {
     pub verification_level: VerificationLevel,
     pub default_message_notifications: UserNotificationSettings,
     pub explicit_content_filter: GuildExplicitContentFilter,
-    pub preferred_locale: str,
-    pub afk_channel_id: Option<Snowflake>,
+    pub preferred_locale: Locale,
+    pub afk_channel_id: Option<ChannelId>,
     pub afk_timeout: AfkTimeout,
-    pub system_channel_id: Option<Snowflake>,
-    pub system_channel_flags: i64,
+    pub system_channel_id: Option<ChannelId>,
+    pub system_channel_flags: Flags<SystemChannelFlag>,
     pub roles: Vec<GuildTemplateRole>,
     pub channels: Vec<GuildTemplateChannel>,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.GuildWithCounts {
-    pub id: Snowflake,
+    pub id: GuildId,
     pub name: str,
     pub icon: Option<str>,
     pub description: Option<str>,
@@ -1732,15 +1733,15 @@ pub struct bloodcord.GuildWithCounts {
     pub discovery_splash: Option<str>,
     pub features: Vec<GuildFeature>,
     pub banner: Option<str>,
-    pub owner_id: Snowflake,
-    pub application_id: Option<Snowflake>,
+    pub owner_id: UserId,
+    pub application_id: Option<ApplicationId>,
     @std.Json(omit_empty) pub r#region: Option<str> = .None,
-    pub afk_channel_id: Option<Snowflake>,
+    pub afk_channel_id: Option<ChannelId>,
     pub afk_timeout: AfkTimeout,
-    pub system_channel_id: Option<Snowflake>,
-    pub system_channel_flags: i64,
+    pub system_channel_id: Option<ChannelId>,
+    pub system_channel_flags: Flags<SystemChannelFlag>,
     @std.Json(omit_empty) pub widget_enabled: Option<bool> = .None,
-    pub widget_channel_id: Option<Snowflake>,
+    pub widget_channel_id: Option<ChannelId>,
     pub verification_level: VerificationLevel,
     pub roles: Vec<Role>,
     pub default_message_notifications: UserNotificationSettings,
@@ -1753,12 +1754,12 @@ pub struct bloodcord.GuildWithCounts {
     pub vanity_url_code: Option<str>,
     pub premium_tier: PremiumGuildTier,
     @std.Json(omit_empty) pub premium_subscription_count: Option<i64> = .None,
-    pub preferred_locale: str,
-    pub rules_channel_id: Option<Snowflake>,
-    pub safety_alerts_channel_id: Option<Snowflake>,
-    pub public_updates_channel_id: Option<Snowflake>,
+    pub preferred_locale: Locale,
+    pub rules_channel_id: Option<ChannelId>,
+    pub safety_alerts_channel_id: Option<ChannelId>,
+    pub public_updates_channel_id: Option<ChannelId>,
     pub premium_progress_bar_enabled: bool,
-    @std.Json(omit_empty) pub premium_progress_bar_enabled_user_updated_at: Option<str> = .None,
+    @std.Json(omit_empty) pub premium_progress_bar_enabled_user_updated_at: Option<Timestamp> = .None,
     pub nsfw: bool,
     pub nsfw_level: GuildNSFWContentLevel,
     pub emojis: Vec<Emoji>,
@@ -1774,7 +1775,7 @@ pub struct bloodcord.Integration {
     pub name: Option<str>,
     pub account: Account,
     pub enabled: bool,
-    pub id: Snowflake,
+    pub id: IntegrationId,
     @std.Json(omit_empty) pub application: Option<IntegrationApplication> = .None,
     @std.Json(omit_empty) pub scopes: Vec<OAuth2Scope> = [],
     @std.Json(omit_empty) pub user: Option<User> = .None,
@@ -1782,23 +1783,23 @@ pub struct bloodcord.Integration {
     @std.Json(omit_empty) pub expire_behavior: Option<IntegrationExpireBehavior> = .None,
     @std.Json(omit_empty) pub expire_grace_period: Option<IntegrationExpireGracePeriod> = .None,
     @std.Json(omit_empty) pub subscriber_count: Option<i64> = .None,
-    @std.Json(omit_empty) pub synced_at: Option<str> = .None,
-    @std.Json(omit_empty) pub role_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub synced_at: Option<Timestamp> = .None,
+    @std.Json(omit_empty) pub role_id: Option<RoleId> = .None,
     @std.Json(omit_empty) pub syncing: Option<bool> = .None,
     @std.Json(omit_empty) pub enable_emoticons: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.IntegrationApplication {
-    pub id: Snowflake,
+    pub id: ApplicationId,
     pub name: str,
     pub icon: Option<str>,
     pub description: str,
     pub type: Option<ApplicationType>,
     @std.Json(omit_empty) pub cover_image: Option<str> = .None,
-    @std.Json(omit_empty) pub primary_sku_id: Option<Snowflake> = .None,
-    pub flags: i64,
-    pub flags_new: str,
+    @std.Json(omit_empty) pub primary_sku_id: Option<SkuId> = .None,
+    pub flags: Flags<ApplicationFlag>,
+    pub flags_new: Flags<ApplicationFlag>,
     @std.Json(omit_empty) pub conjure_project_id: Option<Snowflake> = .None,
     @std.Json(omit_empty) pub bot: Option<User> = .None,
 }
@@ -1809,23 +1810,23 @@ pub struct bloodcord.Invite {
     pub code: str,
     @std.Json(omit_empty) pub inviter: Option<User> = .None,
     @std.Json(omit_empty) pub max_age: Option<i64> = .None,
-    @std.Json(omit_empty) pub created_at: Option<str> = .None,
-    pub expires_at: Option<str>,
+    @std.Json(omit_empty) pub created_at: Option<Timestamp> = .None,
+    pub expires_at: Option<Timestamp>,
     @std.Json(omit_empty) pub friends_count: Option<i64> = .None,
     pub channel: Option<InviteChannel>,
     @std.Json(omit_empty) pub is_contact: Option<bool> = .None,
     @std.Json(omit_empty) pub uses: Option<i64> = .None,
     @std.Json(omit_empty) pub max_uses: Option<i64> = .None,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    pub flags: Flags<GuildInviteFlag> = Flags<GuildInviteFlag> {},
     @std.Json(omit_empty) pub approximate_member_count: Option<i64> = .None,
     @std.Json(omit_empty) pub guild: Option<InviteGuild> = .None,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
     @std.Json(omit_empty) pub target_type: Option<InviteTargetType> = .None,
     @std.Json(omit_empty) pub target_user: Option<User> = .None,
     @std.Json(omit_empty) pub target_application: Option<InviteApplication> = .None,
     @std.Json(omit_empty) pub guild_scheduled_event: Option<GuildScheduledEvent> = .None,
-    @std.Json(omit_empty) pub target_channel_id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub target_message_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub target_channel_id: Option<ChannelId> = .None,
+    @std.Json(omit_empty) pub target_message_id: Option<MessageId> = .None,
     @std.Json(omit_empty) pub temporary: Option<bool> = .None,
     @std.Json(omit_empty) pub approximate_presence_count: Option<i64> = .None,
     @std.Json(omit_empty) pub is_nickname_changeable: Option<bool> = .None,
@@ -1834,19 +1835,19 @@ pub struct bloodcord.Invite {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.InviteApplication {
-    pub id: Snowflake,
+    pub id: ApplicationId,
     pub name: str,
     pub icon: Option<str>,
     @std.Json(omit_empty) pub description: Option<str> = .None,
     pub type: Option<ApplicationType>,
     @std.Json(omit_empty) pub cover_image: Option<str> = .None,
-    @std.Json(omit_empty) pub primary_sku_id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
-    @std.Json(omit_empty) pub flags_new: Option<str> = .None,
+    @std.Json(omit_empty) pub primary_sku_id: Option<SkuId> = .None,
+    pub flags: Flags<ApplicationFlag> = Flags<ApplicationFlag> {},
+    @std.Json(omit_empty) pub flags_new: Option<Flags<ApplicationFlag>> = .None,
     @std.Json(omit_empty) pub conjure_project_id: Option<Snowflake> = .None,
     @std.Json(omit_empty) pub bot: Option<User> = .None,
     @std.Json(omit_empty) pub slug: Option<str> = .None,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
     @std.Json(omit_empty) pub rpc_origins: Vec<str> = [],
     @std.Json(omit_empty) pub bot_public: Option<bool> = .None,
     @std.Json(omit_empty) pub bot_require_code_grant: Option<bool> = .None,
@@ -1862,7 +1863,7 @@ pub struct bloodcord.InviteApplication {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.InviteChannel {
-    pub id: Snowflake,
+    pub id: ChannelId,
     pub type: ChannelType,
     pub name: Option<str>,
     @std.Json(omit_empty) pub icon: Option<str> = .None,
@@ -1872,7 +1873,7 @@ pub struct bloodcord.InviteChannel {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.InviteChannelRecipient {
-    pub id: Snowflake,
+    pub id: UserId,
     pub username: str,
     pub avatar: Option<str>,
 }
@@ -1883,16 +1884,16 @@ pub struct bloodcord.InviteCreate {
     @std.Json(omit_empty) pub temporary: Option<bool> = .None,
     @std.Json(omit_empty) pub max_uses: Option<i64> = .None,
     @std.Json(omit_empty) pub unique: Option<bool> = .None,
-    @std.Json(omit_empty) pub target_user_id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub target_application_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub target_user_id: Option<UserId> = .None,
+    @std.Json(omit_empty) pub target_application_id: Option<ApplicationId> = .None,
     @std.Json(omit_empty) pub target_type: Option<InviteTargetType> = .None,
-    @std.Json(omit_empty) pub role_ids: Vec<Snowflake> = [],
-    @std.Json(omit_empty) pub target_user_ids: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub role_ids: Vec<RoleId> = [],
+    @std.Json(omit_empty) pub target_user_ids: Vec<UserId> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.InviteGuild {
-    pub id: Snowflake,
+    pub id: GuildId,
     pub name: str,
     pub splash: Option<str>,
     pub banner: Option<str>,
@@ -1908,14 +1909,14 @@ pub struct bloodcord.InviteGuild {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.InviteGuildRole {
-    pub id: Snowflake,
+    pub id: RoleId,
     pub name: str,
     pub position: i64,
     pub color: i64,
     pub colors: RoleColors,
     pub icon: Option<str>,
     pub unicode_emoji: Option<str>,
-    @std.Json(omit_empty) pub permissions: Option<str> = .None,
+    @std.Json(omit_empty) pub permissions: Option<Flags<Permission>> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1939,12 +1940,12 @@ pub struct bloodcord.ListGuildSoundboardSounds {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Lobby {
-    pub id: Snowflake,
-    pub application_id: Snowflake,
+    pub id: LobbyId,
+    pub application_id: ApplicationId,
     pub metadata: Option<Map<str, str>>,
     pub members: Vec<LobbyMember>,
     @std.Json(omit_empty) pub linked_channel: Option<Channel> = .None,
-    pub flags: i64,
+    @std.Json(omit_empty) pub flags: Option<i64> = .None,
     @std.Json(omit_empty) pub override_event_webhooks_url: Option<str> = .None,
 }
 
@@ -1955,25 +1956,25 @@ pub struct bloodcord.LobbyGuildInvite {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.LobbyMember {
-    pub id: Snowflake,
+    pub id: UserId,
     @std.Json(omit_empty) pub metadata: Option<Map<str, str>> = .None,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<LobbyMemberFlag>> = .None,
     @std.Json(omit_empty) pub additional_name: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.LobbyMessage {
-    pub id: Snowflake,
+    pub id: MessageId,
     pub type: MessageType,
     pub content: str,
-    pub lobby_id: Snowflake,
-    pub channel_id: Snowflake,
+    pub lobby_id: LobbyId,
+    pub channel_id: ChannelId,
     pub author: User,
     @std.Json(omit_empty) pub lobby_member: Option<MessageLobbyMember> = .None,
     @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
     @std.Json(omit_empty) pub moderation_metadata: Map<str, str> = Map.new<str, str>(),
-    pub flags: i64,
-    @std.Json(omit_empty) pub application_id: Option<Snowflake> = .None,
+    pub flags: Flags<MessageFlag>,
+    @std.Json(omit_empty) pub application_id: Option<ApplicationId> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1981,9 +1982,9 @@ pub struct bloodcord.LobbyMessageCreate {
     @std.Json(omit_empty) pub content: str = "",
     @std.Json(omit_empty) pub embeds: Vec<Embed> = [],
     @std.Json(omit_empty) pub allowed_mentions: Option<AllowedMentions> = .None,
-    @std.Json(omit_empty) pub sticker_ids: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub sticker_ids: Vec<StickerId> = [],
     @std.Json(omit_empty) pub components: Vec<Component> = [],
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<MessageFlag>> = .None,
     @std.Json(omit_empty) pub attachments: Vec<AttachmentEdit> = [],
     @std.Json(omit_empty) pub poll: Option<PollCreate> = .None,
     @std.Json(omit_empty) pub shared_client_theme: Option<CustomClientThemeShare> = .None,
@@ -2038,17 +2039,17 @@ pub struct bloodcord.Message {
     pub type: MessageType,
     pub content: str,
     pub mentions: Vec<User>,
-    pub mention_roles: Vec<Snowflake>,
+    pub mention_roles: Vec<RoleId>,
     pub attachments: Vec<Attachment>,
     pub embeds: Vec<Embed>,
-    pub timestamp: str,
-    pub edited_timestamp: Option<str>,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    pub timestamp: Timestamp,
+    pub edited_timestamp: Option<Timestamp>,
+    pub flags: Flags<MessageFlag> = Flags<MessageFlag> {},
     @std.Json(omit_empty) pub components: Vec<Component> = [],
     @std.Json(omit_empty) pub stickers: Vec<Sticker> = [],
     @std.Json(omit_empty) pub sticker_items: Vec<StickerItem> = [],
-    pub id: Snowflake,
-    pub channel_id: Snowflake,
+    pub id: MessageId,
+    pub channel_id: ChannelId,
     pub author: User,
     pub pinned: bool,
     pub mention_everyone: bool,
@@ -2056,10 +2057,10 @@ pub struct bloodcord.Message {
     @std.Json(omit_empty) pub call: Option<MessageCall> = .None,
     @std.Json(omit_empty) pub activity: Option<MessageActivity> = .None,
     @std.Json(omit_empty) pub application: Option<PartialApplication> = .None,
-    @std.Json(omit_empty) pub application_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub application_id: Option<ApplicationId> = .None,
     @std.Json(omit_empty) pub interaction: Option<MessageInteraction> = .None,
-    @std.Json(omit_empty) pub nonce: Option<AnyJson> = .None,
-    @std.Json(omit_empty) pub webhook_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub nonce: Option<Scalar> = .None,
+    @std.Json(omit_empty) pub webhook_id: Option<WebhookId> = .None,
     @std.Json(omit_empty) pub message_reference: Option<MessageReference> = .None,
     @std.Json(omit_empty) pub thread: Option<Channel> = .None,
     @std.Json(omit_empty) pub mention_channels: Vec<MessageMentionChannel> = [],
@@ -2079,7 +2080,7 @@ pub struct bloodcord.Message {
     @std.Json(omit_empty) pub restriction_count: Option<i64> = .None,
     @std.Json(omit_empty) pub author_restriction_count: Option<i64> = .None,
     @std.Json(omit_empty) pub source_author_restriction_count: Option<i64> = .None,
-    @std.Json(omit_empty) pub forward_source_author_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub forward_source_author_id: Option<UserId> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2090,8 +2091,8 @@ pub struct bloodcord.MessageActivity {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.MessageCall {
-    @std.Json(omit_empty) pub ended_timestamp: Option<str> = .None,
-    pub participants: Vec<Snowflake>,
+    @std.Json(omit_empty) pub ended_timestamp: Option<Timestamp> = .None,
+    pub participants: Vec<UserId>,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2099,9 +2100,9 @@ pub struct bloodcord.MessageCreate {
     @std.Json(omit_empty) pub content: str = "",
     @std.Json(omit_empty) pub embeds: Vec<Embed> = [],
     @std.Json(omit_empty) pub allowed_mentions: Option<AllowedMentions> = .None,
-    @std.Json(omit_empty) pub sticker_ids: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub sticker_ids: Vec<StickerId> = [],
     @std.Json(omit_empty) pub components: Vec<Component> = [],
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<MessageFlag>> = .None,
     @std.Json(omit_empty) pub attachments: Vec<AttachmentEdit> = [],
     @std.Json(omit_empty) pub poll: Option<PollCreate> = .None,
     @std.Json(omit_empty) pub shared_client_theme: Option<CustomClientThemeShare> = .None,
@@ -2115,9 +2116,9 @@ pub struct bloodcord.MessageCreate {
 pub struct bloodcord.MessageEdit {
     pub content: std.FieldPatch<str> = .Unchanged,
     pub embeds: std.FieldPatch<Vec<Embed>> = .Unchanged,
-    pub flags: std.FieldPatch<i64> = .Unchanged,
+    pub flags: std.FieldPatch<Flags<MessageFlag>> = .Unchanged,
     pub allowed_mentions: std.FieldPatch<AllowedMentions> = .Unchanged,
-    pub sticker_ids: std.FieldPatch<Vec<Snowflake>> = .Unchanged,
+    pub sticker_ids: std.FieldPatch<Vec<StickerId>> = .Unchanged,
     pub components: std.FieldPatch<Vec<Component>> = .Unchanged,
     pub attachments: std.FieldPatch<Vec<AttachmentEdit>> = .Unchanged,
     pub poll: std.FieldPatch<PollCreate> = .Unchanged,
@@ -2140,7 +2141,7 @@ pub fn MessageEdit.to_json_str(x: MessageEdit) -> str {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.MessageInteraction {
-    pub id: Snowflake,
+    pub id: InteractionId,
     pub type: InteractionType,
     pub name: str,
     @std.Json(omit_empty) pub user: Option<User> = .None,
@@ -2149,14 +2150,14 @@ pub struct bloodcord.MessageInteraction {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.MessageInteractionMetadata {
-    pub id: Snowflake,
+    pub id: InteractionId,
     pub type: InteractionType,
     @std.Json(omit_empty) pub user: Option<User> = .None,
     pub authorizing_integration_owners: Map<str, Snowflake>,
-    @std.Json(omit_empty) pub original_response_message_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub original_response_message_id: Option<MessageId> = .None,
     @std.Json(omit_empty) pub target_user: Option<User> = .None,
-    @std.Json(omit_empty) pub target_message_id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub interacted_message_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub target_message_id: Option<MessageId> = .None,
+    @std.Json(omit_empty) pub interacted_message_id: Option<MessageId> = .None,
     @std.Json(omit_empty) pub triggering_interaction_metadata: Option<MessageInteractionMetadata> = .None,
 }
 
@@ -2167,10 +2168,10 @@ pub struct bloodcord.MessageLobbyMember {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.MessageMentionChannel {
-    pub id: Snowflake,
+    pub id: ChannelId,
     pub name: str,
     pub type: ChannelType,
-    pub guild_id: Snowflake,
+    pub guild_id: GuildId,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2192,9 +2193,9 @@ pub struct bloodcord.MessageReactionCountDetails {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.MessageReference {
     @std.Json(omit_empty) pub type: Option<MessageReferenceType> = .None,
-    @std.Json(omit_empty) pub channel_id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub message_id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub channel_id: Option<ChannelId> = .None,
+    @std.Json(omit_empty) pub message_id: Option<MessageId> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
     @std.Json(omit_empty) pub fail_if_not_exists: Option<bool> = .None,
 }
 
@@ -2216,12 +2217,12 @@ pub struct bloodcord.MinimalContentMessage {
     pub type: MessageType,
     pub content: str,
     pub mentions: Vec<User>,
-    pub mention_roles: Vec<Snowflake>,
+    pub mention_roles: Vec<RoleId>,
     pub attachments: Vec<Attachment>,
     pub embeds: Vec<Embed>,
-    pub timestamp: str,
-    pub edited_timestamp: Option<str>,
-    pub flags: i64,
+    pub timestamp: Timestamp,
+    pub edited_timestamp: Option<Timestamp>,
+    pub flags: Flags<MessageFlag>,
     pub components: Vec<Component>,
     @std.Json(omit_empty) pub stickers: Vec<Sticker> = [],
     @std.Json(omit_empty) pub sticker_items: Vec<StickerItem> = [],
@@ -2236,12 +2237,12 @@ pub struct bloodcord.Modal {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.MyGuild {
-    pub id: Snowflake,
+    pub id: GuildId,
     pub name: str,
     pub icon: Option<str>,
     pub banner: Option<str>,
     pub owner: bool,
-    pub permissions: str,
+    pub permissions: Flags<Permission>,
     pub features: Vec<GuildFeature>,
     @std.Json(omit_empty) pub approximate_member_count: Option<i64> = .None,
     @std.Json(omit_empty) pub approximate_presence_count: Option<i64> = .None,
@@ -2249,7 +2250,7 @@ pub struct bloodcord.MyGuild {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.NewMemberAction {
-    pub channel_id: Snowflake,
+    pub channel_id: ChannelId,
     pub action_type: NewMemberActionType,
     pub title: str,
     pub description: str,
@@ -2260,7 +2261,7 @@ pub struct bloodcord.NewMemberAction {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.OAuth2GetAuthorization {
     pub application: Application,
-    pub expires: str,
+    pub expires: Timestamp,
     pub scopes: Vec<OAuth2Scope>,
     @std.Json(omit_empty) pub user: Option<User> = .None,
 }
@@ -2293,7 +2294,7 @@ pub struct bloodcord.OAuth2Key {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.OnboardingPrompt {
-    pub id: Snowflake,
+    pub id: OnboardingPromptId,
     pub title: str,
     pub options: Vec<OnboardingPromptOption>,
     pub single_select: bool,
@@ -2310,29 +2311,29 @@ pub struct bloodcord.OnboardingPromptEdit {
     @std.Json(omit_empty) pub required: Option<bool> = .None,
     @std.Json(omit_empty) pub in_onboarding: Option<bool> = .None,
     @std.Json(omit_empty) pub type: Option<OnboardingPromptType> = .None,
-    pub id: Snowflake,
+    pub id: OnboardingPromptId,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.OnboardingPromptOption {
-    pub id: Snowflake,
+    pub id: OnboardingPromptOptionId,
     pub title: str,
     pub description: str,
     pub emoji: PartialEmoji,
-    pub role_ids: Vec<Snowflake>,
-    pub channel_ids: Vec<Snowflake>,
+    pub role_ids: Vec<RoleId>,
+    pub channel_ids: Vec<ChannelId>,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.OnboardingPromptOptionEdit {
-    @std.Json(omit_empty) pub id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub id: Option<OnboardingPromptOptionId> = .None,
     pub title: str,
     @std.Json(omit_empty) pub description: str = "",
-    @std.Json(omit_empty) pub emoji_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub emoji_id: Option<EmojiId> = .None,
     @std.Json(omit_empty) pub emoji_name: str = "",
     @std.Json(omit_empty) pub emoji_animated: Option<bool> = .None,
-    @std.Json(omit_empty) pub role_ids: Vec<Snowflake> = [],
-    @std.Json(omit_empty) pub channel_ids: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub role_ids: Vec<RoleId> = [],
+    @std.Json(omit_empty) pub channel_ids: Vec<ChannelId> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2350,38 +2351,38 @@ pub struct bloodcord.OverflowMenuGroup {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.PartialApplication {
-    pub id: Snowflake,
+    pub id: ApplicationId,
     pub name: str,
     pub icon: Option<str>,
     pub description: str,
     pub type: Option<ApplicationType>,
     @std.Json(omit_empty) pub cover_image: Option<str> = .None,
-    @std.Json(omit_empty) pub primary_sku_id: Option<Snowflake> = .None,
-    pub flags: i64,
-    pub flags_new: str,
+    @std.Json(omit_empty) pub primary_sku_id: Option<SkuId> = .None,
+    pub flags: Flags<ApplicationFlag>,
+    pub flags_new: Flags<ApplicationFlag>,
     @std.Json(omit_empty) pub conjure_project_id: Option<Snowflake> = .None,
     @std.Json(omit_empty) pub bot: Option<User> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.PartialEmoji {
-    @std.Json(omit_empty) pub id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub id: Option<EmojiId> = .None,
     @std.Json(omit_empty) pub name: Option<str> = .None,
     @std.Json(omit_empty) pub animated: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.PartialIntegration {
-    pub id: Snowflake,
+    pub id: IntegrationId,
     pub type: IntegrationType,
     pub name: Option<str>,
     pub account: Account,
-    @std.Json(omit_empty) pub application_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub application_id: Option<ApplicationId> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.PartnerSdkToken {
-    pub client_id: Snowflake,
+    pub client_id: ApplicationId,
     @std.Json(omit_empty) pub client_secret: str = "",
     pub external_auth_token: str,
     pub external_auth_type: ApplicationIdentityProviderAuthType,
@@ -2389,7 +2390,7 @@ pub struct bloodcord.PartnerSdkToken {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.PartnerSdkUnmergeProvisionalAccount {
-    pub client_id: Snowflake,
+    pub client_id: ApplicationId,
     @std.Json(omit_empty) pub client_secret: str = "",
     pub external_auth_token: str,
     pub external_auth_type: ApplicationIdentityProviderAuthType,
@@ -2399,18 +2400,18 @@ pub struct bloodcord.PartnerSdkUnmergeProvisionalAccount {
 pub struct bloodcord.PermissionOverwrite {
     pub id: Snowflake,
     @std.Json(omit_empty) pub type: Option<PermissionOverwriteType> = .None,
-    @std.Json(omit_empty) pub allow: str = "",
-    @std.Json(omit_empty) pub deny: str = "",
+    pub allow: Flags<Permission> = Flags<Permission> {},
+    pub deny: Flags<Permission> = Flags<Permission> {},
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Permissions {
-    pub permissions: str,
+    pub permissions: Flags<Permission>,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.PinnedMessage {
-    pub pinned_at: str,
+    pub pinned_at: Timestamp,
     pub message: Message,
 }
 
@@ -2424,7 +2425,7 @@ pub struct bloodcord.PinnedMessages {
 pub struct bloodcord.Poll {
     pub question: PollMedia,
     pub answers: Vec<PollAnswer>,
-    @std.Json(omit_empty) pub expiry: Option<str> = .None,
+    @std.Json(omit_empty) pub expiry: Option<Timestamp> = .None,
     pub allow_multiselect: bool,
     pub layout_type: PollLayoutType,
     @std.Json(omit_empty) pub results: Option<PollResults> = .None,
@@ -2493,7 +2494,7 @@ pub struct bloodcord.PrimaryProfileData {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.PrivateChannelCreate {
-    @std.Json(omit_empty) pub recipient_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub recipient_id: Option<UserId> = .None,
     @std.Json(omit_empty) pub access_tokens: Vec<str> = [],
     @std.Json(omit_empty) pub nicks: Map<str, Option<str>> = Map.new<str, Option<str>>(),
 }
@@ -2518,14 +2519,14 @@ pub struct bloodcord.ProvisionalToken {
     pub id_token: str,
     @std.Json(omit_empty) pub refresh_token: Option<str> = .None,
     @std.Json(omit_empty) pub scopes: Option<Vec<str>> = .None,
-    @std.Json(omit_empty) pub expires_at_s: Option<i64> = .None,
+    @std.Json(omit_empty) pub expires_at_s: Option<UnixSeconds> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.PruneGuild {
     @std.Json(omit_empty) pub days: Option<i64> = .None,
     @std.Json(omit_empty) pub compute_prune_count: Option<bool> = .None,
-    @std.Json(omit_empty) pub include_roles: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub include_roles: Vec<RoleId> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2553,8 +2554,8 @@ pub struct bloodcord.RadioGroupOption {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.RecurrenceRule {
-    pub start: str,
-    @std.Json(omit_empty) pub end: Option<str> = .None,
+    pub start: Timestamp,
+    @std.Json(omit_empty) pub end: Option<Timestamp> = .None,
     pub frequency: RecurrenceRuleFrequency,
     @std.Json(omit_empty) pub interval: Option<i64> = .None,
     @std.Json(omit_empty) pub by_weekday: Option<Vec<RecurrenceRuleWeekday>> = .None,
@@ -2581,7 +2582,7 @@ pub struct bloodcord.ResolvedObjects {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ResourceChannel {
-    pub channel_id: Snowflake,
+    pub channel_id: ChannelId,
     pub title: str,
     @std.Json(omit_empty) pub emoji: Option<PartialEmoji> = .None,
     @std.Json(omit_empty) pub icon: Option<str> = .None,
@@ -2590,9 +2591,9 @@ pub struct bloodcord.ResourceChannel {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Role {
-    pub id: Snowflake,
+    pub id: RoleId,
     pub name: str,
-    pub permissions: str,
+    pub permissions: Flags<Permission>,
     pub position: i64,
     pub color: i64,
     pub colors: RoleColors,
@@ -2602,7 +2603,7 @@ pub struct bloodcord.Role {
     pub icon: Option<str>,
     pub unicode_emoji: Option<str>,
     @std.Json(omit_empty) pub tags: Option<RoleTags> = .None,
-    pub flags: i64,
+    pub flags: Flags<RoleFlag>,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2615,7 +2616,7 @@ pub struct bloodcord.RoleColors {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.RoleCreate {
     @std.Json(omit_empty) pub name: str = "",
-    @std.Json(omit_empty) pub permissions: Option<i64> = .None,
+    @std.Json(omit_empty) pub permissions: Option<Flags<Permission>> = .None,
     @std.Json(omit_empty) pub color: Option<i64> = .None,
     @std.Json(omit_empty) pub colors: Option<RoleColors> = .None,
     @std.Json(omit_empty) pub hoist: Option<bool> = .None,
@@ -2627,7 +2628,7 @@ pub struct bloodcord.RoleCreate {
 @derive(Eq, std.Show)
 pub struct bloodcord.RoleEdit {
     pub name: std.FieldPatch<str> = .Unchanged,
-    pub permissions: std.FieldPatch<i64> = .Unchanged,
+    pub permissions: std.FieldPatch<Flags<Permission>> = .Unchanged,
     pub color: std.FieldPatch<i64> = .Unchanged,
     pub colors: std.FieldPatch<RoleColors> = .Unchanged,
     pub hoist: std.FieldPatch<bool> = .Unchanged,
@@ -2653,7 +2654,7 @@ pub fn RoleEdit.to_json_str(x: RoleEdit) -> str {
 
 @derive(Eq, std.Show)
 pub struct bloodcord.RolePosition {
-    pub id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub id: std.FieldPatch<RoleId> = .Unchanged,
     pub position: std.FieldPatch<i64> = .Unchanged,
 }
 
@@ -2682,8 +2683,8 @@ pub struct bloodcord.RoleSelect {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.RoleTags {
     pub premium_subscriber: NullFlag = NullFlag { is_set: false },
-    @std.Json(omit_empty) pub bot_id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub integration_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub bot_id: Option<ApplicationId> = .None,
+    @std.Json(omit_empty) pub integration_id: Option<IntegrationId> = .None,
     @std.Json(omit_empty) pub subscription_listing_id: Option<Snowflake> = .None,
     pub available_for_purchase: NullFlag = NullFlag { is_set: false },
     pub guild_connections: NullFlag = NullFlag { is_set: false },
@@ -2691,9 +2692,9 @@ pub struct bloodcord.RoleTags {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ScheduledEventUser {
-    pub guild_scheduled_event_id: Snowflake,
-    @std.Json(omit_empty) pub guild_scheduled_event_exception_id: Option<Snowflake> = .None,
-    pub user_id: Snowflake,
+    pub guild_scheduled_event_id: GuildScheduledEventId,
+    @std.Json(omit_empty) pub guild_scheduled_event_exception_id: Option<GuildScheduledEventExceptionId> = .None,
+    pub user_id: UserId,
     @std.Json(omit_empty) pub user: Option<User> = .None,
     @std.Json(omit_empty) pub member: Option<GuildMember> = .None,
     pub response: GuildScheduledEventUserResponse,
@@ -2747,8 +2748,8 @@ pub struct bloodcord.SessionStartLimit {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.SetChannelPermissionOverwrite {
     @std.Json(omit_empty) pub type: Option<PermissionOverwriteType> = .None,
-    @std.Json(omit_empty) pub allow: str = "",
-    @std.Json(omit_empty) pub deny: str = "",
+    @std.Json(omit_empty) pub allow: Option<Flags<Permission>> = .None,
+    @std.Json(omit_empty) pub deny: Option<Flags<Permission>> = .None,
 }
 
 @derive(Eq, std.Show)
@@ -2766,12 +2767,12 @@ pub fn SetGuildApplicationCommandPermissions.to_json_str(x: SetGuildApplicationC
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Sku {
-    pub id: Snowflake,
+    pub id: SkuId,
     pub type: SkuType,
-    pub application_id: Snowflake,
+    pub application_id: ApplicationId,
     pub name: str,
     pub slug: str,
-    pub flags: i64,
+    pub flags: Flags<SkuFlag>,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2792,11 +2793,11 @@ pub struct bloodcord.SlackWebhook {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.SoundboardSound {
     pub name: str,
-    pub sound_id: Snowflake,
+    pub sound_id: SoundboardSoundId,
     pub volume: f64,
-    pub emoji_id: Option<Snowflake>,
+    pub emoji_id: Option<EmojiId>,
     pub emoji_name: Option<str>,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
     pub available: bool,
     @std.Json(omit_empty) pub user: Option<User> = .None,
 }
@@ -2805,7 +2806,7 @@ pub struct bloodcord.SoundboardSound {
 pub struct bloodcord.SoundboardSoundCreate {
     pub name: str,
     @std.Json(omit_empty) pub volume: Option<f64> = .None,
-    @std.Json(omit_empty) pub emoji_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub emoji_id: Option<EmojiId> = .None,
     @std.Json(omit_empty) pub emoji_name: str = "",
     pub sound: str,
 }
@@ -2814,7 +2815,7 @@ pub struct bloodcord.SoundboardSoundCreate {
 pub struct bloodcord.SoundboardSoundEdit {
     pub name: str = "",
     pub volume: std.FieldPatch<f64> = .Unchanged,
-    pub emoji_id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub emoji_id: std.FieldPatch<EmojiId> = .Unchanged,
     pub emoji_name: std.FieldPatch<str> = .Unchanged,
 }
 
@@ -2831,51 +2832,51 @@ pub fn SoundboardSoundEdit.to_json_str(x: SoundboardSoundEdit) -> str {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.SoundboardSoundSend {
-    pub sound_id: Snowflake,
-    @std.Json(omit_empty) pub source_guild_id: Option<Snowflake> = .None,
+    pub sound_id: SoundboardSoundId,
+    @std.Json(omit_empty) pub source_guild_id: Option<GuildId> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.StageInstance {
-    pub guild_id: Snowflake,
-    pub channel_id: Snowflake,
+    pub guild_id: GuildId,
+    pub channel_id: ChannelId,
     pub topic: str,
     pub privacy_level: StageInstancePrivacyLevel,
-    pub id: Snowflake,
+    pub id: StageInstanceId,
     pub discoverable_disabled: bool,
-    pub guild_scheduled_event_id: Option<Snowflake>,
+    pub guild_scheduled_event_id: Option<GuildScheduledEventId>,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Sticker {
-    pub id: Snowflake,
+    pub id: StickerId,
     pub name: str,
     pub tags: str,
     pub type: StickerType,
     pub format_type: Option<StickerFormatType>,
     pub description: Option<str>,
     @std.Json(omit_empty) pub available: Option<bool> = .None,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
     @std.Json(omit_empty) pub user: Option<User> = .None,
-    @std.Json(omit_empty) pub pack_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub pack_id: Option<StickerPackId> = .None,
     @std.Json(omit_empty) pub sort_value: Option<i64> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.StickerItem {
-    pub id: Snowflake,
+    pub id: StickerId,
     pub name: str,
     pub format_type: StickerFormatType,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.StickerPack {
-    pub id: Snowflake,
-    pub sku_id: Snowflake,
+    pub id: StickerPackId,
+    pub sku_id: SkuId,
     pub name: str,
     pub description: Option<str>,
     pub stickers: Vec<Sticker>,
-    @std.Json(omit_empty) pub cover_sticker_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub cover_sticker_id: Option<StickerId> = .None,
     @std.Json(omit_empty) pub banner_asset_id: Option<Snowflake> = .None,
 }
 
@@ -2899,15 +2900,15 @@ pub struct bloodcord.StringSelect {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Subscription {
-    pub id: Snowflake,
-    pub user_id: Snowflake,
-    pub sku_ids: Vec<Snowflake>,
-    pub renewal_sku_ids: Option<Vec<Snowflake>>,
-    pub entitlement_ids: Vec<Snowflake>,
-    pub current_period_start: str,
-    pub current_period_end: str,
+    pub id: SubscriptionId,
+    pub user_id: UserId,
+    pub sku_ids: Vec<SkuId>,
+    pub renewal_sku_ids: Option<Vec<SkuId>>,
+    pub entitlement_ids: Vec<EntitlementId>,
+    pub current_period_start: Timestamp,
+    pub current_period_end: Timestamp,
     pub status: SubscriptionStatus,
-    pub canceled_at: Option<str>,
+    pub canceled_at: Option<Timestamp>,
     @std.Json(omit_empty) pub country: Option<str> = .None,
 }
 
@@ -2916,24 +2917,24 @@ pub struct bloodcord.TargetUsersJobStatus {
     pub status: TargetUsersJobState,
     pub total_users: i64,
     pub processed_users: i64,
-    pub created_at: Option<str>,
-    pub completed_at: Option<str>,
+    pub created_at: Option<Timestamp>,
+    pub completed_at: Option<Timestamp>,
     pub error_message: Option<str>,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Team {
-    pub id: Snowflake,
+    pub id: TeamId,
     pub icon: Option<str>,
     pub name: str,
-    pub owner_user_id: Snowflake,
+    pub owner_user_id: UserId,
     pub members: Vec<TeamMember>,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.TeamMember {
     pub user: User,
-    pub team_id: Snowflake,
+    pub team_id: TeamId,
     pub membership_state: TeamMembershipState,
     pub role: TeamMemberRole,
     pub permissions: Vec<str>,
@@ -2965,7 +2966,7 @@ pub struct bloodcord.ThreadCreate {
     pub name: str,
     @std.Json(omit_empty) pub auto_archive_duration: Option<ThreadAutoArchiveDuration> = .None,
     @std.Json(omit_empty) pub rate_limit_per_user: Option<i64> = .None,
-    @std.Json(omit_empty) pub applied_tags: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub applied_tags: Vec<ForumTagId> = [],
     @std.Json(omit_empty) pub message: Option<MessageCreate> = .None,
     @std.Json(omit_empty) pub type: Option<ChannelType> = .None,
     @std.Json(omit_empty) pub invitable: Option<bool> = .None,
@@ -2980,9 +2981,9 @@ pub struct bloodcord.ThreadFromMessageCreate {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ThreadMember {
-    @std.Json(omit_empty) pub id: Option<Snowflake> = .None,
-    @std.Json(omit_empty) pub user_id: Option<Snowflake> = .None,
-    pub join_timestamp: str,
+    @std.Json(omit_empty) pub id: Option<ChannelId> = .None,
+    @std.Json(omit_empty) pub user_id: Option<UserId> = .None,
+    pub join_timestamp: Timestamp,
     pub flags: i64,
     @std.Json(omit_empty) pub member: Option<GuildMember> = .None,
     @std.Json(omit_empty) pub presence: Option<PresenceUpdateEvent> = .None,
@@ -2991,10 +2992,10 @@ pub struct bloodcord.ThreadMember {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.ThreadMetadata {
     pub archived: bool,
-    pub archive_timestamp: Option<str>,
+    pub archive_timestamp: Option<Timestamp>,
     pub auto_archive_duration: ThreadAutoArchiveDuration,
     pub locked: bool,
-    @std.Json(omit_empty) pub create_timestamp: Option<str> = .None,
+    @std.Json(omit_empty) pub create_timestamp: Option<Timestamp> = .None,
     @std.Json(omit_empty) pub invitable: Option<bool> = .None,
 }
 
@@ -3035,7 +3036,7 @@ pub struct bloodcord.UnbanUserFromGuild {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.UnfurledMedia {
-    @std.Json(omit_empty) pub id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub id: Option<AttachmentId> = .None,
     pub url: str,
     @std.Json(omit_empty) pub proxy_url: str = "",
     @std.Json(omit_empty) pub width: Option<i64> = .None,
@@ -3044,8 +3045,8 @@ pub struct bloodcord.UnfurledMedia {
     @std.Json(omit_empty) pub placeholder_version: Option<i64> = .None,
     @std.Json(omit_empty) pub content_scan_metadata: Option<ContentScanMetadata> = .None,
     @std.Json(omit_empty) pub content_type: Option<str> = .None,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
-    @std.Json(omit_empty) pub attachment_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<UnfurledMediaFlag>> = .None,
+    @std.Json(omit_empty) pub attachment_id: Option<AttachmentId> = .None,
 }
 
 @derive(Eq, std.Show)
@@ -3086,7 +3087,7 @@ pub struct bloodcord.UpdateApplicationUserRoleConnection {
 @derive(Eq, std.Show)
 pub struct bloodcord.UpdateGuildEmoji {
     pub name: str = "",
-    pub roles: std.FieldPatch<Vec<Snowflake>> = .Unchanged,
+    pub roles: std.FieldPatch<Vec<RoleId>> = .Unchanged,
 }
 
 pub fn UpdateGuildEmoji.to_json_str(x: UpdateGuildEmoji) -> str {
@@ -3101,12 +3102,12 @@ pub fn UpdateGuildEmoji.to_json_str(x: UpdateGuildEmoji) -> str {
 @derive(Eq, std.Show)
 pub struct bloodcord.UpdateGuildMember {
     pub nick: std.FieldPatch<str> = .Unchanged,
-    pub roles: std.FieldPatch<Vec<Snowflake>> = .Unchanged,
+    pub roles: std.FieldPatch<Vec<RoleId>> = .Unchanged,
     pub mute: std.FieldPatch<bool> = .Unchanged,
     pub deaf: std.FieldPatch<bool> = .Unchanged,
-    pub channel_id: std.FieldPatch<Snowflake> = .Unchanged,
-    pub communication_disabled_until: std.FieldPatch<str> = .Unchanged,
-    pub flags: std.FieldPatch<i64> = .Unchanged,
+    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    pub communication_disabled_until: std.FieldPatch<Timestamp> = .Unchanged,
+    pub flags: std.FieldPatch<Flags<GuildMemberFlag>> = .Unchanged,
 }
 
 pub fn UpdateGuildMember.to_json_str(x: UpdateGuildMember) -> str {
@@ -3157,7 +3158,7 @@ pub fn UpdateGuildTemplate.to_json_str(x: UpdateGuildTemplate) -> str {
 
 @derive(Eq, std.Show)
 pub struct bloodcord.UpdateGuildWidgetSettings {
-    pub channel_id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
     pub enabled: std.FieldPatch<bool> = .Unchanged,
 }
 
@@ -3221,7 +3222,7 @@ pub fn UpdateVoiceChannelStatus.to_json_str(x: UpdateVoiceChannelStatus) -> str 
 pub struct bloodcord.UpdateWebhook {
     pub name: str = "",
     pub avatar: std.FieldPatch<str> = .Unchanged,
-    pub channel_id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
 }
 
 pub fn UpdateWebhook.to_json_str(x: UpdateWebhook) -> str {
@@ -3251,12 +3252,12 @@ pub fn UpdateWebhookByToken.to_json_str(x: UpdateWebhookByToken) -> str {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.User {
-    pub id: Snowflake,
+    pub id: UserId,
     pub username: str,
     pub avatar: Option<str>,
     pub discriminator: str,
-    @std.Json(omit_empty) pub public_flags: Option<i64> = .None,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub public_flags: Option<Flags<UserFlag>> = .None,
+    pub flags: Flags<UserFlag> = Flags<UserFlag> {},
     @std.Json(omit_empty) pub bot: Option<bool> = .None,
     @std.Json(omit_empty) pub system: Option<bool> = .None,
     @std.Json(omit_empty) pub banner: Option<str> = .None,
@@ -3266,7 +3267,7 @@ pub struct bloodcord.User {
     @std.Json(omit_empty) pub collectibles: Option<UserCollectibles> = .None,
     @std.Json(omit_empty) pub primary_guild: Option<UserPrimaryGuild> = .None,
     @std.Json(omit_empty) pub mfa_enabled: Option<bool> = .None,
-    @std.Json(omit_empty) pub locale: Option<str> = .None,
+    @std.Json(omit_empty) pub locale: Option<Locale> = .None,
     @std.Json(omit_empty) pub premium_type: Option<PremiumType> = .None,
     @std.Json(omit_empty) pub email: Option<str> = .None,
     @std.Json(omit_empty) pub verified: Option<bool> = .None,
@@ -3275,7 +3276,7 @@ pub struct bloodcord.User {
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.UserAvatarDecoration {
     pub asset: str,
-    pub sku_id: Option<Snowflake>,
+    pub sku_id: Option<SkuId>,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -3285,16 +3286,16 @@ pub struct bloodcord.UserCollectibles {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.UserGuildOnboarding {
-    pub guild_id: Snowflake,
+    pub guild_id: GuildId,
     pub prompts: Vec<OnboardingPrompt>,
-    pub default_channel_ids: Vec<Snowflake>,
+    pub default_channel_ids: Vec<ChannelId>,
     pub enabled: bool,
     pub mode: GuildOnboardingMode,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.UserNameplate {
-    pub sku_id: Option<Snowflake>,
+    pub sku_id: Option<SkuId>,
     pub asset: str,
     pub label: str,
     pub palette: NameplatePalette,
@@ -3302,7 +3303,7 @@ pub struct bloodcord.UserNameplate {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.UserPrimaryGuild {
-    pub identity_guild_id: Option<Snowflake>,
+    pub identity_guild_id: Option<GuildId>,
     pub identity_enabled: Option<bool>,
     pub tag: Option<str>,
     pub badge: Option<str>,
@@ -3345,25 +3346,25 @@ pub struct bloodcord.VoiceRegion {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.VoiceState {
-    pub channel_id: Option<Snowflake>,
+    pub channel_id: Option<ChannelId>,
     pub deaf: bool,
-    pub guild_id: Option<Snowflake>,
+    pub guild_id: Option<GuildId>,
     @std.Json(omit_empty) pub member: Option<GuildMember> = .None,
     pub mute: bool,
-    pub request_to_speak_timestamp: Option<str>,
+    pub request_to_speak_timestamp: Option<Timestamp>,
     pub suppress: bool,
     pub self_stream: Option<bool>,
     pub self_deaf: bool,
     pub self_mute: bool,
     pub self_video: bool,
     pub session_id: str,
-    pub user_id: Snowflake,
+    pub user_id: UserId,
 }
 
 @derive(Eq, std.Show)
 pub struct bloodcord.VoiceStateEdit {
     pub suppress: std.FieldPatch<bool> = .Unchanged,
-    pub channel_id: std.FieldPatch<Snowflake> = .Unchanged,
+    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
 }
 
 pub fn VoiceStateEdit.to_json_str(x: VoiceStateEdit) -> str {
@@ -3377,11 +3378,11 @@ pub fn VoiceStateEdit.to_json_str(x: VoiceStateEdit) -> str {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Webhook {
-    pub application_id: Option<Snowflake>,
+    pub application_id: Option<ApplicationId>,
     pub avatar: Option<str>,
-    pub channel_id: Option<Snowflake>,
-    @std.Json(omit_empty) pub guild_id: Option<Snowflake> = .None,
-    pub id: Snowflake,
+    pub channel_id: Option<ChannelId>,
+    @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
+    pub id: WebhookId,
     @std.Json(omit_empty) pub name: Option<str> = .None,
     pub type: WebhookType,
     @std.Json(omit_empty) pub user: Option<User> = .None,
@@ -3400,11 +3401,11 @@ pub struct bloodcord.WebhookMessageCreate {
     @std.Json(omit_empty) pub attachments: Vec<AttachmentEdit> = [],
     @std.Json(omit_empty) pub poll: Option<PollCreate> = .None,
     @std.Json(omit_empty) pub tts: Option<bool> = .None,
-    @std.Json(omit_empty) pub flags: Option<i64> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<MessageFlag>> = .None,
     @std.Json(omit_empty) pub username: str = "",
     @std.Json(omit_empty) pub avatar_url: str = "",
     @std.Json(omit_empty) pub thread_name: str = "",
-    @std.Json(omit_empty) pub applied_tags: Vec<Snowflake> = [],
+    @std.Json(omit_empty) pub applied_tags: Vec<ForumTagId> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -3434,20 +3435,20 @@ pub struct bloodcord.WebhookSlackEmbedField {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.WebhookSourceChannel {
-    pub id: Snowflake,
+    pub id: ChannelId,
     pub name: str,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.WebhookSourceGuild {
-    pub id: Snowflake,
+    pub id: GuildId,
     pub icon: Option<str>,
     pub name: str,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.WelcomeMessage {
-    pub author_ids: Vec<Snowflake>,
+    pub author_ids: Vec<UserId>,
     pub message: str,
 }
 
@@ -3459,9 +3460,9 @@ pub struct bloodcord.WelcomeScreen {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.WelcomeScreenChannel {
-    pub channel_id: Snowflake,
+    pub channel_id: ChannelId,
     pub description: str,
-    @std.Json(omit_empty) pub emoji_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub emoji_id: Option<EmojiId> = .None,
     @std.Json(omit_empty) pub emoji_name: Option<str> = .None,
 }
 
@@ -3484,7 +3485,7 @@ pub fn WelcomeScreenEdit.to_json_str(x: WelcomeScreenEdit) -> str {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.Widget {
-    pub id: Snowflake,
+    pub id: GuildId,
     pub name: str,
     pub instant_invite: Option<str>,
     pub channels: Vec<WidgetChannel>,
@@ -3499,7 +3500,7 @@ pub struct bloodcord.WidgetActivity {
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.WidgetChannel {
-    pub id: Snowflake,
+    pub id: ChannelId,
     pub name: str,
     pub position: i64,
 }
@@ -3509,7 +3510,7 @@ pub struct bloodcord.WidgetMember {
     pub id: str,
     pub username: str,
     pub discriminator: WidgetUserDiscriminator,
-    pub status: str,
+    pub status: PresenceStatus,
     pub avatar_url: str,
     @std.Json(omit_empty) pub activity: Option<WidgetActivity> = .None,
     @std.Json(omit_empty) pub deaf: Option<bool> = .None,
@@ -3517,11 +3518,11 @@ pub struct bloodcord.WidgetMember {
     @std.Json(omit_empty) pub self_deaf: Option<bool> = .None,
     @std.Json(omit_empty) pub self_mute: Option<bool> = .None,
     @std.Json(omit_empty) pub suppress: Option<bool> = .None,
-    @std.Json(omit_empty) pub channel_id: Option<Snowflake> = .None,
+    @std.Json(omit_empty) pub channel_id: Option<ChannelId> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
 pub struct bloodcord.WidgetSettings {
     pub enabled: bool,
-    pub channel_id: Option<Snowflake>,
+    pub channel_id: Option<ChannelId>,
 }

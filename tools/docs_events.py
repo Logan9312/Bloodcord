@@ -1,5 +1,6 @@
 import re
 
+import corrections as c
 import overrides as o
 
 LINK = r"\[([^\]]+)\]\(/developers/([^)]+)\)"
@@ -73,16 +74,35 @@ class Events:
         name = re.sub(r"[ *]+$", "", row[0])
         optional = name.endswith("?")
         name = name.rstrip("?")
-        optional |= name in o.EVENT_NOT_ALWAYS_SENT.get(owner, ())
+        if name in c.EVENT_NOT_ALWAYS_SENT.get(owner, ()):
+            if optional:
+                raise self.unhandled(f"the docs now say {owner}.{name} can be missing; remove it from EVENT_NOT_ALWAYS_SENT")
+            optional = True
         text = row[1]
         nullable = text.startswith("?")
         text = text.lstrip("?")
         link = re.search(LINK, text)
         fixed = o.EVENT_FIELD_TYPES.get((owner, name))
-        plain = {"snowflake": "Snowflake", "string": "str", "integer": "i64", "boolean": "bool", "double": "f64", "float": "f64",
-                 "ISO8601 timestamp": "str", "array of snowflakes": "Vec<Snowflake>", "array of strings": "Vec<str>"}
+        kind_owner = self.struct_name(owner) if owner.isupper() else owner
+        plain = {"string": "str", "integer": "i64", "boolean": "bool", "double": "f64", "float": "f64",
+                 "ISO8601 timestamp": "Timestamp", "array of strings": "Vec<str>"}
         if fixed:
             kind = fixed
+        elif text in ("integer", "string") and (enum := re.search(LINK.replace("([^)]+)", "([^)]+-types)"), row[-1])):
+            if enum[2] not in o.EVENT_ENUMS:
+                raise self.unhandled(f"{owner}.{name} is one of {enum[2]}; add it to EVENT_ENUMS")
+            kind = o.EVENT_ENUMS[enum[2]]
+        elif text in ("integer", "string") and self.generator.flags_type(kind_owner, name):
+            kind = self.generator.flags_type(kind_owner, name)
+        elif text == "integer" and re.search(r"\bunix (time|timestamp)\b", row[-1], re.I):
+            unit = re.search(r"\b(milli)?seconds\b", row[-1])
+            if not unit:
+                raise self.unhandled(f"the docs don't say whether {owner}.{name} is in seconds or milliseconds; add it to EVENT_FIELD_TYPES")
+            kind = "UnixMillis" if unit[1] else "UnixSeconds"
+        elif text == "snowflake":
+            kind = self.generator.id_type(kind_owner, name)
+        elif text == "array of snowflakes":
+            kind = f"Vec<{self.generator.id_type(kind_owner, 'message_id' if name == 'ids' else name)}>"
         elif text in plain:
             kind = plain[text]
         elif text.startswith("array of two integers"):
@@ -101,9 +121,9 @@ class Events:
         if name in o.EVENT_SAME_AS:
             self.payload(o.EVENT_SAME_AS[name])
             return self.struct_name(o.EVENT_SAME_AS[name])
-        if name in o.EVENT_PAYLOADS:
+        if name in c.EVENT_PAYLOADS:
             self.structs[self.struct_name(name)] = [(field, kind.removeprefix("Option<").removesuffix(">") if kind.startswith("Option<") else kind,
-                                                     kind.startswith("Option<"), False) for field, kind in o.EVENT_PAYLOADS[name]]
+                                                     kind.startswith("Option<"), False) for field, kind in c.EVENT_PAYLOADS[name]]
             return self.struct_name(name)
         section = self.sections[self.titles[name]]
         found = list(tables(section))
@@ -111,8 +131,8 @@ class Events:
         if not base and name == "GUILD_CREATE":
             base = re.search(r"An available Guild: a " + LINK, section)
         if not found:
-            if name in o.EXTRA_EVENT_FIELDS:
-                extras = [(field, kind[7:-1], True, False) for field, kind in o.EXTRA_EVENT_FIELDS[name]]
+            if name in c.EXTRA_EVENT_FIELDS:
+                extras = [(field, kind[7:-1], True, False) for field, kind in c.EXTRA_EVENT_FIELDS[name]]
                 return self.extended(name, self.linked_type(base[2]), extras)
             if base:
                 return self.linked_type(base[2])
@@ -162,18 +182,17 @@ def read_intents(gateway_text):
     return intents
 
 
-def render(generator, events_text, gateway_text):
-    from generate import Unhandled
-    events = Events(generator, events_text, Unhandled)
+def render(generator, events_text, gateway_text, unhandled):
+    events = Events(generator, events_text, unhandled)
     names = [name for name in events.names if name not in o.SKIPPED_EVENTS]
     if len(names) + len(o.SKIPPED_EVENTS) != len(events.names):
-        raise Unhandled("SKIPPED_EVENTS lists events Discord no longer has")
+        raise unhandled("SKIPPED_EVENTS lists events Discord no longer has")
     payloads = {name: events.payload(name) for name in names}
     intents = read_intents(gateway_text)
     for _, _, listed, _ in intents:
         for name in listed:
             if name not in payloads:
-                raise Unhandled(f"the intents list has {name}, which isn't in the event list")
+                raise unhandled(f"the intents list has {name}, which isn't in the event list")
 
     shown = "".join(f"    {pascal(name)}{f'({payload})' if payload else ''},\n" for name, payload in payloads.items())
     def decoded(payload):

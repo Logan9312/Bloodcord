@@ -38,7 +38,7 @@ pub fn ModalSubmit.reply(x: ModalSubmit, content: str) needs { Rest } fails { Ap
 
 pub fn ModalSubmit.text(x: ModalSubmit, custom_id: str) -> str {
     for field in x.fields {
-        if field.custom_id == custom_id && field.value is .Some(value) { return value.value.as_str() ?? "" }
+        if field.custom_id == custom_id && field.value is .Some(.Text(text)) { return text.clone() }
     }
     ""
 }

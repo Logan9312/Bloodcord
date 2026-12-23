@@ -4,7 +4,6 @@ namespace options
 pub enum Size {
     Small,
     Medium,
-    @bloodcord.OptionType(name: "Extra large", name_fr: "Très grand")
     ExtraLarge,
 }
 
@@ -22,8 +21,15 @@ pub const ORDER: bloodcord.Command<Order> = bloodcord.Command {
     description_localizations: [(.French, "Commande un article")],
     options: Order.options(
         item: .{ description: "What to order", max_length: 50 },
-        size: .{ description: "Which size" },
-        quantity: .{ description: "How many", min_value: 1.0, max_value: 10.0 },
+        size: .{
+            description: "Which size",
+            choices: Size.choices(
+                small: .{ name: "Small", name_localizations: [(.French, "Petit")] },
+                medium: .{ name: "Medium", name_localizations: [(.French, "Moyen")] },
+                extra_large: .{ name: "XL", name_localizations: [(.French, "Très grand")] },
+            ),
+        },
+        quantity: .{ description: "How many", min_value: 1, max_value: 10 },
         gift_for: .{ description: "Who it's for" },
     ),
 }

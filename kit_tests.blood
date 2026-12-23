@@ -26,7 +26,7 @@ priv fn save_reason(modal: ModalSubmit) needs { Rest } fails { ApiError } {
 }
 
 priv fn welcome(joined: GuildMemberAddEvent) needs { Rest } fails { ApiError } {
-    let _ = create_message(joined.guild_id, MessageCreate { content: "Welcome!" })?
+    let _ = create_message(ChannelId { value: 5 }, MessageCreate { content: "Welcome!" })?
 }
 
 priv layer MenuBot: Handler needs { Rest } {

@@ -9,16 +9,16 @@ pub fn Interaction.reply(x: Interaction, content: str) needs { Rest } fails { Ap
 }
 
 pub fn Interaction.reply_privately(x: Interaction, content: str) needs { Rest } fails { ApiError } {
-    x.respond(MessageCreate { content: content.clone(), flags: .Some(message_flags([.Ephemeral])) })?
+    x.respond(MessageCreate { content: content.clone(), flags: .Some(Flags.of([.Ephemeral])) })?
 }
 
 pub fn Interaction.defer_reply(x: Interaction, flags: Vec<MessageFlag> = []) needs { Rest } fails { ApiError } {
-    let deferred = DeferredMessage { flags: if flags.len() == 0 { .None } else { .Some(message_flags(flags)) } }
+    let deferred = DeferredMessage { flags: if flags.len() == 0 { .None } else { .Some(Flags.of(flags)) } }
     create_interaction_response(x.id, x.token, .DeferredChannelMessageWithSource(deferred))?
 }
 
 pub fn Interaction.edit_reply(x: Interaction, edit: MessageEdit, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
-    update_original_webhook_message(x.application_id, x.token, edit, UpdateOriginalWebhookMessageQuery {}, files)?
+    update_original_webhook_message(WebhookId { value: x.application_id.value }, x.token, edit, UpdateOriginalWebhookMessageQuery {}, files)?
 }
 
 pub fn Interaction.update_message(x: Interaction, edit: MessageEdit, files: Vec<Upload> = []) needs { Rest } fails { ApiError } {

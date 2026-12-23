@@ -26,7 +26,7 @@ pub const GREET: bloodcord.Command<Greet> = bloodcord.Command {
     description: "Says hello to someone",
     options: Greet.options(
         who: .{ description: "Who to greet" },
-        times: .{ description: "How many times", min_value: 1.0, max_value: 5.0 },
+        times: .{ description: "How many times", min_value: 1, max_value: 5 },
     ),
 }
 
@@ -68,6 +68,18 @@ More examples, each a complete bot in one `main.blood`:
 - [`embeds`](examples/embeds/main.blood): a reply with an embed and a file
 - [`events`](examples/events/main.blood): reacting to events and setting the bot's status
 
+Fields can also be an enum, which Discord shows as a list to pick from. Choices are named after their variants unless you describe them:
+
+```rust
+size: .{
+    description: "Which size",
+    choices: Size.choices(
+        small: .{ name: "Small" },
+        extra_large: .{ name: "XL", name_localizations: [(.French, "Très grand")] },
+    ),
+},
+```
+
 ## Calling Discord
 
 Every call has a function named after it in Discord's API, such as `create_message` or `update_guild_role`:
@@ -78,6 +90,15 @@ bloodcord.update_message(channel_id, message.id, bloodcord.MessageEdit { content
 ```
 
 In an edit, `.Set` changes a field, `.Clear` removes it, and fields you leave out stay as they are.
+
+IDs, permissions and dates have their own types, so passing a `UserId` where a `ChannelId` belongs won't compile:
+
+```rust
+if role.permissions.has(.KickMembers) { std.Log.info("${role.name} can kick, and was made ${role.id.created_at()}") }
+let quieter = bloodcord.RoleEdit { permissions: .Set(role.permissions.without([.MentionEveryone])) }
+```
+
+Times that Discord sends as plain numbers are `UnixSeconds` or `UnixMillis`. `.time()` turns either into a normal time.
 
 To handle events, add `events` next to `commands`. Bloodcord asks Discord for the intents those events need:
 
@@ -109,7 +130,7 @@ Voice audio, caching and running one bot across several processes aren't planned
 
 ## Add it to a project
 
-There's no release yet, so pin a commit. In `package.blood`:
+Copy the commit from the [latest release](https://github.com/Logan9312/Bloodcord/releases/latest) into `package.blood`:
 
 ```rust
 Package {
