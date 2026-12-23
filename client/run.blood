@@ -2,14 +2,19 @@ namespace bloodcord
 
 pub layer bloodcord.Live(config: Config): Rest, Gateway
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log } {
+    let limits: std.sync.Shared<std.sync.Mutex<RateLimits>> = std.sync.Shared.new_mutex<RateLimits>(rate_limits_new())
+
     fn send(request: Request) -> str fails { ApiError } {
         let local = may_skip_encryption(config.api_url)
-        provide { http.ClientFetch(http.ClientFetchConfig { allow_http: local, allow_private_ips: local }) } {
-            rest_send(config, request)?
+        provide { http.ClientFetch(http.ClientFetchConfig { allow_http: local, allow_private_ips: local }), HttpExchange(config) } {
+            limited_send(limits, config.longest_rate_limit_wait_ms, request)?
         }
     }
     fn listen(sink: std.sync.Channel<Event>) fails { GatewayError } {
-        gateway_listen(config, sink)?
+        let local = may_skip_encryption(config.api_url)
+        provide { http.ClientFetch(http.ClientFetchConfig { allow_http: local, allow_private_ips: local }), HttpExchange(config) } {
+            gateway_listen(config, limits, sink)?
+        }
     }
 }
 

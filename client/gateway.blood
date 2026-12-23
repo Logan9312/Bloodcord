@@ -196,8 +196,33 @@ priv fn gateway_connection(
     ended?
 }
 
-priv fn gateway_listen(config: Config, sink: std.sync.Channel<Event>)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log }
+@derive(std.Json)
+priv struct SessionStartLimit { remaining: u64, reset_after: u64 }
+
+@derive(std.Json)
+priv struct GatewayInfo { session_start_limit: SessionStartLimit }
+
+priv const SPARE_SESSION_STARTS: u64 = 5
+
+priv fn wait_for_session_starts(limit: SessionStartLimit) -> u64 {
+    if limit.remaining > SPARE_SESSION_STARTS { 0 } else { limit.reset_after }
+}
+
+priv fn session_starts_wait_ms(config: Config, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>) -> u64
+    needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } {
+    let limit = try {
+        let reply = limited_send(limits, config.longest_rate_limit_wait_ms, Request { method: .Get, path: "/gateway/bot" })?
+        std.json.decode<GatewayInfo>(reply)?.session_start_limit
+    } catch {
+        _ => return 0,
+    }
+    let wait_ms = wait_for_session_starts(limit)
+    if wait_ms > 0 { std.Log.warn("only ${limit.remaining} session starts left today, waiting ${(wait_ms + 59_999) / 60_000} minutes") }
+    wait_ms
+}
+
+priv fn gateway_listen(config: Config, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>, sink: std.sync.Channel<Event>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange }
     fails { GatewayError } {
     let link = Link {}
     let allowance = IdentifyAllowance { refilled_at_ms: now_ms() }
@@ -205,7 +230,10 @@ priv fn gateway_listen(config: Config, sink: std.sync.Channel<Event>)
         let opening = next_opening(link)
         let longest_wait_ms = longest_wait_ms(link)
         let wait_ms = if longest_wait_ms == 0 { 0 } else { longest_wait_ms / 2 + random_below(longest_wait_ms / 2) }
-        if opening is .Identify { wait_ms = std.num.max(wait_ms, identify_wait_ms(mut allowance, now_ms())) }
+        if opening is .Identify {
+            wait_ms = std.num.max(wait_ms, identify_wait_ms(mut allowance, now_ms()))
+            wait_ms = std.num.max(wait_ms, session_starts_wait_ms(config, limits))
+        }
         try { std.tasks.sleep(std.time.millis(wait_ms.to_i64()))? } catch { std.tasks.Cancelled {} => return }
 
         let progress = Progress {}

@@ -1,0 +1,176 @@
+namespace bloodcord
+
+@derive(Copy, Eq, Ord, Hash, std.Show)
+priv struct Bucket {
+    limit: u64 = 1,
+    remaining: u64 = 1,
+    resets_at_ms: Option<u64> = .None,
+    latest_reset_ms: u64 = 0,
+    blocked_until_ms: u64 = 0,
+    in_flight: u64 = 0,
+    generation: u64 = 0,
+    learning: bool = true,
+}
+
+@derive(Copy, Eq, Ord, Hash, std.Show)
+priv enum Turn { Go { generation: u64 }, WaitUntil { ms: u64 }, WaitForReply }
+
+@derive(Copy, Eq, Ord, Hash, std.Show)
+priv enum Quota {
+    Limited { limit: u64, remaining: u64, reset_after_ms: u64 },
+    Unlimited,
+    Unknown,
+}
+
+priv const UNLIMITED: u64 = 1_000_000
+priv const UNLIMITED_RECHECK_MS: u64 = 60_000
+
+priv fn bucket_turn(mut bucket: Bucket, now_ms: u64) -> Turn {
+    if bucket.blocked_until_ms > now_ms { return .WaitUntil { ms: bucket.blocked_until_ms } }
+    if bucket.resets_at_ms is .Some(at) && at <= now_ms {
+        bucket.generation += 1
+        bucket.resets_at_ms = .None
+        bucket.remaining = if bucket.limit > bucket.in_flight { bucket.limit - bucket.in_flight } else { 0 }
+    }
+    if bucket.remaining == 0 {
+        if bucket.resets_at_ms is .Some(at) { return .WaitUntil { ms: at } }
+        if bucket.in_flight > 0 { return .WaitForReply }
+        bucket.generation += 1
+        bucket.remaining = 1
+        bucket.learning = true
+    }
+    bucket.remaining -= 1
+    bucket.in_flight += 1
+    .Go { generation: bucket.generation }
+}
+
+priv fn bucket_replied(mut bucket: Bucket, generation: u64, quota: Quota, now_ms: u64) {
+    bucket.in_flight -= 1
+    if generation == bucket.generation { apply_quota(mut bucket, quota, now_ms); return }
+    if quota is .Limited { reset_after_ms, .. } {
+        bucket.latest_reset_ms = std.num.max(bucket.latest_reset_ms, now_ms + reset_after_ms)
+        if bucket.resets_at_ms is .Some(_) { bucket.resets_at_ms = .Some(bucket.latest_reset_ms) }
+    }
+}
+
+priv fn apply_quota(mut bucket: Bucket, quota: Quota, now_ms: u64) {
+    let (limit, reported, reset_after_ms) = match quota {
+        .Limited { limit, remaining, reset_after_ms } => (limit, remaining, reset_after_ms),
+        .Unlimited => (UNLIMITED, UNLIMITED, UNLIMITED_RECHECK_MS),
+        .Unknown => return,
+    }
+    bucket.limit = std.num.max(limit, 1)
+    bucket.remaining = if bucket.learning { reported } else { std.num.min(bucket.remaining, reported) }
+    bucket.learning = false
+    bucket.latest_reset_ms = std.num.max(bucket.latest_reset_ms, now_ms + reset_after_ms)
+    bucket.resets_at_ms = .Some(bucket.latest_reset_ms)
+}
+
+@derive(Eq, std.Show)
+priv struct Route { template: str, resource: str, has_limits: bool }
+
+@derive(Copy, Eq, std.Show)
+priv enum Block { Nothing, ThisBucket { ms: u64 }, Everything { ms: u64 } }
+
+@derive(Eq, std.Show)
+priv struct Ticket { bucket: str, generation: u64 }
+
+priv const GLOBAL_LIMIT: u64 = 50
+priv const GLOBAL_WINDOW_MS: u64 = 1_000
+priv const FIRST_CLEANUP_AT: u64 = 256
+
+priv struct RateLimits {
+    discord_names: Map<str, str>,
+    buckets: Map<str, Bucket>,
+    recent_ms: Vec<u64> = [],
+    blocked_until_ms: u64 = 0,
+    clean_up_at: u64 = FIRST_CLEANUP_AT,
+}
+
+priv fn rate_limits_new() -> RateLimits {
+    RateLimits { discord_names: Map.new<str, str>(), buckets: Map.new<str, Bucket>() }
+}
+
+priv fn bucket_key(limits: RateLimits, route: Route) -> str {
+    let name = limits.discord_names.get_cloned(route.template) ?? route.template.clone()
+    "$name|${route.resource}"
+}
+
+priv fn take_turn(mut limits: RateLimits, route: Route, now_ms: u64) -> (Turn, Ticket) {
+    let key = bucket_key(limits, route)
+    let nothing = Ticket { bucket: "", generation: 0 }
+    if limits.blocked_until_ms > now_ms { return (.WaitUntil { ms: limits.blocked_until_ms }, nothing) }
+    limits.recent_ms = [at for at in limits.recent_ms if at + GLOBAL_WINDOW_MS > now_ms]
+    if limits.recent_ms.len() >= GLOBAL_LIMIT { return (.WaitUntil { ms: limits.recent_ms[0] + GLOBAL_WINDOW_MS }, nothing) }
+
+    let bucket = limits.buckets.get_cloned(key) ?? Bucket {}
+    let turn = bucket_turn(mut bucket, now_ms)
+    let _ = limits.buckets.put(key.clone(), bucket)
+    if turn is .Go { generation } {
+        limits.recent_ms.push(now_ms)
+        clean_up(mut limits, now_ms)
+        return (turn, Ticket { bucket: key, generation })
+    }
+    (turn, nothing)
+}
+
+priv fn clean_up(mut limits: RateLimits, now_ms: u64) {
+    if limits.buckets.len() < limits.clean_up_at { return }
+    let idle: Vec<str> = []
+    limits.buckets.for_each { key, bucket =>
+        let window_open = bucket.resets_at_ms is .Some(at) && at > now_ms
+        if bucket.in_flight == 0 && bucket.blocked_until_ms <= now_ms && !window_open { idle.push(key.clone()) }
+    }
+    for key in idle { let _ = limits.buckets.remove(key) }
+    limits.clean_up_at = std.num.max(limits.buckets.len() * 2, FIRST_CLEANUP_AT)
+}
+
+priv fn turn_finished(mut limits: RateLimits, route: Route, ticket: Ticket, name: Option<str>, quota: Quota, block: Block, now_ms: u64) {
+    if name is .Some(discord_name) { let _ = limits.discord_names.put(route.template.clone(), discord_name.clone()) }
+    let key = bucket_key(limits, route)
+    let used = limits.buckets.get_cloned(ticket.bucket) ?? Bucket { in_flight: 1 }
+    if key == ticket.bucket {
+        bucket_replied(mut used, ticket.generation, quota, now_ms)
+        let _ = limits.buckets.put(key.clone(), used)
+    } else {
+        bucket_replied(mut used, ticket.generation, .Unknown, now_ms)
+        let _ = limits.buckets.put(ticket.bucket.clone(), used)
+        let shared = limits.buckets.get_cloned(key) ?? Bucket {}
+        apply_quota(mut shared, quota, now_ms)
+        let _ = limits.buckets.put(key.clone(), shared)
+    }
+    match block {
+        .Nothing => (),
+        .Everything { ms } => limits.blocked_until_ms = std.num.max(limits.blocked_until_ms, now_ms + ms),
+        .ThisBucket { ms } => {
+            let blocked = limits.buckets.get_cloned(key) ?? Bucket {}
+            blocked.blocked_until_ms = std.num.max(blocked.blocked_until_ms, now_ms + ms)
+            let _ = limits.buckets.put(key, blocked)
+        },
+    }
+}
+
+priv fn is_id(part: str) -> bool {
+    let bytes: [u8] = part
+    for byte in bytes { if byte < 48 || byte > 57 { return false } }
+    bytes.len > 0
+}
+
+priv fn route_of(method: Method, path: str) -> Route {
+    let without_query: str = try { path[..path.find("?")?].clone() } catch { std.NotFound {} => path.clone() }
+    let parts: Vec<str> = [part.clone() for part in without_query.split("/") if part.len() > 0]
+    let first = if parts.len() > 0 { parts[0].clone() } else { "" }
+    let verb = match method { .Get => "GET", .Post => "POST", .Put => "PUT", .Patch => "PATCH", .Delete => "DELETE" }
+    if first == "interactions" { return Route { template: "$verb /interactions", resource: "", has_limits: false } }
+
+    let template = verb.concat(" ")
+    let resource = ""
+    for i in 0..parts.len() {
+        let owns_limit = i == 1 && (first == "channels" || first == "guilds" || first == "webhooks")
+        let webhook_token = i == 2 && first == "webhooks"
+        if owns_limit || webhook_token { resource.push("/${parts[i]}") }
+        template.push(if owns_limit || webhook_token || is_id(parts[i]) { "/:id" } else { "/${parts[i]}" })
+        if parts[i] == "reactions" { break }
+    }
+    Route { template, resource: "$first$resource", has_limits: true }
+}

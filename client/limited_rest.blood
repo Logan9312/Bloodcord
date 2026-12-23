@@ -1,0 +1,114 @@
+namespace bloodcord
+
+@derive(Eq, std.Show)
+priv struct Answer {
+    status: u16,
+    body: str,
+    limit_name: Option<str> = .None,
+    limit: Option<str> = .None,
+    remaining: Option<str> = .None,
+    reset_after: Option<str> = .None,
+    retry_after: Option<str> = .None,
+}
+
+priv shareable service Exchange {
+    fn exchange(request: Request) -> Answer fails { ApiError };
+}
+
+@derive(std.Json)
+priv struct RateLimitBody { retry_after: f64, global: bool }
+
+priv const MAX_REFUSALS: u64 = 5
+priv const UNEXPLAINED_WAIT_MS: u64 = 5_000
+priv const WORTH_LOGGING_MS: u64 = 5_000
+priv const REPLY_CHECK_MS: u64 = 10
+
+priv fn seconds_to_ms(seconds: f64) -> u64 {
+    if seconds.is_nan() || seconds <= 0.0 { return 0 }
+    if seconds > 604_800.0 { return 604_800_000 }
+    (seconds * 1000.0).ceil().to_u64()
+}
+
+priv fn header_ms(value: Option<str>) -> Option<u64> {
+    let .Some(text) = value else { return .None }
+    try { .Some(seconds_to_ms(std.num.parse_f64(text)?)) } catch { std.Malformed { .. } => .None }
+}
+
+priv fn header_count(value: Option<str>) -> Option<u64> {
+    let .Some(text) = value else { return .None }
+    try { .Some(std.num.parse_u64(text)?) } catch { _ => .None }
+}
+
+priv fn quota_from(answer: Answer) -> Quota {
+    if header_count(answer.limit) is .Some(limit) && header_count(answer.remaining) is .Some(remaining) && header_ms(answer.reset_after) is .Some(reset_after_ms) {
+        return .Limited { limit, remaining, reset_after_ms }
+    }
+    if answer.status < 500 && answer.status != 429 { .Unlimited } else { .Unknown }
+}
+
+priv fn block_from(answer: Answer) -> Block {
+    if answer.status != 429 { return .Nothing }
+    try {
+        let refusal = std.json.decode<RateLimitBody>(answer.body)?
+        let ms = seconds_to_ms(refusal.retry_after)
+        if refusal.global { .Everything { ms } } else { .ThisBucket { ms } }
+    } catch {
+        std.json.Bad { .. } => .Everything { ms: header_ms(answer.retry_after) ?? UNEXPLAINED_WAIT_MS },
+    }
+}
+
+priv fn limited_send(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, longest_wait_ms: u64, request: Request) -> str
+    needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { ApiError } {
+    let route = route_of(request.method, request.path)
+    let give_up_at = now_ms() + longest_wait_ms
+    let refusals: u64 = 0
+    loop {
+        let ticket = if route.has_limits { wait_for_turn(shared, route, give_up_at)? } else { Ticket { bucket: "", generation: 0 } }
+        let answer = try { Exchange.exchange(request)? } catch {
+            err => {
+                if route.has_limits { finish(shared, route, ticket, .None, .Unknown, .Nothing) }
+                fail err
+            },
+        }
+        let block = block_from(answer)
+        if route.has_limits { finish(shared, route, ticket, answer.limit_name, quota_from(answer), block) }
+        if answer.status >= 200 && answer.status <= 299 { return answer.body.clone() }
+        if answer.status != 429 { fail api_error_from(answer.status, answer.body) }
+
+        refusals += 1
+        let retry_after_ms = match block { .ThisBucket { ms } | .Everything { ms } => ms, .Nothing => 0 }
+        if refusals >= MAX_REFUSALS { fail .RateLimited { retry_after_ms } }
+        if !route.has_limits { wait_until(now_ms() + retry_after_ms, route, give_up_at)? }
+    }
+}
+
+priv fn wait_for_turn(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, route: Route, give_up_at: u64) -> Ticket
+    needs { std.sys.Clock, std.tasks.Tasks, std.Log } fails { ApiError } {
+    loop {
+        let now = now_ms()
+        let (turn, ticket) = std.sync.Shared.with_mutex(shared) { mut limits => take_turn(mut limits, route, now) }
+        match turn {
+            .Go { .. } => return ticket,
+            .WaitUntil { ms } => wait_until(ms, route, give_up_at)?,
+            .WaitForReply => wait_until(now + REPLY_CHECK_MS, route, give_up_at)?,
+        }
+    }
+}
+
+priv fn finish(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, route: Route, ticket: Ticket, name: Option<str>, quota: Quota, block: Block)
+    needs { std.sys.Clock } {
+    let now = now_ms()
+    std.sync.Shared.with_mutex(shared) { mut limits => turn_finished(mut limits, route, ticket, name, quota, block, now) }
+}
+
+priv fn wait_until(at_ms: u64, route: Route, give_up_at: u64)
+    needs { std.sys.Clock, std.tasks.Tasks, std.Log } fails { ApiError } {
+    let now = now_ms()
+    if at_ms <= now { return }
+    let wait_ms = at_ms - now
+    if at_ms > give_up_at { fail .RateLimited { retry_after_ms: wait_ms } }
+    if wait_ms >= WORTH_LOGGING_MS { std.Log.warn("rate limited, waiting ${(wait_ms + 999) / 1000}s: ${route.template}") }
+    try { std.tasks.sleep(std.time.millis(wait_ms.to_i64()))? } catch {
+        std.tasks.Cancelled {} => fail .Transport { detail: "cancelled while waiting for a rate limit" },
+    }
+}

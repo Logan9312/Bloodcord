@@ -132,14 +132,14 @@ priv fn reply_to(event: Event) -> str needs { std.tasks.Tasks } fails { ApiError
 
 priv fn refusal(event: Event) -> Option<BadCommand> needs { std.tasks.Tasks } {
     try { let _ = reply_to(event)?; .None } catch {
-        ApiError.Refused { .. } | ApiError.Transport { .. } => .None,
+        ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } => .None,
         problem => .Some(problem),
     }
 }
 
 priv fn definition_problem() -> Option<BadCommand> needs { Handler } {
     try { let _ = command_definitions()?; .None } catch {
-        ApiError.Refused { .. } | ApiError.Transport { .. } => .None,
+        ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } => .None,
         problem => .Some(problem),
     }
 }

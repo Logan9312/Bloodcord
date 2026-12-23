@@ -13,6 +13,7 @@ pub struct bloodcord.Request {
 @derive(Eq, std.Show)
 pub enum bloodcord.ApiError {
     Refused { status: u16, code: u64, message: str },
+    RateLimited { retry_after_ms: u64 },
     Transport { detail: str },
 }
 
@@ -30,7 +31,11 @@ priv fn api_error_from(status: u16, body: str) -> ApiError {
     ApiError.Refused { status, code: parsed.code, message: parsed.message }
 }
 
-priv fn rest_send(config: Config, request: Request) -> str needs { http.Client } fails { ApiError } {
+priv layer HttpExchange(config: Config): Exchange needs { http.Client } {
+    fn exchange(request: Request) -> Answer fails { ApiError } { http_exchange(config, request)? }
+}
+
+priv fn http_exchange(config: Config, request: Request) -> Answer needs { http.Client } fails { ApiError } {
     let method: http.Method = match request.method {
         .Get => .Get,
         .Post => .Post,
@@ -38,13 +43,21 @@ priv fn rest_send(config: Config, request: Request) -> str needs { http.Client }
         .Patch => .Patch,
         .Delete => .Delete,
     }
-    let (status, body) = try {
+    try {
         let call = http.ClientRequest.new(method, "${config.api_url}${request.path}")
             .with_header("Authorization", "Bot ${config.token}")?
             .with_header("User-Agent", config.user_agent)?
         if request.body is .Some(json) { call = call.with_json_body(json) }
         let reply = http.Client.execute(call)?
-        (reply.status, reply.text()?)
+        Answer {
+            status: reply.status,
+            body: reply.text()?,
+            limit_name: reply.header("X-RateLimit-Bucket"),
+            limit: reply.header("X-RateLimit-Limit"),
+            remaining: reply.header("X-RateLimit-Remaining"),
+            reset_after: reply.header("X-RateLimit-Reset-After"),
+            retry_after: reply.header("Retry-After"),
+        }
     } catch {
         http.InvalidHeader.EmptyName
             | http.InvalidHeader.EmptyBearerToken
@@ -53,6 +66,4 @@ priv fn rest_send(config: Config, request: Request) -> str needs { http.Client }
         http.ClientError.Request { kind, .. } => fail .Transport { detail: "$kind" },
         http.ClientError.Response { status, kind, .. } => fail .Transport { detail: "unreadable response with status $status: $kind" },
     }
-    if status < 200 || status > 299 { fail api_error_from(status, body) }
-    body
 }

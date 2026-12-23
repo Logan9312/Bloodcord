@@ -1,0 +1,245 @@
+namespace bloodcord
+
+@derive(Copy, Eq, Ord, Hash, std.Show)
+priv enum Flight { ToDiscord { generation: u64 }, ToBot { generation: u64, quota: Quota } }
+
+@derive(Eq, Ord, Hash, std.Show)
+priv struct LimitWorld {
+    limit: u64,
+    bucket: Bucket = Bucket {},
+    now: u64 = 0,
+    used: u64 = 0,
+    window_ends: u64 = 0,
+    flights: Vec<Flight> = [],
+    lost_replies: u64 = 0,
+    broken: bool = false,
+    stuck: bool = false,
+}
+
+@derive(Copy, Eq, Ord, Hash, std.Show)
+priv enum LimitAction { TrySend, Arrive { flight: u64 }, Lose { flight: u64 }, Tick }
+
+@derive(Copy)
+priv struct LimitModel { last_tick: u64, most_in_flight: u64, most_lost_replies: u64 }
+
+priv const WINDOW: u64 = 3
+
+impl verify.Named<LimitAction> for LimitModel {
+    fn action_name(_m: Self, action: LimitAction) -> str { "$action" }
+}
+
+impl verify.Model<LimitWorld, LimitAction> for LimitModel {
+    fn init(_m: Self, mut out: Vec<LimitWorld>) {
+        for limit in 1..4u64 { out.push(LimitWorld { limit }) }
+    }
+
+    fn actions(m: Self, world: LimitWorld, mut out: Vec<LimitAction>) {
+        if world.now < m.last_tick { out.push(.Tick) }
+        if world.flights.len() < m.most_in_flight { out.push(.TrySend) }
+        for flight in 0..world.flights.len() { out.push(.Arrive { flight }); if world.lost_replies < m.most_lost_replies { out.push(.Lose { flight }) } }
+    }
+
+    fn step(_m: Self, before: LimitWorld, action: LimitAction) -> Option<LimitWorld> {
+        let world = before.clone()
+        match action {
+            .Tick => world.now += 1,
+            .TrySend => match bucket_turn(mut world.bucket, world.now) {
+                .Go { generation } => world.flights.push(.ToDiscord { generation }),
+                .WaitUntil { ms } => world.stuck = ms <= world.now,
+                .WaitForReply => world.stuck = world.flights.len() == 0,
+            },
+            .Lose { flight } => {
+                let generation = match (world.flights.remove(flight) ?? return .None) { .ToDiscord { generation } | .ToBot { generation, .. } => generation }
+                bucket_replied(mut world.bucket, generation, .Unknown, world.now)
+                world.lost_replies += 1
+            },
+            .Arrive { flight } => match (world.flights.remove(flight) ?? return .None) {
+                .ToDiscord { generation } => {
+                    if world.now >= world.window_ends { world.used = 0; world.window_ends = world.now + WINDOW }
+                    world.used += 1
+                    if world.used > world.limit && world.lost_replies == 0 { world.broken = true; return .Some(world) }
+                    let quota = Quota.Limited { limit: world.limit, remaining: world.limit - std.num.min(world.used, world.limit), reset_after_ms: world.window_ends - world.now }
+                    world.flights.push(.ToBot { generation, quota })
+                },
+                .ToBot { generation, quota } => bucket_replied(mut world.bucket, generation, quota, world.now),
+            },
+        }
+        world.flights.sort()
+        .Some(world)
+    }
+
+    fn check(_m: Self, world: LimitWorld, mut broken: Vec<verify.FailureId>) {
+        if world.broken { broken.push(broken_rule("never goes over a limit")) }
+        if world.stuck { broken.push(broken_rule("always knows when to try again")) }
+    }
+}
+
+priv fn check_every_order(model: LimitModel) needs { std.test.Asserts } {
+    let spec = verify.spec<LimitModel, LimitWorld, LimitAction>(model)
+    let _ = spec.explore(.{ name: "rate limit" })
+}
+
+test "no order or delay of replies makes requests go over a limit or get stuck" {
+    check_every_order(LimitModel { last_tick: 9, most_in_flight: 4, most_lost_replies: 0 })
+}
+
+test "lost replies never leave requests stuck" {
+    check_every_order(LimitModel { last_tick: 5, most_in_flight: 2, most_lost_replies: 2 })
+}
+
+priv struct FakeApi { served: u64 = 0, refused: u64 = 0, used: u64 = 0, window_ends: u64 = 0, busiest_second: u64 = 0, times: Vec<u64> = [] }
+
+@derive(Copy)
+priv struct FakeRules { limit: u64 = 1_000, window_ms: u64 = 1_000, latency_ms: u64 = 40, refuse_first: u64 = 0, retry_after: f64 = 0.0, global: bool = false }
+
+priv layer FakeExchange(rules: FakeRules, api: std.sync.Shared<std.sync.Mutex<FakeApi>>): Exchange needs { std.sys.Clock, std.tasks.Tasks } {
+    fn exchange(_request: Request) -> Answer fails { ApiError } {
+        let _ = try std.tasks.sleep(std.time.millis(rules.latency_ms.to_i64()))
+        let now = now_ms()
+        let answer = std.sync.Shared.with_mutex(api) { mut state => fake_answer(mut state, rules, now) }
+        let _ = try std.tasks.sleep(std.time.millis(rules.latency_ms.to_i64()))
+        answer
+    }
+}
+
+priv fn fake_answer(mut api: FakeApi, rules: FakeRules, now: u64) -> Answer {
+    api.times = [at for at in api.times if at + 1_000 > now]
+    api.times.push(now)
+    api.busiest_second = std.num.max(api.busiest_second, api.times.len())
+    if now >= api.window_ends { api.used = 0; api.window_ends = now + rules.window_ms }
+    let refuse = api.used >= rules.limit || api.refused < rules.refuse_first
+    let reset_after = (api.window_ends - now).to_f64() / 1000.0
+    if refuse { api.refused += 1 } else { api.used += 1; api.served += 1 }
+    let retry_after = if rules.retry_after > 0.0 { rules.retry_after } else { reset_after }
+    Answer {
+        status: if refuse { 429 } else { 200 },
+        body: if refuse { "{\"message\":\"You are being rate limited.\",\"retry_after\":$retry_after,\"global\":${rules.global}}" } else { "ok" },
+        limit_name: .Some("bucket"),
+        limit: .Some("${rules.limit}"),
+        remaining: .Some("${rules.limit - std.num.min(api.used, rules.limit)}"),
+        reset_after: .Some("$reset_after"),
+    }
+}
+
+priv struct Outcome { served: u64, refused: u64, busiest_second: u64, failures: Vec<ApiError>, took_ms: u64 }
+
+priv fn send_together(rules: FakeRules, requests: Vec<Request>) -> Outcome needs { std.sys.Clock, std.tasks.Tasks, std.Log } {
+    let api = std.sync.Shared.new_mutex<FakeApi>(FakeApi {})
+    defer std.sync.Shared.release_mutex(move api)
+    let limits = std.sync.Shared.new_mutex<RateLimits>(rate_limits_new())
+    defer std.sync.Shared.release_mutex(move limits)
+    let failures = std.sync.Channel.new<ApiError>(0)
+    defer std.sync.Channel.release(move failures)
+    let started = now_ms()
+    provide { FakeExchange(rules, api) } {
+        scope {
+            let sending = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+            for i in 0..requests.len() {
+                sending.push_linear(fork {
+                    try { let _ = limited_send(limits, 120_000, requests[i])? } catch { err => { let _ = failures.try_send(err) } }
+                })
+            }
+            for task in move sending { std.tasks.Task.join_ok(move task) }
+        }
+    }
+    let failed: Vec<ApiError> = []
+    while failures.try_recv() is .Ok(err) { failed.push(err) }
+    let took_ms = now_ms() - started
+    std.sync.Shared.with_mutex(api) { mut state =>
+        Outcome { served: state.served, refused: state.refused, busiest_second: state.busiest_second, failures: failed.clone(), took_ms }
+    }
+}
+
+priv fn message_to(channel: u64) -> Request {
+    Request { method: .Post, path: "/channels/$channel/messages", body: .Some("{}") }
+}
+
+priv bundle SimulatedTime = { std.tasks.Tasks.Deterministic, std.tasks.SimClock, std.Log.Null }
+
+test "a burst to one channel is spread out without a single refusal" {
+    provide { SimulatedTime } {
+        let sent = send_together(FakeRules { limit: 5, window_ms: 5_000 }, [message_to(1) for _ in 0..23])
+        assert sent.served == 23 && sent.refused == 0 && sent.failures.len() == 0
+        assert sent.took_ms >= 20_000 && sent.took_ms < 26_000
+    }
+}
+
+test "requests stay under Discord's global limit" {
+    provide { SimulatedTime } {
+        let sent = send_together(FakeRules {}, [message_to(channel) for channel in 0..180])
+        assert sent.served == 180 && sent.failures.len() == 0
+        assert sent.busiest_second <= 50
+    }
+}
+
+test "a refused request waits as long as Discord asks, then succeeds" {
+    provide { SimulatedTime } {
+        for global in [false, true] {
+            let sent = send_together(FakeRules { refuse_first: 1, retry_after: 52.405, global }, [message_to(1)])
+            assert sent.served == 1 && sent.refused == 1 && sent.failures.len() == 0
+            assert sent.took_ms >= 52_405 && sent.took_ms < 53_000
+        }
+    }
+}
+
+test "a refused interaction reply is retried too" {
+    provide { SimulatedTime } {
+        let reply = Request { method: .Post, path: "/interactions/1/token/callback" }
+        let sent = send_together(FakeRules { refuse_first: 1, retry_after: 0.3 }, [reply])
+        assert sent.served == 1 && sent.took_ms >= 300 && sent.took_ms < 1_000
+    }
+}
+
+test "a wait that is too long, or refusals that never stop, end as RateLimited" {
+    provide { SimulatedTime } {
+        let too_long = send_together(FakeRules { refuse_first: 1, retry_after: 600.0 }, [message_to(1)])
+        assert too_long.failures == [ApiError.RateLimited { retry_after_ms: 600_000 }]
+        assert too_long.took_ms < 1_000
+        let never_stops = send_together(FakeRules { refuse_first: 100, retry_after: 1.0 }, [message_to(1)])
+        assert never_stops.failures == [ApiError.RateLimited { retry_after_ms: 1_000 }]
+        assert never_stops.refused == MAX_REFUSALS
+    }
+}
+
+test "routes share a limit per channel, server or webhook, not per message or user" {
+    assert route_of(.Get, "/channels/1/messages/2?limit=5") == Route { template: "GET /channels/:id/messages/:id", resource: "channels/1", has_limits: true }
+    assert route_of(.Get, "/channels/1/messages/3") == route_of(.Get, "/channels/1/messages/2")
+    assert route_of(.Get, "/channels/9/messages/2") != route_of(.Get, "/channels/1/messages/2")
+    assert route_of(.Delete, "/channels/1/messages/2") != route_of(.Get, "/channels/1/messages/2")
+    assert route_of(.Put, "/channels/1/messages/2/reactions/a/@me") == route_of(.Put, "/channels/1/messages/3/reactions/b/@me")
+    assert route_of(.Post, "/webhooks/1/secret") == Route { template: "POST /webhooks/:id/:id", resource: "webhooks/1/secret", has_limits: true }
+    assert route_of(.Put, "/applications/42/guilds/99/commands").resource == "applications"
+    assert !route_of(.Post, "/interactions/1/token/callback").has_limits
+}
+
+test "routes Discord puts in the same bucket share its limit" {
+    let limits = rate_limits_new()
+    let read = route_of(.Get, "/channels/1/messages")
+    let write = route_of(.Post, "/channels/1/messages")
+    for route in [read.clone(), write] {
+        let (_, ticket) = take_turn(mut limits, route, 0)
+        turn_finished(mut limits, route, ticket, .Some("shared"), .Limited { limit: 2, remaining: 0, reset_after_ms: 500 }, .Nothing, 10)
+    }
+    let (turn, _) = take_turn(mut limits, read, 20)
+    assert turn == .WaitUntil { ms: 510 }
+}
+
+test "limits that are no longer needed are forgotten" {
+    let limits = rate_limits_new()
+    for i in 0..5_000u64 {
+        let route = route_of(.Post, "/webhooks/1/token$i")
+        let (_, ticket) = take_turn(mut limits, route, i * 100)
+        turn_finished(mut limits, route, ticket, .Some("hook"), .Limited { limit: 5, remaining: 4, reset_after_ms: 1_000 }, .Nothing, i * 100 + 50)
+    }
+    assert limits.buckets.len() <= 512
+}
+
+test "a refusal that isn't from Discord's API pauses everything" {
+    assert block_from(Answer { status: 429, body: "<html>", retry_after: .Some("30") }) == .Everything { ms: 30_000 }
+    assert block_from(Answer { status: 429, body: "<html>" }) == .Everything { ms: 5_000 }
+}
+
+test "new sessions wait when Discord says few are left today" {
+    assert wait_for_session_starts(SessionStartLimit { remaining: 900, reset_after: 14_400_000 }) == 0
+    assert wait_for_session_starts(SessionStartLimit { remaining: 5, reset_after: 14_400_000 }) == 14_400_000
+}

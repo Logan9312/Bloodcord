@@ -70,6 +70,7 @@ Working:
 
 - Connecting to the gateway, identifying and sending heartbeats
 - Reconnecting by itself and resuming, so events sent during a short drop still arrive. The bot only stops for problems a retry can't fix, such as a wrong token or an intent you haven't enabled
+- Rate limits. Requests wait their turn instead of failing. If the wait would be longer than two minutes, the call fails with `RateLimited`, which says how long to wait. Change that with `longest_rate_limit_wait_ms` in `Config`
 - Slash commands with every option type, choices, subcommands, autocomplete, permissions and translations
 - Registering commands
 - Handling events at the same time, so a slow handler doesn't hold up the others
@@ -78,7 +79,6 @@ Working:
 Planned for v0.1:
 
 - The full REST API and every documented gateway event
-- Automatic rate limiting
 - User and message commands, buttons, menus and modals
 - Replies with more than text
 

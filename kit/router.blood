@@ -133,6 +133,7 @@ pub fn bloodcord.dispatch(event: Event) -> Result<(), HandleError> needs { Handl
         .Ok(())
     } catch {
         ApiError.Refused { status, code, message } => .Err(.Api(.Refused { status, code, message })),
+        ApiError.RateLimited { retry_after_ms } => .Err(.Api(.RateLimited { retry_after_ms })),
         ApiError.Transport { detail } => .Err(.Api(.Transport { detail })),
         err => .Err(.Command(err)),
     }

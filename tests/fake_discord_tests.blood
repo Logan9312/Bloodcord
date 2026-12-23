@@ -124,6 +124,10 @@ fn answer_setup(mut sock: http.Socket, mut log: FakeDiscordLog) -> Option<str>
         sock.write_all(tx.view_of(), deadline_in(1_000))?
         return .Some(call.path.clone())
     }
+    if call.path.ends_with("/gateway/bot") {
+        respond(mut sock, 200, r#"{"url":"wss://gateway.discord.gg","shards":1,"session_start_limit":{"total":1000,"remaining":1000,"reset_after":0,"max_concurrency":1}}"#)?
+        return .None
+    }
     respond(mut sock, 200, if call.path.ends_with("/applications/@me") { r#"{"id":"2000","name":"pingbot"}"# } else { "[]" })?
     log.setup.push(call)
     .None
