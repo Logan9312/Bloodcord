@@ -1,0 +1,223 @@
+namespace bloodcord
+
+pub shareable service bloodcord.Gateway {
+    fn listen(sink: std.sync.Channel<Event>) fails { GatewayError };
+}
+
+priv const OP_DISPATCH: u32 = 0
+priv const OP_HEARTBEAT: u32 = 1
+priv const OP_IDENTIFY: u32 = 2
+priv const OP_RESUME: u32 = 6
+priv const OP_RECONNECT: u32 = 7
+priv const OP_INVALID_SESSION: u32 = 9
+priv const OP_HELLO: u32 = 10
+priv const OP_HEARTBEAT_ACK: u32 = 11
+
+priv const HELLO_TIMEOUT_MS: u64 = 20_000
+priv const SEND_TIMEOUT_MS: u64 = 10_000
+priv const MAX_MESSAGE_BYTES: u64 = 67_108_864
+
+@derive(std.Json)
+priv struct Payload {
+    op: u32,
+    @std.Json(raw, omit_empty) d: str,
+    s: Option<u64>,
+    t: Option<str>,
+}
+
+@derive(std.Json)
+priv struct Hello { heartbeat_interval: u64 }
+
+@derive(std.Json)
+priv struct IdentifyProperties { os: str, browser: str, device: str }
+
+@derive(std.Json)
+priv struct Identify { token: str, properties: IdentifyProperties, intents: u64 }
+
+@derive(std.Json)
+priv struct Resume { token: str, session_id: str, seq: u64 }
+
+@derive(std.Json)
+priv struct SessionStart { session_id: str, resume_gateway_url: str }
+
+@derive(std.Json)
+priv struct Outgoing<T> { op: u32, d: T }
+
+priv struct Heartbeat { interval_ms: u64, next_at: u64, acked: bool }
+
+priv struct Progress { ready_at: Option<u64> = .None }
+
+priv fn dropped(err: http.WsConnError) -> Disconnect {
+    Disconnect.Dropped { detail: "$err" }
+}
+
+priv fn gateway_send(mut conn: http.WsConn, text: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    try { conn.send_text(text, http.read_deadline(std.sys.Clock.now(), SEND_TIMEOUT_MS))? } catch {
+        err => fail dropped(err),
+    }
+}
+
+priv fn gateway_receive(mut conn: http.WsConn, deadline: u64) -> Option<Payload>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    loop {
+        let event = try { conn.next_event(deadline)? } catch {
+            http.WsConnError.Transport(http.FetchError.Timeout {}) => return .None,
+            err => fail dropped(err),
+        }
+        match move event {
+            .Some(.Message(.Text(text))) => return try { .Some(std.json.decode<Payload>(text)?) } catch {
+                std.json.Bad { at, expected, .. } => fail .Protocol { detail: "expected $expected at byte $at" },
+            },
+            .Some(.Closed(.Clean(.Status { code, reason }))) => fail .Closed { code, reason },
+            .Some(.Closed(_)) | .None => fail .Dropped { detail: "closed without a reason" },
+            .Some(_) => (),
+        }
+    }
+}
+
+priv fn heartbeat_send(mut conn: http.WsConn, mut beat: Heartbeat, seq: Option<u64>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    gateway_send(mut conn, std.json.encode(Outgoing<Option<u64>> { op: OP_HEARTBEAT, d: seq }))?
+    beat.acked = false
+}
+
+priv fn receive_hello(mut conn: http.WsConn) -> u64
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    let first = gateway_receive(mut conn, http.read_deadline(std.sys.Clock.now(), HELLO_TIMEOUT_MS))?
+    let .Some(hello) = first else { fail .Unresponsive }
+    if hello.op == OP_RECONNECT { fail .ReconnectRequested }
+    if hello.op != OP_HELLO { fail .Protocol { detail: "expected Hello, got op ${hello.op}" } }
+    let interval_ms = try { std.json.decode<Hello>(hello.d)?.heartbeat_interval } catch {
+        std.json.Bad { .. } => 0,
+    }
+    if interval_ms == 0 { fail .Protocol { detail: "Hello has no heartbeat interval" } }
+    interval_ms
+}
+
+priv fn send_opening(mut conn: http.WsConn, config: Config, opening: Opening, mut allowance: IdentifyAllowance)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    match opening {
+        .Identify => {
+            spend_identify(mut allowance, now_ms())
+            gateway_send(mut conn, std.json.encode(Outgoing<Identify> {
+                op: OP_IDENTIFY,
+                d: Identify {
+                    token: config.token.clone(),
+                    properties: IdentifyProperties { os: "linux", browser: "bloodcord", device: "bloodcord" },
+                    intents: config.intents,
+                },
+            }))?
+        },
+        .Resume { session_id, seq, .. } => gateway_send(mut conn, std.json.encode(Outgoing<Resume> {
+            op: OP_RESUME,
+            d: Resume { token: config.token.clone(), session_id: session_id.clone(), seq },
+        }))?,
+    }
+}
+
+priv fn gateway_session(
+    mut conn: http.WsConn, config: Config, sink: std.sync.Channel<Event>,
+    opening: Opening, mut link: Link, mut allowance: IdentifyAllowance, mut progress: Progress,
+) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    let interval_ms = receive_hello(mut conn)?
+    let random_first_delay_ms = random_below(interval_ms)
+    let beat = Heartbeat { interval_ms, next_at: http.read_deadline(std.sys.Clock.now(), random_first_delay_ms), acked: true }
+    send_opening(mut conn, config, opening, mut allowance)?
+
+    while true {
+        if std.sys.Clock.now() >= beat.next_at {
+            if !beat.acked { fail .Unresponsive }
+            heartbeat_send(mut conn, mut beat, link.last_seq)?
+            beat.next_at = http.read_deadline(std.sys.Clock.now(), beat.interval_ms)
+        }
+        let .Some(message) = gateway_receive(mut conn, beat.next_at)? else { continue }
+        match message.op {
+            OP_DISPATCH => {
+                let name = message.t ?? ""
+                if name == "READY" { remember_session(mut link, message.d) }
+                if message.s is .Some(seq) { event_received(mut link, seq) }
+                if progress.ready_at is .None { progress.ready_at = .Some(now_ms()) }
+                let _ = sink.try_send(Event.from_dispatch(name, message.d))
+            },
+            OP_HEARTBEAT => heartbeat_send(mut conn, mut beat, link.last_seq)?,
+            OP_HEARTBEAT_ACK => beat.acked = true,
+            OP_RECONNECT => fail .ReconnectRequested,
+            OP_INVALID_SESSION => fail .InvalidSession { resumable: message.d == "true" },
+            _ => (),
+        }
+    }
+}
+
+priv fn remember_session(mut link: Link, ready: str) {
+    try {
+        let start = std.json.decode<SessionStart>(ready)?
+        session_started(mut link, start.session_id, start.resume_gateway_url)
+    } catch {
+        std.json.Bad { .. } => forget_session(mut link),
+    }
+}
+
+priv fn now_ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
+
+priv fn random_below(limit: u64) -> u64 needs { std.sys.Random } {
+    let bytes = try { std.sys.Random.bytes(8)? } catch { _ => return limit / 2 }
+    let n: u64 = 0
+    for b in bytes { n = (n << 8) | b.to_u64() }
+    n % limit
+}
+
+priv fn resume_address(resume_url: str, gateway_url: str) -> str {
+    let query = try { gateway_url[gateway_url.find("?")?..] } catch { std.NotFound {} => "" }
+    let slash = if resume_url.ends_with("/") { "" } else { "/" }
+    "$resume_url$slash$query"
+}
+
+priv fn gateway_connection(
+    config: Config, sink: std.sync.Channel<Event>,
+    opening: Opening, mut link: Link, mut allowance: IdentifyAllowance, mut progress: Progress,
+) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup }
+    fails { Disconnect } {
+    let url = match opening {
+        .Resume { url: .Some(resume_url), .. } => resume_address(resume_url, config.gateway_url),
+        _ => config.gateway_url.clone(),
+    }
+    let local = may_skip_encryption(config.gateway_url) && may_skip_encryption(url)
+    let dial = http.WsDialConfig {
+        allow_insecure: local,
+        allow_private_ips: local,
+        client: http.WsClientConfig { max_frame_bytes: MAX_MESSAGE_BYTES, max_message_bytes: MAX_MESSAGE_BYTES },
+    }
+    let conn = try { http.WsConn.connect(url, [("User-Agent", config.user_agent.clone())], .None, dial)? } catch {
+        err => fail Disconnect.Unreachable { detail: "$err" },
+    }
+    let ended = try gateway_session(mut conn, config, sink, opening, mut link, mut allowance, mut progress)
+    if std.tasks.scope_cancelled() { conn.close(http.WsClose.normal(), 1_000) } else { conn.abort() }
+    ended?
+}
+
+priv fn gateway_listen(config: Config, sink: std.sync.Channel<Event>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log }
+    fails { GatewayError } {
+    let link = Link {}
+    let allowance = IdentifyAllowance { refilled_at_ms: now_ms() }
+    loop {
+        let opening = next_opening(link)
+        let longest_wait_ms = longest_wait_ms(link)
+        let wait_ms = if longest_wait_ms == 0 { 0 } else { longest_wait_ms / 2 + random_below(longest_wait_ms / 2) }
+        if opening is .Identify { wait_ms = std.num.max(wait_ms, identify_wait_ms(mut allowance, now_ms())) }
+        try { std.tasks.sleep(std.time.millis(wait_ms.to_i64()))? } catch { std.tasks.Cancelled {} => return }
+
+        let progress = Progress {}
+        let ended = try gateway_connection(config, sink, opening, mut link, mut allowance, mut progress)
+        if std.tasks.scope_cancelled() { return }
+        let .Err(why) = ended else { continue }
+        let lasted: Lasted = match progress.ready_at {
+            .None => .NothingReceived,
+            .Some(at) => if now_ms() - at >= LONG_ENOUGH_MS { .LongEnough } else { .Briefly },
+        }
+        link_disconnected(mut link, why, lasted)?
+        let next = if next_opening(link) is .Identify { "starting a new session" } else { "resuming" }
+        if why is .ReconnectRequested { std.Log.info("Discord asked for a reconnect, $next") } else { std.Log.warn("gateway connection ended: $why, $next") }
+    }
+}

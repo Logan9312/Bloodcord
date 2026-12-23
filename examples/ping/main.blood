@@ -1,0 +1,11 @@
+namespace ping
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let config = bloodcord.Config.from_env()?
+        provide { bloodcord.Live(config), DemoStock, ShopBot } {
+            register_all()?
+            bloodcord.run(bloodcord.dispatch)?
+        }
+    }
+}

@@ -1,0 +1,236 @@
+namespace bloodcord
+
+@derive(Copy, OptionType, Eq, std.Show)
+priv enum EventKind {
+    @bloodcord.OptionType(name: "Game night", name_fr: "Soirée jeux")
+    GameNight,
+    Tournament,
+}
+
+@derive(Options)
+priv struct CreateEvent {
+    title: str,
+    kind: EventKind,
+    host: User,
+    channel: Channel,
+    hours: f64,
+    players: Option<i64>,
+    ping: Option<Role>,
+    invite: Option<Mentionable>,
+    banner: Option<Attachment>,
+    hidden: Option<bool>,
+}
+
+priv const EVENT: Command<CreateEvent> = Command {
+    name: "event",
+    name_localizations: [(.French, "evenement"), (.ChineseTaiwan, "活動")],
+    description: "Creates an event",
+    description_localizations: [(.French, "Crée un événement")],
+    default_member_permissions: [.ManageEvents, .ManageGuild],
+    contexts: [.Server, .BotDm, .PrivateChannel],
+    integration_types: [.Server, .User],
+    nsfw: true,
+    options: CreateEvent.options(
+        title: .{
+            description: "What to call it",
+            name_localizations: [(.French, "titre")],
+            description_localizations: [(.French, "Le nom")],
+            min_length: 3,
+            max_length: 100,
+        },
+        kind: .{ description: "What kind" },
+        host: .{ description: "Who runs it" },
+        channel: .{ description: "Where", channel_types: [.Voice, .Forum] },
+        hours: .{ description: "How long", min_value: 0.5, max_value: 12.0 },
+        players: .{ description: "Player limit", min_value: 0.0, max_value: 100.0 },
+        ping: .{ description: "Role to ping" },
+        invite: .{ description: "Who to invite" },
+        banner: .{ description: "Banner image", file_types: [".png", ".jpg"] },
+        hidden: .{ description: "Hide it" },
+    ),
+}
+
+priv fn create_event(command: SlashCommand<CreateEvent>) needs { Rest } fails { ApiError } {
+    command.reply(described(command.options))?
+}
+
+priv fn described(event: CreateEvent) -> str {
+    let players = match event.players { .Some(count) => "$count", .None => "any" }
+    let ping = match event.ping { .Some(role) => role.name.clone(), .None => "nobody" }
+    let invite = match event.invite { .Some(.User(user)) => "user ${user.username}", .Some(.Role(role)) => "role ${role.name}", .None => "nobody" }
+    let banner = match event.banner { .Some(file) => "${file.filename} ${file.size}", .None => "none" }
+    "${event.title}, ${event.kind}, ${event.host.username}, ${event.channel.name}, ${event.hours}h, $players, $ping, $invite, $banner, ${event.hidden.unwrap_or(false)}"
+}
+
+priv const PING: Command<()> = Command { name: "ping", description: "Pong", options: no_options() }
+
+priv fn ping(command: SlashCommand<()>) needs { Rest } fails { ApiError } { command.reply("Pong!")? }
+
+priv const ADMIN: Group = Group { name: "admin", description: "Admin", default_member_permissions: [.Administrator] }
+priv const EVENTS: Group = Group { name: "events", description: "Events", name_localizations: [(.French, "evenements")] }
+
+priv const REMOVE: Command<Remove> = Command {
+    name: "remove",
+    name_localizations: [(.French, "supprimer")],
+    description: "Removes an event",
+    options: Remove.options(title: .{ description: "Which one", autocomplete: true }),
+}
+
+@derive(Options)
+priv struct Remove { title: str }
+
+priv fn remove(command: SlashCommand<Remove>) needs { Rest } fails { ApiError } { command.reply("Removed ${command.options.title}")? }
+
+priv fn suggest_title(typing: Typing) -> Vec<Choice> {
+    [Choice { name: title.clone(), value: title.clone() } for title in ["Finals", "Friendly", "Practice"] if title.starts_with(typing.text)]
+}
+
+priv layer TestBot: Handler needs { Rest } {
+    fn commands(mut bot: Commands) fails { ApiError, BadCommand } {
+        bot.route(PING, ping)?
+        bot.route(EVENT, create_event)?
+        bot.group(ADMIN) { admin =>
+            admin.group(EVENTS) { events =>
+                events.route(REMOVE, remove)?
+                events.autocomplete(REMOVE, suggest_title)?
+            }
+        }
+    }
+}
+
+priv layer RepeatedCommand: Handler needs { Rest } {
+    fn commands(mut bot: Commands) fails { ApiError, BadCommand } {
+        bot.route(PING, ping)?
+        bot.route(PING, ping)?
+    }
+}
+
+priv layer PermissionsOnSubcommand: Handler needs { Rest } {
+    fn commands(mut bot: Commands) fails { ApiError, BadCommand } {
+        bot.group(ADMIN) { admin => admin.route(EVENT, create_event)? }
+    }
+}
+
+priv layer Recorded(sent: std.sync.Channel<str>): Rest {
+    fn send(request: Request) -> str fails { ApiError } {
+        let body = match request.body { .Some(json) => json.clone(), .None => "" }
+        let _ = sent.try_send(body)
+        ""
+    }
+}
+
+priv fn received(type: u32, data: str) -> Event {
+    Event.from_dispatch("INTERACTION_CREATE", "{\"id\":\"1\",\"application_id\":\"2\",\"token\":\"t\",\"type\":$type,\"data\":$data}")
+}
+
+priv fn reply_to(event: Event) -> str needs { std.tasks.Tasks } fails { ApiError, BadCommand } {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent) } { provide { TestBot } { handle(event)? } }
+    sent.try_recv().ok() ?? "no reply"
+}
+
+priv fn refusal(event: Event) -> Option<BadCommand> needs { std.tasks.Tasks } {
+    try { let _ = reply_to(event)?; .None } catch {
+        ApiError.Refused { .. } | ApiError.Transport { .. } => .None,
+        problem => .Some(problem),
+    }
+}
+
+priv fn definition_problem() -> Option<BadCommand> needs { Handler } {
+    try { let _ = command_definitions()?; .None } catch {
+        ApiError.Refused { .. } | ApiError.Transport { .. } => .None,
+        problem => .Some(problem),
+    }
+}
+
+priv const REQUIRED_OPTIONS: str = r#"{"name":"title","type":3,"value":"Finals"},{"name":"kind","type":3,"value":"game_night"},{"name":"host","type":6,"value":"5"},{"name":"channel","type":7,"value":"6"},{"name":"hours","type":10,"value":2.5}"#
+priv const RESOLVED: str = r#"{"users":{"5":{"id":"5","username":"sam"}},"channels":{"6":{"id":"6","name":"general"}},"roles":{"7":{"id":"7","name":"players"}},"attachments":{"8":{"id":"8","filename":"a.png","size":12,"url":"https://cdn.example/a.png"}}}"#
+
+priv fn event_command(options: str) -> Event {
+    received(2, "{\"id\":\"9\",\"name\":\"event\",\"resolved\":$RESOLVED,\"options\":[$options]}")
+}
+
+test "a definition sends every setting Discord has for slash commands" {
+    assert std.json.encode(EVENT.definition()) == r#"{"name":"event","name_localizations":{"fr":"evenement","zh-TW":"活動"},"description":"Creates an event","description_localizations":{"fr":"Crée un événement"},"options":[{"type":3,"name":"title","name_localizations":{"fr":"titre"},"description":"What to call it","description_localizations":{"fr":"Le nom"},"required":true,"min_length":3,"max_length":100},{"type":3,"name":"kind","description":"What kind","required":true,"choices":[{"name":"Game night","value":"game_night","name_localizations":{"fr":"Soirée jeux"}},{"name":"tournament","value":"tournament"}]},{"type":6,"name":"host","description":"Who runs it","required":true},{"type":7,"name":"channel","description":"Where","required":true,"channel_types":[2,15]},{"type":10,"name":"hours","description":"How long","required":true,"min_value":0.5,"max_value":12.0},{"type":4,"name":"players","description":"Player limit","required":false,"min_value":0,"max_value":100},{"type":8,"name":"ping","description":"Role to ping","required":false},{"type":9,"name":"invite","description":"Who to invite","required":false},{"type":11,"name":"banner","description":"Banner image","required":false,"file_types":[".png",".jpg"]},{"type":5,"name":"hidden","description":"Hide it","required":false}],"default_member_permissions":"8589934624","contexts":[0,1,2],"integration_types":[0,1],"nsfw":true}"#
+}
+
+test "a handler reads every option type" {
+    let options = REQUIRED_OPTIONS.concat(r#",{"name":"players","type":4,"value":8},{"name":"ping","type":8,"value":"7"},{"name":"invite","type":9,"value":"5"},{"name":"banner","type":11,"value":"8"},{"name":"hidden","type":5,"value":true}"#)
+    provide { std.tasks.PoolTasks } {
+        assert reply_to(event_command(options))?.contains("Finals, EventKind.GameNight, sam, general, 2.5h, 8, players, user sam, a.png 12, true")
+    }
+}
+
+test "options the user left out are None" {
+    provide { std.tasks.PoolTasks } {
+        assert reply_to(event_command(REQUIRED_OPTIONS))?.contains("2.5h, any, nobody, nobody, none, false")
+    }
+}
+
+test "a mentionable can be a role" {
+    provide { std.tasks.PoolTasks } {
+        assert reply_to(event_command(REQUIRED_OPTIONS.concat(r#",{"name":"invite","type":9,"value":"7"}"#)))?.contains("role players")
+    }
+}
+
+test "a missing required option, a wrong type and an unknown command are reported" {
+    provide { std.tasks.PoolTasks } {
+        assert refusal(event_command(r#"{"name":"kind","type":3,"value":"game_night"}"#)) == .Some(.MissingOption { name: "title" })
+        assert refusal(event_command(r#"{"name":"title","type":4,"value":5}"#)) == .Some(.WrongOptionType { name: "title" })
+        assert refusal(received(2, r#"{"id":"9","name":"gone"}"#)) == .Some(.UnknownCommand { name: "gone" })
+    }
+}
+
+test "groups inside groups register and run" {
+    provide { std.tasks.PoolTasks } {
+        let sent = std.sync.Channel.new<str>(0)
+        defer std.sync.Channel.release(move sent)
+        provide { Recorded(sent) } {
+            provide { TestBot } {
+                assert std.json.encode(command_definitions()?[2]) == r#"{"name":"admin","description":"Admin","options":[{"type":2,"name":"events","name_localizations":{"fr":"evenements"},"description":"Events","required":false,"options":[{"type":1,"name":"remove","name_localizations":{"fr":"supprimer"},"description":"Removes an event","required":false,"options":[{"type":3,"name":"title","description":"Which one","required":true,"autocomplete":true}]}]}],"default_member_permissions":"8"}"#
+            }
+        }
+        let chosen = r#"{"id":"9","name":"admin","options":[{"name":"events","type":2,"options":[{"name":"remove","type":1,"options":[{"name":"title","type":3,"value":"F","focused":true}]}]}]}"#
+        assert reply_to(received(2, chosen))?.contains("Removed F")
+        assert reply_to(received(4, chosen))? == r#"{"type":8,"data":{"choices":[{"name":"Finals","value":"Finals"},{"name":"Friendly","value":"Friendly"}]}}"#
+    }
+}
+
+test "a command routed twice can't be registered" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent) } {
+        provide { RepeatedCommand } { assert definition_problem() == .Some(.DuplicateCommand { name: "ping" }) }
+    }
+}
+
+test "permissions on a subcommand are refused, because Discord ignores them" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent) } {
+        provide { PermissionsOnSubcommand } { assert definition_problem() == .Some(.SettingsOnSubcommand { name: "event" }) }
+    }
+}
+
+test "a bot registers its commands, then answers one over the gateway" {
+    provide { TestHost } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        provide { bloodcord.Live(local_config(listener)?) } {
+            provide { TestBot } {
+                scope {
+                    let server = fork { fake_discord_serve(listener, ping_script(), 10_000) }
+                    let registered = try { let _ = current_application()?.overwrite_commands(.Global)?; true } catch { _ => false }
+                    let _ = try bloodcord.run(bloodcord.dispatch)
+                    let seen = std.tasks.Task.join_ok(move server)
+                    assert registered
+                    assert seen.problem == ""
+                    assert ["${call.method} ${call.path}" for call in seen.setup] == ["Method.Get /api/v10/applications/@me", "Method.Put /api/v10/applications/2000/commands"]
+                    assert seen.setup[1].body == std.json.encode(command_definitions()?)
+                    assert [call.body.clone() for call in seen.calls] == [r#"{"type":4,"data":{"content":"Pong!"}}"#]
+                }
+            }
+        }
+    }
+}

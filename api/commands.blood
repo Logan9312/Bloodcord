@@ -1,0 +1,130 @@
+namespace bloodcord
+
+priv const SUB_COMMAND: u32 = 1
+priv const SUB_COMMAND_GROUP: u32 = 2
+priv const INTEGER: u32 = 4
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.Context { Server, BotDm, PrivateChannel }
+
+pub fn Context.code(x: Context) -> u32 { match x { .Server => 0, .BotDm => 1, .PrivateChannel => 2 } }
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.InstallType { Server, User }
+
+pub fn InstallType.code(x: InstallType) -> u32 { match x { .Server => 0, .User => 1 } }
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.ChannelType {
+    Text,
+    Dm,
+    Voice,
+    GroupDm,
+    Category,
+    Announcement,
+    AnnouncementThread,
+    PublicThread,
+    PrivateThread,
+    Stage,
+    Directory,
+    Forum,
+    Media,
+}
+
+pub fn ChannelType.code(x: ChannelType) -> u32 {
+    match x {
+        .Text => 0,
+        .Dm => 1,
+        .Voice => 2,
+        .GroupDm => 3,
+        .Category => 4,
+        .Announcement => 5,
+        .AnnouncementThread => 10,
+        .PublicThread => 11,
+        .PrivateThread => 12,
+        .Stage => 13,
+        .Directory => 14,
+        .Forum => 15,
+        .Media => 16,
+    }
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.Choice {
+    pub name: str,
+    pub value: str,
+    @std.Json(raw, omit_empty) pub name_localizations: str = "",
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.CommandOption {
+    pub type: u32,
+    pub name: str,
+    @std.Json(raw, omit_empty) pub name_localizations: str = "",
+    pub description: str,
+    @std.Json(raw, omit_empty) pub description_localizations: str = "",
+    pub required: bool = false,
+    @std.Json(omit_empty) pub choices: Vec<Choice> = [],
+    @std.Json(omit_empty) pub options: Vec<CommandOption> = [],
+    @std.Json(omit_empty) pub channel_types: Vec<u32> = [],
+    @std.Json(raw, omit_empty) pub min_value: str = "",
+    @std.Json(raw, omit_empty) pub max_value: str = "",
+    @std.Json(omit_empty) pub min_length: Option<i64> = .None,
+    @std.Json(omit_empty) pub max_length: Option<i64> = .None,
+    @std.Json(omit_empty) pub autocomplete: Option<bool> = .None,
+    @std.Json(omit_empty) pub file_types: Vec<str> = [],
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.CommandDefinition {
+    pub name: str,
+    @std.Json(raw, omit_empty) pub name_localizations: str = "",
+    pub description: str,
+    @std.Json(raw, omit_empty) pub description_localizations: str = "",
+    pub options: Vec<CommandOption> = [],
+    @std.Json(omit_empty) pub default_member_permissions: Option<str> = .None,
+    @std.Json(omit_empty) pub contexts: Vec<u32> = [],
+    @std.Json(omit_empty) pub integration_types: Vec<u32> = [],
+    @std.Json(omit_empty) pub nsfw: Option<bool> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.RegisteredCommand {
+    pub id: Snowflake,
+    pub name: str,
+    pub description: str,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.Application {
+    pub id: Snowflake,
+}
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.CommandScope { Global, Guild(Snowflake) }
+
+priv fn call<T: std.Json>(method: Method, path: str, body: Option<str>) -> T needs { Rest } fails { ApiError } {
+    let reply = Rest.send(Request { method, path: path.clone(), body: body.clone() })?
+    try { std.json.decode<T>(reply)? } catch {
+        std.json.Bad { .. } => fail ApiError.Transport { detail: "unexpected reply from $path" },
+    }
+}
+
+pub fn bloodcord.current_application() -> Application needs { Rest } fails { ApiError } {
+    call<Application>(.Get, "/applications/@me", .None)?
+}
+
+priv fn commands_path(application: Application, scope: CommandScope) -> str {
+    match scope {
+        .Global => "/applications/${application.id}/commands",
+        .Guild(guild) => "/applications/${application.id}/guilds/$guild/commands",
+    }
+}
+
+pub fn Application.list_commands(x: Application, scope: CommandScope) -> Vec<RegisteredCommand> needs { Rest } fails { ApiError } {
+    call<Vec<RegisteredCommand>>(.Get, commands_path(x, scope), .None)?
+}
+
+pub fn Application.delete_command(x: Application, scope: CommandScope, id: Snowflake) needs { Rest } fails { ApiError } {
+    let _ = Rest.send(Request { method: .Delete, path: "${commands_path(x, scope)}/$id" })?
+}

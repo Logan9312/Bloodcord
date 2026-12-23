@@ -1,0 +1,20 @@
+namespace bloodcord
+
+pub struct bloodcord.Config {
+    pub token: str,
+    pub intents: u64 = 0,
+    pub api_url: str = "https://discord.com/api/v10",
+    pub gateway_url: str = "wss://gateway.discord.gg/?v=10&encoding=json",
+    pub user_agent: str = "DiscordBot (https://github.com/Logan9312/Bloodcord, 0.1.0)",
+}
+
+@derive(Eq, std.Show)
+pub struct bloodcord.MissingEnv { pub name: str }
+
+pub fn Config.from_env() -> Config needs { std.sys.Env } fails { MissingEnv } {
+    Config { token: std.sys.Env.var("DISCORD_TOKEN") ?? fail MissingEnv { name: "DISCORD_TOKEN" } }
+}
+
+priv fn may_skip_encryption(url: str) -> bool {
+    (url.starts_with("http://127.0.0.1:") || url.starts_with("ws://127.0.0.1:")) && !url.contains("@")
+}

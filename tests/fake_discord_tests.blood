@@ -1,0 +1,236 @@
+namespace bloodcord
+
+const READY: str = r#"{"v":10,"user":{"id":"1000","username":"pingbot","global_name":null,"bot":true},"guilds":[],"session_id":"session","resume_gateway_url":"RESUME_URL","application":{"id":"2000","flags":0}}"#
+const PING_COMMAND: str = r#"{"id":"3000","application_id":"2000","type":2,"token":"interaction-token","version":1,"guild_id":"4000","channel_id":"5000","data":{"id":"6000","name":"ping","type":1},"member":{"user":{"id":"7000","username":"ada"},"roles":[]}}"#
+
+@derive(Eq, std.Show)
+enum Interruption { IgnoreHeartbeats, AskToReconnect, Drop, Close { code: u16 }, EndSession }
+
+struct FakeDiscordScript {
+    interruptions: Vec<Interruption> = [],
+    heartbeat_ms: u64 = 100,
+    events: Vec<(str, str)>,
+    status: u16 = 204,
+    reply: str = "",
+    calls: u64 = 1,
+}
+
+@derive(Eq, std.Show)
+struct FakeDiscordCall { method: http.Method, path: str, authorization: str, body: str }
+
+@derive(Eq, std.Show)
+struct FakeOpening { path: str, op: u32, d: str }
+
+@derive(Eq, std.Show)
+struct FakeDiscordLog {
+    openings: Vec<FakeOpening> = [],
+    heartbeats: Vec<str> = [],
+    setup: Vec<FakeDiscordCall> = [],
+    calls: Vec<FakeDiscordCall> = [],
+    problem: str = "",
+}
+
+struct FakeRequest { call: FakeDiscordCall, websocket_key: str }
+
+@derive(std.Json)
+struct FakeFrame { op: u32, @std.Json(raw, omit_empty) d: str }
+
+@derive(std.Json)
+struct FakeResume { seq: u64 }
+
+
+const HTTP_DATE: str = "Wed, 23 Dec 2026 00:00:00 GMT"
+
+fn deadline_in(ms: u64) -> u64 needs { std.sys.Clock } { http.read_deadline(std.sys.Clock.now(), ms) }
+
+fn fake_discord_listen() -> std.os.Fd needs { std.sys.Net } fails { std.sys.IoError } {
+    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions { backlog: 128 })?
+    errdefer std.sys.Net.close_quiet(move listener)
+    std.sys.Net.set_nonblocking(listener, true)?
+    listener
+}
+
+fn accept_soon(listener: std.os.Fd) -> Option<http.Socket> needs { std.sys.Net, std.sys.Poll } {
+    try { .Some(http.Socket.from_fd(std.sys.Net.accept_nonblocking(listener)?)?) } catch { _ => .None }
+}
+
+fn accept_before(listener: std.os.Fd, deadline: u64) -> Option<http.Socket>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    while std.sys.Clock.now() < deadline {
+        if accept_soon(listener) is .Some(sock) { return .Some(move sock) }
+        let _ = try std.tasks.sleep(std.time.millis(5))
+    }
+    .None
+}
+
+fn read_request(mut sock: http.Socket) -> FakeRequest
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error, std.Malformed } {
+    let deadline = deadline_in(2_000)
+    let rx = std.bytes.Bytes.new()
+    let scanned: u64 = 0
+    loop {
+        match http.next_request(rx.view_of(), mut scanned, 65536) {
+            .Whole { req } => {
+                let bytes = rx.view_of()
+                let start = req.body.off.to_u64()
+                return FakeRequest {
+                    call: FakeDiscordCall {
+                        method: req.head.method,
+                        path: http.target(bytes, req.head),
+                        authorization: http.request_header(req, bytes, "Authorization") ?? "",
+                        body: std.bytes.to_str(bytes[start..start + req.body.len.to_u64()])?,
+                    },
+                    websocket_key: http.request_header(req, bytes, "Sec-WebSocket-Key") ?? "",
+                }
+            },
+            .More => if sock.read(mut rx, 65536, deadline)? == 0 { fail std.Malformed { at: rx.len() } },
+            .Refused { at, .. } => fail std.Malformed { at },
+        }
+    }
+}
+
+fn respond(mut sock: http.Socket, status: u16, json: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    let tx = std.bytes.Bytes.new()
+    http.write_response(mut tx, http.Response.text(status, json.clone()), HTTP_DATE, true, .Full)
+    sock.write_all(tx.view_of(), deadline_in(1_000))?
+}
+
+fn send_frame(mut ws: http.Socket, opcode: u8, payload: [u8])
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    ws.write_all(http.ws_encode_frame(true, opcode, payload, .None).view_of(), deadline_in(1_000))?
+}
+
+fn accept_bot(listener: std.os.Fd, deadline: u64, mut log: FakeDiscordLog) -> Option<(http.Socket, str)>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks }
+    fails { std.sys.IoError, tls.Error, std.Malformed } {
+    while accept_before(listener, deadline) is .Some(accepted) {
+        let sock = move accepted
+        let gateway_path = try { answer_setup(mut sock, mut log)? } catch {
+            err => { sock.close_before(deadline_in(1_000)); fail err },
+        }
+        if gateway_path is .Some(path) { return .Some((move sock, path.clone())) }
+        sock.close_before(deadline_in(1_000))
+    }
+    .None
+}
+
+fn answer_setup(mut sock: http.Socket, mut log: FakeDiscordLog) -> Option<str>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error, std.Malformed } {
+    let FakeRequest { call, websocket_key } = read_request(mut sock)?
+    if websocket_key != "" {
+        let tx = std.bytes.Bytes.new()
+        let _ = http.write_websocket_upgrade(mut tx, websocket_key, "", HTTP_DATE)
+        sock.write_all(tx.view_of(), deadline_in(1_000))?
+        return .Some(call.path.clone())
+    }
+    respond(mut sock, 200, if call.path.ends_with("/applications/@me") { r#"{"id":"2000","name":"pingbot"}"# } else { "[]" })?
+    log.setup.push(call)
+    .None
+}
+
+fn fake_discord_serve(listener: std.os.Fd, script: FakeDiscordScript, timeout_ms: u64) -> FakeDiscordLog
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    let log = FakeDiscordLog {}
+    try { play_script(listener, script, timeout_ms, mut log)? } catch {
+        std.sys.IoError { path, kind } => log.problem = "socket error: $kind $path",
+        std.Malformed { at } => log.problem = "the bot sent a bad request at byte $at",
+        _ => log.problem = "tls error",
+    }
+    log
+}
+
+fn send_text(mut ws: http.Socket, json: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    send_frame(mut ws, http.WS_OPCODE_TEXT, json)?
+}
+
+fn send_close(mut ws: http.Socket, code: u16, reason: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    let close = std.bytes.Bytes.new()
+    close.push_u16_be(code)
+    close.push_str(reason)
+    send_frame(mut ws, http.WS_OPCODE_CLOSE, close.view_of())?
+}
+
+fn send_event(mut ws: http.Socket, seq: u64, name: str, json: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    send_text(mut ws, "{\"op\":0,\"s\":$seq,\"t\":\"$name\",\"d\":$json}")?
+}
+
+fn play_script(listener: std.os.Fd, script: FakeDiscordScript, timeout_ms: u64, mut log: FakeDiscordLog)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks }
+    fails { std.sys.IoError, tls.Error, std.Malformed } {
+    let deadline = deadline_in(timeout_ms)
+    for i in 0..script.interruptions.len() + 1 {
+        let .Some((sock, path)) = accept_bot(listener, deadline, mut log)? else { log.problem = "no bot connected"; return }
+        let ws = move sock
+        defer ws.close_before(deadline_in(1_000))
+        play_connection(listener, mut ws, path, script, if i < script.interruptions.len() { .Some(script.interruptions[i].clone()) } else { .None }, deadline, mut log)?
+        if log.problem != "" { return }
+    }
+}
+
+fn play_connection(
+    listener: std.os.Fd, mut ws: http.Socket, path: str, script: FakeDiscordScript,
+    interruption: Option<Interruption>, deadline: u64, mut log: FakeDiscordLog,
+) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error, std.Malformed } {
+    send_text(mut ws, "{\"op\":10,\"d\":{\"heartbeat_interval\":${script.heartbeat_ms}}}")?
+    let resume_url = "ws://127.0.0.1:${std.sys.Net.local_port(listener)?}/resume"
+    let last_seq: u64 = 0
+    let rx = std.bytes.Bytes.new()
+    while true {
+        if std.sys.Clock.now() > deadline { log.problem = "timed out"; return }
+        let read = try { Option.Some(ws.read(mut rx, 65536, deadline_in(5))?) } catch {
+            std.sys.IoError { kind: .TimedOut, .. } => Option<u64>.None,
+            other => if interruption is .Some(_) { return } else { fail other },
+        }
+        if read == .Some(0) { return }
+        while http.ws_decode_frame(rx.view_of(), 65536) is .Frame { frame, consumed } {
+            rx.consume(consumed)
+            if frame.opcode == http.WS_OPCODE_CLOSE {
+                let code = frame.payload.view_of()
+                let ends_session = code.len >= 2 && code[0] == 3 && (code[1] == 232 || code[1] == 233)
+                if ends_session && interruption is .Some(_) { log.problem = "the bot ended a session it should resume" }
+                return
+            }
+            if frame.opcode != http.WS_OPCODE_TEXT { continue }
+            let message = try { std.json.decode_bytes<FakeFrame>(frame.payload.view_of())? } catch {
+                std.json.Bad { .. } => { log.problem = "the bot sent invalid JSON"; return },
+            }
+            if message.op == OP_HEARTBEAT {
+                log.heartbeats.push(message.d.clone())
+                if !(interruption is .Some(.IgnoreHeartbeats)) { send_text(mut ws, "{\"op\":11}")? }
+                if log.calls.len() >= script.calls && message.d == "$last_seq" {
+                    return send_close(mut ws, 4004, "script finished")?
+                }
+            } else if message.op == OP_IDENTIFY || message.op == OP_RESUME {
+                log.openings.push(FakeOpening { path: path.clone(), op: message.op, d: message.d.clone() })
+                if interruption is .Some(.EndSession) { return send_text(mut ws, "{\"op\":9,\"d\":false}")? }
+                let resumed = message.op == OP_RESUME
+                let seen = if resumed {
+                    try { std.json.decode<FakeResume>(message.d)?.seq } catch { std.json.Bad { .. } => 0 }
+                } else { 0 }
+                last_seq = if interruption is .Some(_) { std.num.max(seen, 1) } else { script.events.len() }
+                for i in seen..last_seq {
+                    let (name, json) = script.events[i]
+                    send_event(mut ws, i + 1, name, json.replace("RESUME_URL", resume_url))?
+                }
+                if resumed { last_seq += 1; send_event(mut ws, last_seq, "RESUMED", "{}")? }
+                match interruption {
+                    .Some(.AskToReconnect) => send_text(mut ws, "{\"op\":7,\"d\":null}")?,
+                    .Some(.Close { code }) => return send_close(mut ws, code, "interrupted")?,
+                    .Some(.Drop) => return,
+                    _ => (),
+                }
+            }
+        }
+        if interruption is .None && accept_soon(listener) is .Some(accepted) {
+            let sock = move accepted
+            defer sock.close_before(deadline_in(1_000))
+            let request = read_request(mut sock)?
+            respond(mut sock, script.status, script.reply)?
+            log.calls.push(request.call.clone())
+        }
+    }
+}

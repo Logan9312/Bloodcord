@@ -1,0 +1,16 @@
+namespace bloodcord
+
+pub fn Application.overwrite_commands(x: Application, scope: CommandScope) -> Vec<RegisteredCommand>
+    needs { Rest, Handler } fails { ApiError, BadCommand } {
+    call<Vec<RegisteredCommand>>(.Put, commands_path(x, scope), .Some(std.json.encode(command_definitions()?)))?
+}
+
+pub fn Application.create_command<C>(x: Application, scope: CommandScope, command: Command<C>) -> RegisteredCommand
+    needs { Rest } fails { ApiError } {
+    call<RegisteredCommand>(.Post, commands_path(x, scope), .Some(std.json.encode(command.definition())))?
+}
+
+pub fn Application.edit_command<C>(x: Application, scope: CommandScope, id: Snowflake, command: Command<C>) -> RegisteredCommand
+    needs { Rest } fails { ApiError } {
+    call<RegisteredCommand>(.Patch, "${commands_path(x, scope)}/$id", .Some(std.json.encode(command.definition())))?
+}

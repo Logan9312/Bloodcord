@@ -1,0 +1,202 @@
+namespace bloodcord
+
+@derive(Copy, Eq, Ord, Hash, std.Show)
+priv enum BotPhase { Offline, Opened, Live, Stopped }
+
+@derive(Eq, Ord, Hash, std.Show)
+priv struct World {
+    link: Link,
+    phase: BotPhase = .Offline,
+    opening: Opening = .Identify,
+    next_id_is_a: bool = true,
+    session: Option<str> = .None,
+    session_alive: bool = false,
+    bot_was_told_it_ended: bool = false,
+    failed_resumes: u8 = 0,
+    received: u64 = 0,
+    fatal: bool = false,
+}
+
+@derive(Eq, Ord, Hash, std.Show)
+priv enum WorldAction {
+    FailToConnect,
+    Connect,
+    Accept,
+    SendEvent,
+    ExpireSession,
+    End { why: Disconnect, lasted: Lasted },
+}
+
+@derive(Copy, Eq, Ord, Hash, std.Show)
+priv enum Goal { LiveOrStopped }
+
+@derive(Copy, Eq, Ord, Hash, std.Show)
+priv enum Promise { ConnectingWorksSometimes, DiscordAcceptsSometimes }
+
+@derive(Copy)
+priv struct GatewayModel {}
+
+priv const MODEL_EVENTS: u64 = 3
+
+priv fn every_disconnect() -> Vec<Disconnect> {
+    let ends: Vec<Disconnect> = [
+        .Dropped { detail: "" }, .Unresponsive, .ReconnectRequested, .Protocol { detail: "" },
+        .InvalidSession { resumable: true }, .InvalidSession { resumable: false },
+    ]
+    for code in [1000u16, 4000, 4003, 4004, 4007, 4009, 4010, 4011, 4012, 4013, 4014] { ends.push(.Closed { code, reason: "" }) }
+    ends
+}
+
+priv fn is_fatal(why: Disconnect) -> bool {
+    why is .Closed { code, .. } && (code == 4004 || code >= 4010)
+}
+
+priv fn says_session_ended(why: Disconnect) -> bool {
+    match why {
+        .InvalidSession { resumable } => !resumable,
+        .Closed { code, .. } => code == 4007 || code == 4009,
+        _ => false,
+    }
+}
+
+priv fn end_connection(mut world: World, why: Disconnect, lasted: Lasted) {
+    let was_resuming = world.phase is .Opened && world.opening is .Resume { .. }
+    if was_resuming && !(why is .Unreachable { .. }) { world.failed_resumes += 1 }
+    if says_session_ended(why) { world.session_alive = false; world.bot_was_told_it_ended = true }
+    world.fatal = is_fatal(why)
+    let result = try link_disconnected(mut world.link, why, lasted)
+    world.phase = if result is .Err(_) { .Stopped } else { .Offline }
+    world.opening = next_opening(world.link)
+}
+
+impl verify.Named<WorldAction> for GatewayModel {
+    fn action_name(_m: Self, action: WorldAction) -> str { "$action" }
+}
+
+impl verify.Model<World, WorldAction> for GatewayModel {
+    fn init(_m: Self, mut out: Vec<World>) { out.push(World { link: Link {} }) }
+
+    fn actions(_m: Self, world: World, mut out: Vec<WorldAction>) {
+        if world.session_alive { out.push(.ExpireSession) }
+        match world.phase {
+            .Offline => { out.push(.FailToConnect); out.push(.Connect) },
+            .Opened => {
+                if world.opening is .Identify || world.session_alive { out.push(.Accept) }
+                for why in every_disconnect() { out.push(.End { why: why.clone(), lasted: .NothingReceived }) }
+            },
+            .Live => {
+                if world.received < MODEL_EVENTS { out.push(.SendEvent) }
+                for why in every_disconnect() {
+                    out.push(.End { why: why.clone(), lasted: .Briefly })
+                    out.push(.End { why: why.clone(), lasted: .LongEnough })
+                }
+            },
+            .Stopped => (),
+        }
+    }
+
+    fn step(_m: Self, before: World, action: WorldAction) -> Option<World> {
+        let world = before.clone()
+        match action {
+            .FailToConnect => end_connection(mut world, .Unreachable { detail: "" }, .NothingReceived),
+            .Connect => world.phase = .Opened,
+            .ExpireSession => world.session_alive = false,
+            .End { why, lasted } => end_connection(mut world, why, lasted),
+            .SendEvent => { world.received += 1; event_received(mut world.link, world.received) },
+            .Accept => {
+                world.phase = .Live
+                world.failed_resumes = 0
+                if world.opening is .Identify {
+                    let id = if world.next_id_is_a { "a" } else { "b" }
+                    world.next_id_is_a = !world.next_id_is_a
+                    world.session = .Some(id.clone())
+                    world.session_alive = true
+                    world.bot_was_told_it_ended = false
+                    world.received = 1
+                    session_started(mut world.link, id, "wss://$id")
+                    event_received(mut world.link, 1)
+                }
+            },
+        }
+        .Some(world)
+    }
+
+    fn check(_m: Self, world: World, mut broken: Vec<verify.FailureId>) {
+        if (world.phase is .Stopped) != world.fatal { broken.push(broken_rule("stops exactly on fatal closes")) }
+        if world.phase is .Stopped || world.phase is .Live { return }
+        match world.opening {
+            .Resume { session_id, seq, url } => {
+                if world.bot_was_told_it_ended { broken.push(broken_rule("never resumes an ended session")) }
+                if world.session != .Some(session_id.clone()) { broken.push(broken_rule("resumes the latest session")) }
+                if seq != world.received { broken.push(broken_rule("resumes after the last event received")) }
+                if url is .Some(address) && address != "wss://$session_id" { broken.push(broken_rule("uses the session's own address")) }
+                if world.failed_resumes >= MAX_FAILED_RESUMES { broken.push(broken_rule("gives up on a session that never resumes")) }
+            },
+            .Identify => {
+                let could_resume = world.session is .Some(_) && !world.bot_was_told_it_ended && world.failed_resumes < MAX_FAILED_RESUMES
+                if could_resume { broken.push(broken_rule("never throws away a session it could resume")) }
+            },
+        }
+    }
+}
+
+priv fn broken_rule(rule: str) -> verify.FailureId { verify.FailureId.invariant(rule, verify.FailureKind.Custom("broken")) }
+
+impl verify.Temporal<World, WorldAction, Goal, Promise> for GatewayModel {
+    fn law(_m: Self, action: WorldAction) -> Option<Promise> {
+        match action {
+            .Connect => .Some(.ConnectingWorksSometimes),
+            .Accept => .Some(.DiscordAcceptsSometimes),
+            _ => .None,
+        }
+    }
+    fn law_bit(_m: Self, promise: Promise) -> u8 { if promise is .ConnectingWorksSometimes { 0 } else { 1 } }
+    fn holds(_m: Self, _goal: Goal, world: World) -> bool { world.phase is .Live || world.phase is .Stopped }
+    fn properties(_m: Self, mut goals: Vec<verify.Property<Goal>>, mut fair: Vec<verify.Fairness<Promise>>) {
+        goals.push(.AlwaysEventually { pred: .LiveOrStopped })
+        fair.push(.Strong { law: .ConnectingWorksSometimes })
+        fair.push(.Strong { law: .DiscordAcceptsSometimes })
+    }
+}
+
+test "every order of disconnects keeps the resume rules and always gets back online or stops" {
+    let spec = verify.spec<GatewayModel, World, WorldAction>(GatewayModel {})
+    let space = spec.explore(.{ name: "gateway" })
+    spec.liveness(space, .{ name: "gateway" })
+}
+
+test "identifying stays under 1000 a day and one every 5 seconds" (seed: u64, mut random: std.Tape) {
+    let day_ms: u64 = 86_400_000
+    let longest_pause_ms = [1u64, 10_000, 100_000, 1_000_000][random.pick(4)]
+    let pauses = [random.pick(longest_pause_ms) for _ in 0..16]
+    let now: u64 = random.pick(day_ms)
+    let allowance = IdentifyAllowance { refilled_at_ms: now }
+    let times: Vec<u64> = []
+    for i in 0..2_000u64 {
+        now += pauses[i % 16]
+        now += identify_wait_ms(mut allowance, now)
+        assert identify_wait_ms(mut allowance, now) == 0
+        spend_identify(mut allowance, now)
+        if i > 0 { assert now - times[i - 1] >= 5_000 }
+        if i >= 1_000 { assert now - times[i - 1_000] > day_ms }
+        times.push(now)
+    }
+}
+
+test "waits grow to a minute and start over after a connection that lasted" {
+    let link = Link {}
+    let waits: Vec<u64> = [longest_wait_ms(link)]
+    for _ in 0..8 {
+        link_disconnected(mut link, .Unreachable { detail: "" }, .NothingReceived)?
+        waits.push(longest_wait_ms(link))
+    }
+    assert waits == [0, 1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000]
+    link_disconnected(mut link, .Dropped { detail: "" }, .LongEnough)?
+    assert longest_wait_ms(link) == 0
+}
+
+test "resuming keeps the version and encoding of the first connection" {
+    let first = "wss://gateway.discord.gg/?v=10&encoding=json"
+    assert resume_address("wss://east.discord.gg", first) == "wss://east.discord.gg/?v=10&encoding=json"
+    assert resume_address("wss://east.discord.gg/", first) == "wss://east.discord.gg/?v=10&encoding=json"
+}

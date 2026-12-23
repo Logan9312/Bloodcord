@@ -1,0 +1,246 @@
+namespace bloodcord
+
+priv fn local_config(listener: std.os.Fd) -> Config needs { std.sys.Net } fails { std.sys.IoError } {
+    let port = std.sys.Net.local_port(listener)?
+    Config {
+        token: "test-token",
+        intents: 5,
+        api_url: "http://127.0.0.1:$port/api/v10",
+        gateway_url: "ws://127.0.0.1:$port/?v=10&encoding=json",
+    }
+}
+
+priv fn play(listener: std.os.Fd, script: FakeDiscordScript, handle: |Event| -> Result<(), ApiError> from {}) -> (FakeDiscordLog, Option<GatewayError>)
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks, std.Log, Gateway } {
+    scope {
+        let server = fork { fake_discord_serve(listener, script, 10_000) }
+        let ended: Option<GatewayError> = try { bloodcord.run(handle)?; .None } catch { err => .Some(err) }
+        (std.tasks.Task.join_ok(move server), ended)
+    }
+}
+
+priv bundle TestHost = { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.sys.TlsRoots.Empty, http.LiteralLookup, std.tasks.PoolTasks, std.Log.Null }
+
+priv fn ping_script() -> FakeDiscordScript {
+    FakeDiscordScript { events: [("READY", READY), ("INTERACTION_CREATE", PING_COMMAND)] }
+}
+
+test "a slash command gets a reply" {
+    provide { TestHost } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        provide { bloodcord.Live(local_config(listener)?) } {
+            let (seen, ended) = play(listener, ping_script()) { event =>
+                match event {
+                    .InteractionCreate(interaction) => try interaction.reply("Pong!")
+                    _ => .Ok(())
+                }
+            }
+            assert seen.problem == ""
+            assert [opening.d.clone() for opening in seen.openings] == [r#"{"token":"test-token","properties":{"os":"linux","browser":"bloodcord","device":"bloodcord"},"intents":5}"#]
+            assert seen.calls == [FakeDiscordCall {
+                method: .Post,
+                path: "/api/v10/interactions/3000/interaction-token/callback",
+                authorization: "Bot test-token",
+                body: r#"{"type":4,"data":{"content":"Pong!"}}"#,
+            }]
+            assert ended == .Some(.InvalidToken)
+        }
+    }
+}
+
+test "heartbeats continue while a handler is slow" {
+    provide { TestHost } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        provide { bloodcord.Live(local_config(listener)?) } {
+            let (seen, ended) = play(listener, FakeDiscordScript { heartbeat_ms: 50, ..ping_script() }) { event =>
+                match event {
+                    .InteractionCreate(interaction) => {
+                        let _ = try std.tasks.sleep(std.time.millis(500))
+                        try interaction.reply("Pong!")
+                    }
+                    _ => .Ok(())
+                }
+            }
+            assert seen.problem == ""
+            assert seen.heartbeats.len() >= 6
+            assert seen.heartbeats[seen.heartbeats.len() - 1] == "2"
+            assert ended == .Some(.InvalidToken)
+        }
+    }
+}
+
+test "slash commands are handled at the same time" {
+    provide { TestHost } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let commands: u64 = 200
+        let running = std.sync.Atomic.new(0u64)
+        let missed = std.sync.Atomic.new(0u64)
+        provide { bloodcord.Live(local_config(listener)?) } {
+            let script = FakeDiscordScript { events: [("INTERACTION_CREATE", PING_COMMAND) for _ in 0..commands], calls: commands }
+            let (seen, _) = play(listener, script) { event =>
+                match event {
+                    .InteractionCreate(interaction) => {
+                        let _ = running.fetch_add(1, .SeqCst)
+                        let give_up_at = std.sys.Clock.now() + 3_000_000_000
+                        while running.load(.SeqCst) < commands && std.sys.Clock.now() < give_up_at {
+                            let _ = try std.tasks.sleep(std.time.millis(5))
+                        }
+                        if running.load(.SeqCst) < commands { let _ = missed.fetch_add(1, .SeqCst) }
+                        try interaction.reply("Pong!")
+                    }
+                    _ => .Ok(())
+                }
+            }
+            assert seen.problem == ""
+            assert seen.calls.len() == commands
+            assert missed.load(.SeqCst) == 0
+        }
+    }
+}
+
+priv const IDENTIFIED: str = "/?v=10&encoding=json 2 "
+priv const RESUMED_AT_1: str = r#"/resume/?v=10&encoding=json 6 {"token":"test-token","session_id":"session","seq":1}"#
+
+priv fn openings_after(listener: std.os.Fd, move interruption: Interruption) -> Vec<str>
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks, std.Log, Gateway, Rest, std.test.Asserts } {
+    let (seen, ended) = play(listener, FakeDiscordScript { heartbeat_ms: 50, interruptions: [interruption], ..ping_script() }) { event =>
+        match event {
+            .InteractionCreate(interaction) => try interaction.reply("Pong!")
+            _ => .Ok(())
+        }
+    }
+    std.test.assert_eq("problem", seen.problem, "")
+    std.test.assert_eq("calls", seen.calls.len(), 1)
+    std.test.assert_eq("ended", ended, .Some(.InvalidToken))
+    ["${opening.path} ${opening.op} ${if opening.op == OP_RESUME { opening.d.clone() } else { "" }}" for opening in seen.openings]
+}
+
+test "a dropped connection resumes and receives what it missed" {
+    provide { TestHost } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        provide { bloodcord.Live(local_config(listener)?) } {
+            std.test.assert_eq("openings", openings_after(listener, .Drop), [IDENTIFIED, RESUMED_AT_1])
+        }
+    }
+}
+
+test "a connection that ignores heartbeats is replaced and resumed" {
+    provide { TestHost } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        provide { bloodcord.Live(local_config(listener)?) } {
+            std.test.assert_eq("openings", openings_after(listener, .IgnoreHeartbeats), [IDENTIFIED, RESUMED_AT_1])
+        }
+    }
+}
+
+test "a reconnect request resumes" {
+    provide { TestHost } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        provide { bloodcord.Live(local_config(listener)?) } {
+            std.test.assert_eq("openings", openings_after(listener, .AskToReconnect), [IDENTIFIED, RESUMED_AT_1])
+        }
+    }
+}
+
+test "a session that timed out is replaced by a new one" {
+    provide { TestHost } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        provide { bloodcord.Live(local_config(listener)?) } {
+            std.test.assert_eq("openings", openings_after(listener, .Close { code: 4009 }), [IDENTIFIED, IDENTIFIED])
+        }
+    }
+}
+
+test "unknown and malformed events reach the handler without stopping the bot" {
+    provide { TestHost } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        provide { bloodcord.Live(local_config(listener)?) } {
+            let names = std.sync.Channel.new<str>(0)
+            defer std.sync.Channel.release(move names)
+            let script = FakeDiscordScript {
+                events: [("BRAND_NEW", r#"{"a":[1]}"#), ("READY", "7"), ("INTERACTION_CREATE", PING_COMMAND)],
+            }
+            let (seen, _) = play(listener, script) { event =>
+                match event {
+                    .Unknown { name, json } => { let _ = names.try_send("unknown $name $json"); .Ok(()) }
+                    .Malformed { name, json, .. } => { let _ = names.try_send("malformed $name $json"); .Ok(()) }
+                    .InteractionCreate(interaction) => try interaction.reply("Pong!")
+                    _ => .Ok(())
+                }
+            }
+            assert seen.calls.len() == 1
+            let received = [names.try_recv().ok() ?? "", names.try_recv().ok() ?? ""]
+            received.sort()
+            assert received == ["malformed READY 7", r#"unknown BRAND_NEW {"a":[1]}"#]
+        }
+    }
+}
+
+test "a refused reply reports Discord's error and the bot keeps running" {
+    provide { TestHost } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        provide { bloodcord.Live(local_config(listener)?) } {
+            let errors = std.sync.Channel.new<ApiError>(0)
+            defer std.sync.Channel.release(move errors)
+            let script = FakeDiscordScript { status: 404, reply: r#"{"message":"Unknown interaction","code":10062}"#, ..ping_script() }
+            let (_, ended) = play(listener, script) { event =>
+                match event {
+                    .InteractionCreate(interaction) => {
+                        let result = try interaction.reply("Pong!")
+                        if result is .Err(err) { let _ = errors.try_send(err.clone()) }
+                        result
+                    }
+                    _ => .Ok(())
+                }
+            }
+            assert errors.try_recv() == .Ok(.Refused { status: 404, code: 10062, message: "Unknown interaction" })
+            assert ended == .Some(.InvalidToken)
+        }
+    }
+}
+
+test "interactions of other types keep their JSON" {
+    let json = r#"{"id":"1","application_id":"2","type":3,"token":"t","data":{"custom_id":"yes"}}"#
+    assert Interaction.from_json_str(json)?.data == .Unknown { type: .MessageComponent, json: r#"{"custom_id":"yes"}"# }
+}
+
+test "an interaction without an id is malformed, not id 0" {
+    let json = r#"{"application_id":"2","type":2,"token":"t","data":{"id":"6","name":"ping"}}"#
+    assert Event.from_dispatch("INTERACTION_CREATE", json) is .Malformed { .. }
+}
+
+test "snowflakes above the JSON number limit survive a round trip" {
+    let id = std.json.decode<Snowflake>("\"18446744073709551615\"")?
+    assert id.value == 18446744073709551615
+    assert std.json.encode(id) == "\"18446744073709551615\""
+}
+
+test "only this machine may be reached without encryption" {
+    assert may_skip_encryption("ws://127.0.0.1:4747/")
+    assert !may_skip_encryption("ws://127.0.0.1.example.com:80/")
+    assert !may_skip_encryption("http://127.0.0.1:80@example.com/")
+    assert !may_skip_encryption("wss://gateway.discord.gg/")
+}
+
+test "a bot that is waiting to reconnect can still be stopped" {
+    provide { TestHost } {
+        provide { bloodcord.Live(Config { token: "test-token", gateway_url: "ws://127.0.0.1:1/" }) } {
+            let started = std.sys.Clock.now()
+            let stopped = race {
+                { let _ = try bloodcord.run { _event => Result<(), ApiError>.Ok(()) }; false },
+                { std.tasks.sleep(std.time.millis(200))?; true },
+            }
+            assert stopped
+            assert std.sys.Clock.now() - started < 2_000_000_000
+        }
+    }
+}

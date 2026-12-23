@@ -1,0 +1,121 @@
+namespace bloodcord
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.InteractionType {
+    Ping,
+    ApplicationCommand,
+    MessageComponent,
+    ApplicationCommandAutocomplete,
+    ModalSubmit,
+    SocialLayerSkuPurchaseEligibility,
+    Unknown { value: u32 },
+}
+
+pub fn InteractionType.from_u32(value: u32) -> InteractionType {
+    match value {
+        1 => .Ping,
+        2 => .ApplicationCommand,
+        3 => .MessageComponent,
+        4 => .ApplicationCommandAutocomplete,
+        5 => .ModalSubmit,
+        6 => .SocialLayerSkuPurchaseEligibility,
+        _ => .Unknown { value },
+    }
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.ApplicationCommandData {
+    pub id: Snowflake,
+    pub name: str,
+    @std.Json(omit_empty) pub options: Vec<CommandOptionValue> = [],
+    pub resolved: Resolved = Resolved {},
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.CommandOptionValue {
+    pub name: str,
+    pub type: u32,
+    @std.Json(raw, omit_empty) pub value: str = "",
+    pub focused: bool = false,
+    @std.Json(omit_empty) pub options: Vec<CommandOptionValue> = [],
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.Resolved {
+    pub users: Map<str, User> = Map.new<str, User>(),
+    pub roles: Map<str, Role> = Map.new<str, Role>(),
+    pub channels: Map<str, Channel> = Map.new<str, Channel>(),
+    pub attachments: Map<str, Attachment> = Map.new<str, Attachment>(),
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.InteractionData {
+    ApplicationCommand(ApplicationCommandData),
+    ApplicationCommandAutocomplete(ApplicationCommandData),
+    Unknown { type: InteractionType, json: str },
+}
+
+@derive(Eq, std.Show)
+pub struct bloodcord.Interaction {
+    pub id: Snowflake,
+    pub application_id: Snowflake,
+    pub token: str,
+    pub data: InteractionData,
+}
+
+@derive(std.Json)
+priv struct InteractionWire {
+    id: Snowflake,
+    application_id: Snowflake,
+    token: str,
+    type: u32,
+    @std.Json(raw, omit_empty) data: str,
+}
+
+pub fn Interaction.from_json_str(json: str) -> Interaction fails { std.json.Bad } {
+    let InteractionWire { id, application_id, token, type: raw_type, data } = std.json.decode<InteractionWire>(json)?
+    let payload: InteractionData = match InteractionType.from_u32(raw_type) {
+        .ApplicationCommand => .ApplicationCommand(std.json.decode<ApplicationCommandData>(data)?),
+        .ApplicationCommandAutocomplete => .ApplicationCommandAutocomplete(std.json.decode<ApplicationCommandData>(data)?),
+        other => .Unknown { type: other, json: data },
+    }
+    Interaction { id, application_id, token, data: payload }
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.InteractionMessage {
+    @std.Json(omit_empty) pub content: Option<str> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.AutocompleteChoices {
+    pub choices: Vec<Choice>,
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.InteractionResponse {
+    ChannelMessageWithSource(InteractionMessage),
+    ApplicationCommandAutocompleteResult(AutocompleteChoices),
+}
+
+@derive(std.Json)
+priv struct InteractionResponseWire {
+    type: u32,
+    @std.Json(raw, omit_empty) data: str,
+}
+
+pub fn InteractionResponse.to_json_str(x: InteractionResponse) -> str {
+    let wire = match x {
+        .ChannelMessageWithSource(message) => InteractionResponseWire { type: 4, data: std.json.encode(message) },
+        .ApplicationCommandAutocompleteResult(found) => InteractionResponseWire { type: 8, data: std.json.encode(found) },
+    }
+    std.json.encode(wire)
+}
+
+pub fn bloodcord.create_interaction_response(interaction_id: Snowflake, interaction_token: str, response: InteractionResponse)
+    needs { Rest } fails { ApiError } {
+    let path = "/interactions/$interaction_id/"
+    std.url.encode_component(mut path, interaction_token)
+    path.push("/callback")
+    let _ = Rest.send(Request { method: .Post, path, body: .Some(response.to_json_str()) })?
+}

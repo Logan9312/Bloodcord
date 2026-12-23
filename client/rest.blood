@@ -1,0 +1,58 @@
+namespace bloodcord
+
+@derive(Copy, Eq, std.Show)
+pub enum bloodcord.Method { Get, Post, Put, Patch, Delete }
+
+@derive(Eq, std.Show)
+pub struct bloodcord.Request {
+    pub method: Method,
+    pub path: str,
+    pub body: Option<str> = .None,
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.ApiError {
+    Refused { status: u16, code: u64, message: str },
+    Transport { detail: str },
+}
+
+pub shareable service bloodcord.Rest {
+    fn send(request: Request) -> str fails { ApiError };
+}
+
+@derive(std.Json)
+priv struct ErrorBody { code: u64, message: str }
+
+priv fn api_error_from(status: u16, body: str) -> ApiError {
+    let parsed = try { std.json.decode<ErrorBody>(body)? } catch {
+        std.json.Bad { .. } => ErrorBody { code: 0, message: body.clone() },
+    }
+    ApiError.Refused { status, code: parsed.code, message: parsed.message }
+}
+
+priv fn rest_send(config: Config, request: Request) -> str needs { http.Client } fails { ApiError } {
+    let method: http.Method = match request.method {
+        .Get => .Get,
+        .Post => .Post,
+        .Put => .Put,
+        .Patch => .Patch,
+        .Delete => .Delete,
+    }
+    let (status, body) = try {
+        let call = http.ClientRequest.new(method, "${config.api_url}${request.path}")
+            .with_header("Authorization", "Bot ${config.token}")?
+            .with_header("User-Agent", config.user_agent)?
+        if request.body is .Some(json) { call = call.with_json_body(json) }
+        let reply = http.Client.execute(call)?
+        (reply.status, reply.text()?)
+    } catch {
+        http.InvalidHeader.EmptyName
+            | http.InvalidHeader.EmptyBearerToken
+            | http.InvalidHeader.BadNameByte { .. }
+            | http.InvalidHeader.BadValueByte { .. } => fail .Transport { detail: "the token or user agent has a character headers can't carry" },
+        http.ClientError.Request { kind, .. } => fail .Transport { detail: "$kind" },
+        http.ClientError.Response { status, kind, .. } => fail .Transport { detail: "unreadable response with status $status: $kind" },
+    }
+    if status < 200 || status > 299 { fail api_error_from(status, body) }
+    body
+}

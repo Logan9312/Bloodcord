@@ -1,0 +1,24 @@
+namespace ping
+
+pub struct Receipt { item: str, quantity: i64, total: i64 }
+pub struct SoldOut { left: i64 }
+
+pub shareable service Stock {
+    fn price(item: str) -> i64
+    fn left(item: str) -> i64
+}
+
+pub fn purchase(item: str, quantity: i64) -> Receipt needs { Stock } fails { SoldOut } {
+    let left = Stock.left(item)
+    if left < quantity { fail SoldOut { left } }
+    Receipt { item: item.clone(), quantity, total: Stock.price(item) * quantity }
+}
+
+pub fn purchase_message(item: str, quantity: i64) -> str needs { Stock } {
+    try {
+        let receipt = purchase(item, quantity)?
+        "You bought ${receipt.quantity} ${receipt.item} for ${receipt.total} coins"
+    } catch {
+        SoldOut { left } => "Only $left left",
+    }
+}

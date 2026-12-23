@@ -1,0 +1,139 @@
+namespace bloodcord
+
+pub struct bloodcord.SlashCommand<C> {
+    pub interaction: Interaction,
+    pub options: C,
+}
+
+pub fn SlashCommand.reply<C>(x: SlashCommand<C>, content: str) needs { Rest } fails { ApiError } {
+    x.interaction.reply(content)?
+}
+
+pub struct bloodcord.Typing {
+    pub option: str,
+    pub text: str,
+}
+
+priv struct Received {
+    interaction: Interaction,
+    data: ApplicationCommandData,
+    suggesting: bool,
+}
+
+pub struct bloodcord.Commands {
+    received: Option<Received> = .None,
+    definitions: Vec<CommandDefinition> = [],
+    problem: Option<BadCommand> = .None,
+    handled: bool = false,
+}
+
+pub shareable service bloodcord.Handler {
+    fn commands(mut _bot: Commands) fails { ApiError, BadCommand } { () }
+}
+
+@inline
+pub fn Commands.route<C: Options>(mut x: Commands, command: Command<C>, run: |SlashCommand<C>| -> () from { run } fails E) fails { BadCommand, E } {
+    match x.received {
+        .None => x.define(command.definition()),
+        .Some(received) => if !x.handled && !received.suggesting && received.data.name == command.name {
+            x.handled = true
+            let options = Options.read<C>(received.data)?
+            run(SlashCommand<C> { interaction: received.interaction.clone(), options })?
+        }
+    }
+}
+
+@inline
+pub fn Commands.autocomplete<C>(mut x: Commands, command: Command<C>, suggest: |Typing| -> Vec<Choice> from { suggest } fails E)
+    needs { Rest } fails { ApiError, E } {
+    let .Some(received) = x.received else { return }
+    if x.handled || !received.suggesting || received.data.name != command.name { return }
+    for option in received.data.options {
+        if option.focused {
+            x.handled = true
+            let choices = suggest(Typing { option: option.name.clone(), text: typed_text(option.value) })?
+            create_interaction_response(received.interaction.id, received.interaction.token, .ApplicationCommandAutocompleteResult(AutocompleteChoices { choices }))?
+        }
+    }
+}
+
+@inline
+pub fn Commands.group(mut x: Commands, group: Group, run: |mut Commands| -> () from { run } fails E) fails E {
+    if x.enter(group) is .Some(entered) {
+        let inner = entered
+        run(mut inner)?
+        x.leave(group, inner)
+    }
+}
+
+priv fn typed_text(json: str) -> str {
+    try { std.json.decode<str>(json)? } catch { std.json.Bad { .. } => json.clone() }
+}
+
+priv fn Commands.define(mut x: Commands, definition: CommandDefinition) {
+    for known in x.definitions {
+        if known.name == definition.name { x.problem = .Some(.DuplicateCommand { name: definition.name.clone() }) }
+    }
+    x.definitions.push(definition.clone())
+}
+
+priv fn Commands.enter(x: Commands, group: Group) -> Option<Commands> {
+    let .Some(received) = x.received else { return .Some(Commands {}) }
+    if x.handled || received.data.name != group.name { return .None }
+    let .Some(chosen) = received.data.options.get_view(0) else { return .None }
+    let data = ApplicationCommandData { name: chosen.name.clone(), options: chosen.options.clone(), ..received.data.clone() }
+    .Some(Commands { received: .Some(Received { interaction: received.interaction.clone(), data, suggesting: received.suggesting }) })
+}
+
+priv fn CommandDefinition.has_top_level_settings(x: CommandDefinition) -> bool {
+    x.default_member_permissions is .Some(_) || x.contexts.len() > 0 || x.integration_types.len() > 0 || x.nsfw is .Some(_)
+}
+
+priv fn Commands.leave(mut x: Commands, group: Group, inner: Commands) {
+    if x.received is .Some(_) {
+        x.handled = inner.handled
+        return
+    }
+    if inner.problem is .Some(problem) { x.problem = .Some(problem.clone()) }
+    for definition in inner.definitions {
+        if definition.has_top_level_settings() { x.problem = .Some(.SettingsOnSubcommand { name: definition.name.clone() }) }
+    }
+    x.define(group_definition(group, inner.definitions))
+}
+
+pub fn bloodcord.command_definitions() -> Vec<CommandDefinition> needs { Handler } fails { ApiError, BadCommand } {
+    let commands = Commands {}
+    Handler.commands(mut commands)?
+    if commands.problem is .Some(problem) { fail problem.clone() }
+    commands.definitions
+}
+
+pub fn bloodcord.handle(event: Event) needs { Handler } fails { ApiError, BadCommand } {
+    let .InteractionCreate(interaction) = event else { return }
+    let (data, suggesting) = match interaction.data {
+        .ApplicationCommand(data) => (data.clone(), false),
+        .ApplicationCommandAutocomplete(data) => (data.clone(), true),
+        .Unknown { .. } => return,
+    }
+    let name = data.name.clone()
+    let commands = Commands { received: .Some(Received { interaction: interaction.clone(), data, suggesting }) }
+    Handler.commands(mut commands)?
+    if !commands.handled { fail BadCommand.UnknownCommand { name } }
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.HandleError {
+    Command(BadCommand),
+    Api(ApiError),
+}
+
+pub fn bloodcord.dispatch(event: Event) -> Result<(), HandleError> needs { Handler } {
+    try {
+        handle(event)?
+        .Ok(())
+    } catch {
+        ApiError.Refused { status, code, message } => .Err(.Api(.Refused { status, code, message })),
+        ApiError.Transport { detail } => .Err(.Api(.Transport { detail })),
+        err => .Err(.Command(err)),
+    }
+}

@@ -1,0 +1,35 @@
+namespace bloodcord
+
+@derive(std.Json, Eq, std.Show)
+pub struct bloodcord.Ready {
+    pub v: u32,
+    pub user: User,
+    pub session_id: str,
+    pub resume_gateway_url: str,
+}
+
+@derive(Eq, std.Show)
+pub enum bloodcord.Event {
+    Ready(Ready),
+    Resumed,
+    InteractionCreate(Interaction),
+    Unknown { name: str, json: str },
+    Malformed { name: str, json: str, error: str },
+}
+
+pub fn Event.from_dispatch(name: str, json: str) -> Event {
+    try {
+        match name {
+            "READY" => Event.Ready(std.json.decode<Ready>(json)?),
+            "RESUMED" => Event.Resumed,
+            "INTERACTION_CREATE" => Event.InteractionCreate(Interaction.from_json_str(json)?),
+            _ => Event.Unknown { name: name.clone(), json: json.clone() },
+        }
+    } catch {
+        std.json.Bad { at, field, expected, .. } => {
+            let error = "expected $expected at byte $at"
+            if field is .Some(f) { error.push(" in $f") }
+            Event.Malformed { name: name.clone(), json: json.clone(), error }
+        },
+    }
+}

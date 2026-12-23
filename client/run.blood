@@ -1,0 +1,57 @@
+namespace bloodcord
+
+pub layer bloodcord.Live(config: Config): Rest, Gateway
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log } {
+    fn send(request: Request) -> str fails { ApiError } {
+        let local = may_skip_encryption(config.api_url)
+        provide { http.ClientFetch(http.ClientFetchConfig { allow_http: local, allow_private_ips: local }) } {
+            rest_send(config, request)?
+        }
+    }
+    fn listen(sink: std.sync.Channel<Event>) fails { GatewayError } {
+        gateway_listen(config, sink)?
+    }
+}
+
+pub fn bloodcord.run<E: std.Show>(handle: |Event| -> Result<(), E> from {})
+    needs { Gateway, std.tasks.Tasks, std.Log } fails { GatewayError } {
+    let incoming = std.sync.Channel.new<Event>(0)
+    defer std.sync.Channel.release(move incoming)
+    scope {
+        let listening = fork {
+            defer std.sync.Channel.close(incoming)
+            Gateway.listen(incoming)?
+        }
+        handle_concurrently(incoming, handle)
+        match std.tasks.Task.join(move listening) {
+            .Ok(_) => (),
+            .Err(err) => fail err,
+        }
+    }
+}
+
+priv fn handle_concurrently<E: std.Show>(incoming: std.sync.Channel<Event>, handle: |Event| -> Result<(), E> from {})
+    needs { std.tasks.Tasks, std.Log } {
+    let ready = std.sync.Channel.new<Event>(0)
+    defer std.sync.Channel.release(move ready)
+    let unfinished = std.sync.Atomic.new(0u64)
+    scope {
+        let workers = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+        loop {
+            let event = try { incoming.recv()? } catch { std.sync.ChannelClosed { .. } => break }
+            let every_worker_is_busy = unfinished.fetch_add(1, .AcqRel) >= workers.len()
+            let _ = ready.try_send(move event)
+            if every_worker_is_busy {
+                workers.push_linear(fork {
+                    loop {
+                        let next = try { ready.recv()? } catch { std.sync.ChannelClosed { .. } => break }
+                        if handle(next) is .Err(err) { std.Log.error("event handler failed: $err") }
+                        let _ = unfinished.fetch_sub(1, .AcqRel)
+                    }
+                })
+            }
+        }
+        std.sync.Channel.close(ready)
+        for worker in move workers { std.tasks.Task.join_ok(move worker) }
+    }
+}

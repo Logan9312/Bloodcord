@@ -1,0 +1,132 @@
+namespace bloodcord
+
+@derive(Eq, std.Show)
+pub enum bloodcord.GatewayError {
+    InvalidToken,
+    InvalidIntents,
+    DisallowedIntents,
+    Refused { code: u16, reason: str },
+}
+
+@derive(Eq, Ord, Hash, std.Show)
+priv enum Disconnect {
+    Unreachable { detail: str },
+    Dropped { detail: str },
+    Closed { code: u16, reason: str },
+    Unresponsive,
+    ReconnectRequested,
+    InvalidSession { resumable: bool },
+    Protocol { detail: str },
+}
+
+@derive(Eq, Ord, Hash, std.Show)
+priv struct Session { id: str, resume_url: Option<str>, failed_resumes: u8 }
+
+@derive(Eq, Ord, Hash, std.Show)
+priv struct Link { session: Option<Session> = .None, last_seq: Option<u64> = .None, failures: u8 = 0 }
+
+@derive(Eq, Ord, Hash, std.Show)
+priv enum Opening {
+    Identify,
+    Resume { session_id: str, seq: u64, url: Option<str> },
+}
+
+@derive(Copy, Eq, Ord, Hash, std.Show)
+priv enum Lasted { NothingReceived, Briefly, LongEnough }
+
+priv const LONG_ENOUGH_MS: u64 = 60_000
+priv const MAX_FAILED_RESUMES: u8 = 3
+priv const MAX_FAILURES: u8 = 7
+priv const FIRST_RETRY_MS: u64 = 1_000
+priv const MAX_RETRY_MS: u64 = 60_000
+
+priv fn next_opening(link: Link) -> Opening {
+    if link.session is .Some(session) && link.last_seq is .Some(seq) {
+        return .Resume { session_id: session.id.clone(), seq, url: session.resume_url.clone() }
+    }
+    .Identify
+}
+
+priv fn session_started(mut link: Link, id: str, resume_url: str) {
+    link.session = .Some(Session { id: id.clone(), resume_url: .Some(resume_url.clone()), failed_resumes: 0 })
+}
+
+priv fn event_received(mut link: Link, seq: u64) {
+    link.last_seq = .Some(seq)
+}
+
+priv fn forget_session(mut link: Link) {
+    link.session = .None
+    link.last_seq = .None
+}
+
+priv fn link_disconnected(mut link: Link, why: Disconnect, lasted: Lasted) fails { GatewayError } {
+    if why is .Closed { code, reason } && fatal_close(code, reason) is .Some(err) { fail err }
+
+    if lasted is .LongEnough { link.failures = 0 } else if link.failures < MAX_FAILURES { link.failures += 1 }
+
+    let ends_session = match why {
+        .InvalidSession { resumable } => !resumable,
+        .Closed { code, .. } => code == 4007 || code == 4009,
+        _ => false,
+    }
+    if ends_session { forget_session(mut link); return }
+
+    let .Some(session) = link.session.clone() else { forget_session(mut link); return }
+    if lasted is .NothingReceived {
+        session.resume_url = .None
+        if !(why is .Unreachable { .. }) { session.failed_resumes += 1 }
+    } else {
+        session.failed_resumes = 0
+    }
+    if session.failed_resumes >= MAX_FAILED_RESUMES { forget_session(mut link) } else { link.session = .Some(session) }
+}
+
+priv fn longest_wait_ms(link: Link) -> u64 {
+    if link.failures == 0 { return 0 }
+    std.num.min(FIRST_RETRY_MS << (link.failures - 1).to_u64(), MAX_RETRY_MS)
+}
+
+priv fn fatal_close(code: u16, reason: str) -> Option<GatewayError> {
+    match code {
+        4004 => .Some(.InvalidToken),
+        4013 => .Some(.InvalidIntents),
+        4014 => .Some(.DisallowedIntents),
+        4010 | 4011 | 4012 => .Some(.Refused { code, reason: reason.clone() }),
+        _ => .None,
+    }
+}
+
+priv const IDENTIFY_GAP_MS: u64 = 6_000
+priv const IDENTIFY_BURST: u64 = 10
+priv const IDENTIFY_REFILL_MS: u64 = 100_000
+
+priv struct IdentifyAllowance {
+    available: u64 = IDENTIFY_BURST,
+    refilled_at_ms: u64 = 0,
+    last_ms: Option<u64> = .None,
+}
+
+priv fn refill_identifies(mut allowance: IdentifyAllowance, now_ms: u64) {
+    let earned = (now_ms - allowance.refilled_at_ms) / IDENTIFY_REFILL_MS
+    if allowance.available + earned >= IDENTIFY_BURST {
+        allowance.available = IDENTIFY_BURST
+        allowance.refilled_at_ms = now_ms
+    } else {
+        allowance.available += earned
+        allowance.refilled_at_ms += earned * IDENTIFY_REFILL_MS
+    }
+}
+
+priv fn identify_wait_ms(mut allowance: IdentifyAllowance, now_ms: u64) -> u64 {
+    refill_identifies(mut allowance, now_ms)
+    let refill_at = if allowance.available > 0 { now_ms } else { allowance.refilled_at_ms + IDENTIFY_REFILL_MS }
+    let gap_ends_at = match allowance.last_ms { .Some(last) => last + IDENTIFY_GAP_MS, .None => now_ms }
+    std.num.max(std.num.max(refill_at, gap_ends_at), now_ms) - now_ms
+}
+
+priv fn spend_identify(mut allowance: IdentifyAllowance, now_ms: u64) {
+    refill_identifies(mut allowance, now_ms)
+    allowance.available -= 1
+    allowance.last_ms = .Some(now_ms)
+}

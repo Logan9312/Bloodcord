@@ -1,0 +1,103 @@
+namespace ping
+
+layer FiveSwords: Stock {
+    fn price(_item: str) -> i64 { 10 }
+    fn left(_item: str) -> i64 { 5 }
+}
+
+layer Recorded(sent: std.sync.Channel<str>): bloodcord.Rest {
+    fn send(request: bloodcord.Request) -> str fails { bloodcord.ApiError } {
+        let body = match request.body { .Some(text) => text.clone(), .None => "" }
+        let _ = sent.try_send("${request.method} ${request.path} $body")
+        match request.path {
+            "/applications/@me" => r#"{"id":"42"}"#,
+            "/applications/42/commands" | "/applications/42/guilds/99/commands" => match request.method {
+                .Post => r#"{"id":"7","name":"buy","description":"Buys an item"}"#,
+                _ => r#"[{"id":"7","name":"buy","description":"Buys an item"}]"#,
+            },
+            _ => if request.method is .Patch { r#"{"id":"7","name":"buy","description":"Buys an item"}"# } else { "" },
+        }
+    }
+}
+
+priv fn command_event(type: u32, data: str) -> bloodcord.Event {
+    bloodcord.Event.from_dispatch("INTERACTION_CREATE", "{\"id\":\"1\",\"application_id\":\"2\",\"token\":\"t\",\"type\":$type,\"data\":$data}")
+}
+
+priv fn answer(type: u32, data: str) -> str needs { std.tasks.Tasks } fails { bloodcord.ApiError, bloodcord.BadCommand } {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent), FiveSwords } {
+        provide { ShopBot } { bloodcord.handle(command_event(type, data))? }
+    }
+    sent.try_recv().ok() ?? "no reply"
+}
+
+test "a purchase works without Discord" {
+    provide { FiveSwords } { assert purchase("sword", 2)?.total == 20 }
+}
+
+test "/ping replies" {
+    provide { std.tasks.PoolTasks } { assert answer(2, r#"{"id":"9","name":"ping"}"#)?.contains("Pong!") }
+}
+
+test "/buy uses the quantity, defaults to one, and says when stock is short" {
+    provide { std.tasks.PoolTasks } {
+        assert answer(2, r#"{"id":"9","name":"buy","options":[{"name":"item","type":3,"value":"sword"},{"name":"quantity","type":4,"value":2}]}"#)?.contains("You bought 2 sword for 20 coins")
+        assert answer(2, r#"{"id":"9","name":"buy","options":[{"name":"item","type":3,"value":"sword"}]}"#)?.contains("You bought 1 sword for 10 coins")
+        assert answer(2, r#"{"id":"9","name":"buy","options":[{"name":"item","type":3,"value":"sword"},{"name":"quantity","type":4,"value":9}]}"#)?.contains("Only 5 left")
+    }
+}
+
+test "/shop order and /shop sell reach their own handlers" {
+    provide { std.tasks.PoolTasks } {
+        assert answer(2, r#"{"id":"9","name":"shop","options":[{"name":"order","type":1,"options":[{"name":"item","type":3,"value":"shirt"},{"name":"size","type":3,"value":"extra_large"}]}]}"#)?.contains("ExtraLarge shirt")
+        assert answer(2, r#"{"id":"9","name":"shop","options":[{"name":"sell","type":1,"options":[{"name":"item","type":3,"value":"shirt"}]}]}"#)?.contains("Sold shirt")
+    }
+}
+
+test "/remind replies and suggests messages" {
+    provide { std.tasks.PoolTasks } {
+        assert answer(2, r#"{"id":"9","name":"remind","resolved":{"users":{"5":{"id":"5","username":"sam"}}},"options":[{"name":"who","type":6,"value":"5"},{"name":"message","type":3,"value":"stretch"},{"name":"hours","type":10,"value":1.5}]}"#)?.contains("sam: stretch in 1.5h, here")
+        let suggested = answer(4, r#"{"id":"9","name":"remind","options":[{"name":"message","type":3,"value":"st","focused":true}]}"#)?
+        assert suggested.contains("stretch") && suggested.contains("stand up") && !suggested.contains("drink")
+    }
+}
+
+test "registration uses the right request for each scope" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent), FiveSwords } {
+        provide { ShopBot } {
+            register_all()?
+            assert sent.try_recv()? == "Method.Get /applications/@me "
+            let all = sent.try_recv()?
+            assert all.starts_with("Method.Put /applications/42/commands [")
+            for name in ["ping", "buy", "remind", "shop"] { assert all.contains("{\"name\":\"$name\"") }
+
+            register_for_testing(bloodcord.Snowflake { value: 99 })?
+            let _ = sent.try_recv()?
+            assert sent.try_recv()?.starts_with("Method.Put /applications/42/guilds/99/commands [")
+
+            register_buy()?
+            let _ = sent.try_recv()?
+            assert sent.try_recv()?.starts_with("Method.Post /applications/42/commands {\"name\":\"buy\"")
+
+            remove_buy()?
+            let _ = sent.try_recv()?
+            assert sent.try_recv()? == "Method.Get /applications/42/commands "
+            assert sent.try_recv()? == "Method.Delete /applications/42/commands/7 "
+        }
+    }
+}
+
+test "editing changes one command by id" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent) } {
+        let app = bloodcord.current_application()?
+        assert app.edit_command(.Global, bloodcord.Snowflake { value: 7 }, BUY)?.name == "buy"
+        let _ = sent.try_recv()?
+        assert sent.try_recv()?.starts_with("Method.Patch /applications/42/commands/7 {\"name\":\"buy\"")
+    }
+}

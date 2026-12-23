@@ -1,0 +1,6 @@
+namespace ping
+
+pub layer DemoStock: Stock {
+    fn price(_item: str) -> i64 { 10 }
+    fn left(_item: str) -> i64 { 5 }
+}

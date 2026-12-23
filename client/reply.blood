@@ -1,0 +1,6 @@
+namespace bloodcord
+
+pub fn Interaction.reply(interaction: Interaction, content: str) needs { Rest } fails { ApiError } {
+    let message = InteractionMessage { content: .Some(content.clone()) }
+    create_interaction_response(interaction.id, interaction.token, .ChannelMessageWithSource(message))?
+}

@@ -1,0 +1,20 @@
+namespace ping
+
+@derive(bloodcord.Options)
+pub struct Buy {
+    item: str,
+    quantity: Option<i64>,
+}
+
+pub const BUY: bloodcord.Command<Buy> = bloodcord.Command {
+    name: "buy",
+    description: "Buys an item from the shop",
+    options: Buy.options(
+        item: .{ description: "What to buy" },
+        quantity: .{ description: "How many" },
+    ),
+}
+
+pub fn buy(command: bloodcord.SlashCommand<Buy>) needs { bloodcord.Rest, Stock } fails { bloodcord.ApiError } {
+    command.reply(purchase_message(command.options.item, command.options.quantity.unwrap_or(1)))?
+}

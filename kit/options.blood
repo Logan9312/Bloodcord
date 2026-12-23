@@ -1,0 +1,87 @@
+namespace bloodcord
+
+@deriver(
+    bloodcord.derive_options,
+    outputs: ["default", "struct {T}.Details", "fn {T}.options"],
+    uses: [bloodcord.OptionType, bloodcord.OptionInfo, bloodcord.OptionList, bloodcord.option_list, bloodcord.describe_option, std.Option],
+)
+pub trait bloodcord.Options {
+    fn read(data: ApplicationCommandData) -> Self from {} fails { BadCommand };
+}
+
+impl bloodcord.Options for () {
+    fn read(_data: ApplicationCommandData) -> () fails { BadCommand } { () }
+}
+
+@budget(max_steps: 4000000)
+pub fn bloodcord.derive_options(s: std.meta.Schema) -> std.meta.DerivePlan {
+    try { options_plan(s)? } catch {
+        std.meta.Refused { field, reason } => .Refuse { field, reason },
+    }
+}
+
+priv fn is_optional(s: std.meta.Schema, ty: std.meta.Ty) -> bool fails { std.meta.Refused } {
+    let option = std.meta.declared_use(s, "std.Option")?
+    match s.types[ty.id] {
+        std.meta.TyNode.Named { def, .. } => def.id == option.id,
+        _ => false,
+    }
+}
+
+priv fn check_option_order(s: std.meta.Schema, fields: Vec<std.meta.Field>) fails { std.meta.Refused } {
+    if fields.len() > 25 { fail std.meta.Refused { field: "", reason: "Discord allows at most 25 options" } }
+    let seen_optional = false
+    for field in fields {
+        if is_optional(s, field.ty)? { seen_optional = true } else if seen_optional {
+            fail std.meta.Refused { field: field.name.clone(), reason: "Discord wants required options before optional ones" }
+        }
+    }
+}
+
+priv fn options_plan(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta.Refused } {
+    let info = std.meta.def_info(s, s.target)
+    let std.meta.DefShape.Struct { linear: false, fields } = info.shape else {
+        fail std.meta.Refused { field: "", reason: "bloodcord.Options expects a struct with one field per option" }
+    }
+    check_option_order(s, fields)?
+    let option_type = std.meta.declared_use(s, "bloodcord.OptionType")?
+    let option_info = std.meta.declared_use(s, "bloodcord.OptionInfo")?
+    let option_list = std.meta.declared_use(s, "bloodcord.OptionList")?
+    let make_list = std.meta.declared_use(s, "bloodcord.option_list")?
+    let describe = std.meta.declared_use(s, "bloodcord.describe_option")?
+    let target = s.target
+    let b = std.meta.builder(s)
+    let target_ty = std.meta.named_ty(mut b, target)
+    let info_ty = std.meta.named_ty(mut b, option_info)
+    let list_ty = std.meta.push_ty(mut b, std.meta.TyNode.Named { def: option_list, args: [target_ty] })
+    let details_ty = std.meta.push_ty(mut b, std.meta.TyNode.Emitted { item: 0 })
+    let details: Vec<std.meta.StructField> = []
+    let described: Vec<std.meta.Expr> = []
+    let values: Vec<std.meta.FieldInit> = []
+    for field in fields {
+        let name = field.name.clone()
+        let ty = field.ty
+        details.push(std.meta.StructField { name: name.clone(), ty: info_ty })
+        let argument = std.meta.param(mut b, 0)
+        let given = std.meta.field_expr(mut b, argument, name)
+        described.push(quote { $describe($given, $name, $option_type.discord_type::<$ty>(), $option_type.required::<$ty>(), $option_type.choices::<$ty>()) })
+        let data = std.meta.param(mut b, 0)
+        values.push(std.meta.FieldInit { name: name.clone(), value: quote { $option_type.read::<$ty>($data, $name)? } })
+    }
+    std.meta.items(b, [
+        std.meta.Item.Struct { name: "${info.name}.Details", fields: details },
+        std.meta.Item.Fn {
+            name: "${info.name}.options",
+            params: [std.meta.ParamSig { name: "details", ty: details_ty, convention: .Read, attrs: [], refined: .None }],
+            return_type: list_ty,
+            needs: [],
+            overflow: .Default,
+            body: quote { $make_list::<$target_ty>([..$described]) },
+        },
+        std.meta.Item.Impl {
+            trait_def: s.trait_def,
+            self_type: target_ty,
+            fns: [std.meta.ImplFn { name: "read", overflow: .Default, body: quote { $target { ..$values } } }],
+        },
+    ])
+}
