@@ -121,6 +121,20 @@ test "replying to a message points back at it" {
     assert sent.try_recv()? == r#"/channels/21/messages {"content":"Hi ada","message_reference":{"message_id":"20"}}"#
 }
 
+test "responding to a message sends everything create_message can" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    let message = std.json.decode<Message>(hello_message())?
+    provide { RecordedReply(sent) } {
+        let _ = message.respond(MessageCreate { embeds: [Embed { title: "Hi" }], allowed_mentions: .Some(AllowedMentions { replied_user: .Some(false) }) })?
+        let _ = message.respond(MessageCreate { content: "Hi", message_reference: .Some(MessageReference { fail_if_not_exists: .Some(false) }) })?
+    }
+    let quiet = sent.try_recv()?
+    assert quiet.contains(r#""title":"Hi""#) && quiet.contains(r#""replied_user":false"#) && quiet.contains(r#""message_reference":{"message_id":"20"}"#)
+    let kept = sent.try_recv()?
+    assert kept.contains(r#""message_id":"20""#) && kept.contains(r#""fail_if_not_exists":false"#)
+}
+
 priv layer RecordedReply(sent: std.sync.Channel<str>): Rest {
     fn send(request: Request) -> str fails { ApiError } {
         let _ = sent.try_send("${request.path} ${request.body.clone() ?? ""}")

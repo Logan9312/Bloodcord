@@ -29,6 +29,12 @@ pub fn Interaction.show_modal(x: Interaction, modal: Modal) needs { Rest } fails
     create_interaction_response(x.id, x.token, .Modal(modal.clone()))?
 }
 
+pub fn Message.respond(x: Message, message: MessageCreate, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
+    let reference = message.message_reference.clone() ?? MessageReference {}
+    let answer = MessageCreate { message_reference: .Some(MessageReference { message_id: .Some(x.id), ..reference }), ..message.clone() }
+    create_message(x.channel_id, answer, files)?
+}
+
 pub fn Message.reply(x: Message, content: str) -> Message needs { Rest } fails { ApiError } {
-    create_message(x.channel_id, MessageCreate { content: content.clone(), message_reference: .Some(MessageReference { message_id: .Some(x.id) }) })?
+    x.respond(MessageCreate { content: content.clone() })?
 }

@@ -1,0 +1,56 @@
+namespace bloodcord
+
+priv layer SteadyGateway: Gateway needs { std.tasks.Tasks } {
+    fn listen(_handled_events: Vec<str>, sink: std.sync.Channel<Event>) {
+        let _ = sink.try_send(Event.from_dispatch("INTERACTION_CREATE", PING_COMMAND))
+        scope { std.tasks.scope_token().wait() }
+    }
+    fn send_command(_command: GatewayCommand) { () }
+}
+
+priv layer RefusedGateway: Gateway {
+    fn listen(_handled_events: Vec<str>, _sink: std.sync.Channel<Event>) fails { GatewayError } { fail .InvalidToken }
+    fn send_command(_command: GatewayCommand) { () }
+}
+
+priv layer SlowBot(steps: std.sync.Channel<str>): Handler needs { std.tasks.Tasks } {
+    fn events(mut on: Events) {
+        on.interaction_create { _interaction =>
+            let _ = steps.try_send("started")
+            let _ = steps.try_send(if (try std.tasks.sleep(std.time.millis(500))) is .Ok(_) { "finished" } else { "interrupted" })
+        }
+    }
+}
+
+priv layer StopOnceStarted(steps: std.sync.Channel<str>): std.sys.Signals needs { std.sys.Signals, std.sys.Signals.TestControl } {
+    fn open(signals: Vec<std.sys.Signal>) -> std.sys.SignalWatcher fails { std.sys.IoError } { std.sys.Signals.open(signals)? }
+    fn poll_fd(watcher: view std.sys.SignalWatcher) -> Option<std.os.BorrowedFd> { std.sys.Signals.poll_fd(watcher) }
+    fn try_recv(watcher: std.sys.SignalWatcher) -> Option<std.sys.Signal> fails { std.sys.IoError } {
+        if steps.try_recv() is .Ok(_) { std.sys.Signals.Test.inject(.Term) }
+        std.sys.Signals.try_recv(watcher)?
+    }
+    fn wait(watcher: std.sys.SignalWatcher, timeout_ns: Option<u64>) -> Option<std.sys.Signal> fails { std.sys.IoError } { std.sys.Signals.wait(watcher, timeout_ns)? }
+    fn close(move watcher: std.sys.SignalWatcher) fails { std.sys.IoError } { std.sys.Signals.close(move watcher)? }
+}
+
+test "a stop signal ends the bot after its handlers finish" {
+    provide { std.tasks.PoolTasks, std.Log.Null, std.sys.Signals.Test, SteadyGateway } {
+        let steps = std.sync.Channel.new<str>(0)
+        defer std.sync.Channel.release(move steps)
+        provide { SlowBot(steps), StopOnceStarted(steps) } { bloodcord.run_until_stopped()? }
+        assert steps.try_recv()? == "finished"
+        assert std.sys.Signals.Test.open_count() == 0
+    }
+}
+
+test "a bot that Discord refuses ends without waiting for a signal" {
+    provide { std.tasks.PoolTasks, std.Log.Null, std.sys.Signals.Test, RefusedGateway } {
+        let steps = std.sync.Channel.new<str>(0)
+        defer std.sync.Channel.release(move steps)
+        provide { SlowBot(steps) } {
+            let refused = try { bloodcord.run_until_stopped()?; false } catch { GatewayError.InvalidToken => true, _ => false }
+            assert refused
+        }
+        assert std.sys.Signals.Test.open_count() == 0
+    }
+}

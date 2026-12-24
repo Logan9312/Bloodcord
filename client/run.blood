@@ -1,5 +1,7 @@
 namespace bloodcord
 
+priv const SIGNAL_CHECK_NS: u64 = 200_000_000
+
 pub layer bloodcord.Live(config: Config): Rest, Gateway
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log } {
     let limits: std.sync.Shared<std.sync.Mutex<RateLimits>> = std.sync.Shared.new_mutex<RateLimits>(rate_limits_new())
@@ -34,6 +36,48 @@ priv fn warn_about_intents(intents: Vec<Intent>, handled_events: Vec<str>) needs
 
 pub fn bloodcord.run() needs { Gateway, Handler, std.tasks.Tasks, std.Log } fails { GatewayError } {
     run_with(handled_events(), dispatch)?
+}
+
+pub fn bloodcord.run_until_stopped() needs { Gateway, Handler, std.sys.Signals, std.tasks.Tasks, std.Log } fails { GatewayError, std.sys.IoError } {
+    let signals = std.sys.Signals.open([.Int, .Term])?
+    let stop = std.tasks.CancelSource.new()
+    defer std.tasks.CancelSource.close(move stop)
+    scope {
+        let bot = fork { provide { Stoppable(stop) } { run()? } }
+        let waited = try wait_for_signal(signals, stop.token())
+        stop.cancel()
+        let closed = try std.sys.Signals.close(move signals)
+        match std.tasks.Task.join(move bot) {
+            .Ok(_) => (),
+            .Err(err) => fail err,
+        }
+        waited?
+        closed?
+    }
+}
+
+priv fn wait_for_signal(signals: std.sys.SignalWatcher, stop: std.tasks.CancelToken) needs { std.sys.Signals, std.tasks.Tasks } fails { std.sys.IoError } {
+    while !stop.wait_timeout(SIGNAL_CHECK_NS) {
+        if std.sys.Signals.try_recv(signals)? is .Some(_) { return }
+    }
+}
+
+priv layer Stoppable(stop: std.tasks.CancelSource): Gateway needs { Gateway, std.tasks.Tasks } {
+    fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError } {
+        scope {
+            let listening = fork {
+                defer stop.cancel()
+                Gateway.listen(handled_events, sink)?
+            }
+            stop.token().wait()
+            std.tasks.scope_token().cancel()
+            match std.tasks.Task.join(move listening) {
+                .Ok(_) => (),
+                .Err(err) => fail err,
+            }
+        }
+    }
+    fn send_command(command: GatewayCommand) { Gateway.send_command(command) }
 }
 
 priv fn run_with<E: std.Show>(handled_events: Vec<str>, handle: |Event| -> Result<(), E> from {})
