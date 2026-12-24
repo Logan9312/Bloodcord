@@ -1,0 +1,63 @@
+namespace bloodcord
+
+@derive(Copy, Eq, std.Show)
+priv struct Shard { index: u64 = 0, count: u64 = 1 }
+
+priv fn belongs_to(guild_id: GuildId, shard: Shard) -> bool { (guild_id.value >> 22) % shard.count == shard.index }
+
+priv const SPARE_SESSION_STARTS: i64 = 5
+priv const START_LIMIT_GOES_STALE_MS: u64 = 300_000
+priv const SLOT_CHECK_MS: u64 = 100
+
+@derive(Copy)
+priv struct StartSlot { last_ms: Option<u64> = .None, in_use: bool = false }
+
+priv struct SessionStarts {
+    slots: Vec<StartSlot>,
+    allowance: IdentifyAllowance,
+    limit: SessionStartLimit,
+    limit_from_ms: u64,
+}
+
+@derive(Copy, Eq, std.Show)
+priv enum StartTurn { Go, Wait { ms: u64 }, AskForLimit }
+
+priv fn session_starts_new(limit: SessionStartLimit, shards: u64, now_ms: u64) -> SessionStarts {
+    SessionStarts {
+        slots: [StartSlot {} for _ in 0..std.num.max(limit.max_concurrency, 1).to_u64()],
+        allowance: identify_allowance(std.num.max(limit.total, 1).to_u64(), shards, now_ms),
+        limit: limit.clone(),
+        limit_from_ms: now_ms,
+    }
+}
+
+priv fn start_turn(mut starts: SessionStarts, shard: Shard, now_ms: u64) -> StartTurn {
+    let at = shard.index % starts.slots.len()
+    if starts.slots[at].in_use { return .Wait { ms: SLOT_CHECK_MS } }
+    let wait_ms = identify_wait_ms(mut starts.allowance, starts.slots[at].last_ms, now_ms)
+    if wait_ms > 0 { return .Wait { ms: wait_ms } }
+    let limit_age_ms = now_ms - starts.limit_from_ms
+    let few_left = starts.limit.remaining <= SPARE_SESSION_STARTS * starts.slots.len().to_i64()
+    let resets_after_ms = std.num.max(starts.limit.reset_after, 0).to_u64()
+    if few_left && limit_age_ms < resets_after_ms { return .Wait { ms: resets_after_ms - limit_age_ms } }
+    if few_left || limit_age_ms >= START_LIMIT_GOES_STALE_MS { return .AskForLimit }
+    starts.slots[at].in_use = true
+    starts.allowance.available -= 1
+    starts.limit.remaining -= 1
+    .Go
+}
+
+priv fn start_sent(mut starts: SessionStarts, shard: Shard, now_ms: u64) {
+    starts.slots[shard.index % starts.slots.len()] = StartSlot { last_ms: .Some(now_ms) }
+}
+
+priv fn start_unused(mut starts: SessionStarts, shard: Shard) {
+    starts.slots[shard.index % starts.slots.len()].in_use = false
+    starts.allowance.available = std.num.min(starts.allowance.available + 1, starts.allowance.burst)
+    starts.limit.remaining += 1
+}
+
+priv fn limit_reported(mut starts: SessionStarts, limit: SessionStartLimit, now_ms: u64) {
+    starts.limit = limit.clone()
+    starts.limit_from_ms = now_ms
+}

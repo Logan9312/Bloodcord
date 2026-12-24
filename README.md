@@ -144,6 +144,12 @@ if allowed is .Some(permissions) && permissions.has(.PinMessages) { bloodcord.cr
 
 The cache is up to date with an event before your handler gets it. It never calls Discord, so anything it doesn't know is `None`. Members, messages and threads aren't kept.
 
+## Sharding
+
+Discord makes bots in more than 2,500 servers split their servers over several connections, called shards. Bloodcord opens as many as Discord recommends, all in one process, so your code stays the same. Every shard shares the same rate limits, handlers and cache, and a status you set appears on all of them.
+
+`ready` runs once for each shard. To choose the number yourself, set `shards` in `Config`.
+
 ## Status
 
 Working:
@@ -155,6 +161,7 @@ Working:
 - Embeds, files, polls and Discord's newer message layouts
 - Setting the bot's status and sending the other gateway commands
 - Reconnecting by itself and resuming, so events sent during a short drop still arrive. The bot only stops for problems a retry can't fix, such as a wrong token or an intent you haven't enabled
+- Sharding, all in one process
 - Rate limits. Requests wait their turn instead of failing. If the wait would be longer than two minutes, the call fails with `RateLimited`, which says how long to wait. Change that with `longest_rate_limit_wait_ms` in `Config`
 - An optional cache of servers, channels and roles, which also works out a member's permissions
 - Handling events at the same time, so a slow handler doesn't hold up the others

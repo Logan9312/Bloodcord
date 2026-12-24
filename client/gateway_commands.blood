@@ -67,14 +67,52 @@ priv fn command_payload(x: GatewayCommand) -> str {
 
 priv const COMMANDS_PER_MINUTE: u64 = 110
 
-priv struct CommandAllowance { sent_ms: Vec<u64> = [] }
+priv struct SentCommands { times_ms: Vec<u64> = [], presence: Option<str> = .None }
 
-priv struct CommandQueue { waiting: Vec<str> = [] }
+priv struct CommandQueue { presence: Option<str> = .None, waiting: Vec<GatewayCommand> = [] }
 
-priv fn next_command(mut queue: CommandQueue, mut allowance: CommandAllowance, now_ms: u64) -> Option<str> {
-    allowance.sent_ms = [at for at in allowance.sent_ms if at + 60_000 > now_ms]
-    if allowance.sent_ms.len() >= COMMANDS_PER_MINUTE { return .None }
-    let payload = queue.waiting.remove(0) ?? return .None
-    allowance.sent_ms.push(now_ms)
-    .Some(payload)
+priv fn queue_command(mut queue: CommandQueue, command: GatewayCommand) {
+    if command is .UpdatePresence(_) { queue.presence = .Some(command_payload(command)) } else { queue.waiting.push(command.clone()) }
+}
+
+priv fn next_command(mut queue: CommandQueue, shard: Shard, mut sent: SentCommands, now_ms: u64) -> Option<str> {
+    sent.times_ms = [at for at in sent.times_ms if at + 60_000 > now_ms]
+    if sent.times_ms.len() >= COMMANDS_PER_MINUTE { return .None }
+    let payload = if queue.presence != sent.presence {
+        sent.presence = queue.presence.clone()
+        queue.presence.clone()
+    } else {
+        take_command(mut queue.waiting, shard)
+    }
+    if payload is .Some(_) { sent.times_ms.push(now_ms) }
+    payload
+}
+
+priv fn take_command(mut waiting: Vec<GatewayCommand>, shard: Shard) -> Option<str> {
+    for i in 0..waiting.len() {
+        let (mine, others) = split_command(waiting[i], shard)
+        let .Some(command) = mine else { continue }
+        if others is .Some(rest) { waiting[i] = rest.clone() } else { let _ = try waiting.remove(i) }
+        return .Some(command_payload(command))
+    }
+    .None
+}
+
+priv fn split_command(command: GatewayCommand, shard: Shard) -> (Option<GatewayCommand>, Option<GatewayCommand>) {
+    let is_mine = match command {
+        .UpdatePresence(_) => true,
+        .UpdateVoiceState(state) => belongs_to(state.guild_id, shard),
+        .RequestGuildMembers(request) => belongs_to(request.guild_id, shard),
+        .RequestChannelInfo(request) => belongs_to(request.guild_id, shard),
+        .RequestSoundboardSounds(request) => {
+            let mine: Vec<GuildId> = [id for id in request.guild_ids if belongs_to(id, shard)]
+            let others: Vec<GuildId> = [id for id in request.guild_ids if !belongs_to(id, shard)]
+            return (sounds_request(mine), sounds_request(others))
+        },
+    }
+    if is_mine { (.Some(command.clone()), .None) } else { (.None, .Some(command.clone())) }
+}
+
+priv fn sounds_request(guild_ids: Vec<GuildId>) -> Option<GatewayCommand> {
+    if guild_ids.len() == 0 { .None } else { .Some(.RequestSoundboardSounds(SoundboardSoundsRequest { guild_ids: guild_ids.clone() })) }
 }

@@ -86,7 +86,10 @@ priv fn changes_cache(event: Event) -> bool {
 
 priv fn update_cache(mut guilds: Map<GuildId, KnownGuild>, event: Event) {
     match event {
-        .Ready(ready) => guilds.retain { id, _ => ready.guilds.any { guild => guild.id == id } },
+        .Ready(ready) => {
+            let shard = if ready.shard.len() == 2 { Shard { index: ready.shard[0].to_u64(), count: std.num.max(ready.shard[1], 1).to_u64() } } else { Shard {} }
+            guilds.retain { id, _ => !belongs_to(id, shard) || ready.guilds.any { guild => guild.id == id } }
+        },
         .GuildCreate(created) => {
             let channels = [Channel { guild_id: .Some(created.guild.id), ..channel.clone() } for channel in created.channels]
             let _ = guilds.put(created.guild.id, KnownGuild { guild: created.guild.clone(), channels })

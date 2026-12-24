@@ -13,6 +13,7 @@ struct FakeDiscordScript {
     status: u16 = 204,
     reply: str = "",
     calls: u64 = 1,
+    shards: u64 = 1,
 }
 
 @derive(Eq, std.Show)
@@ -101,12 +102,12 @@ fn send_frame(mut ws: http.Socket, opcode: u8, payload: [u8])
     ws.write_all(http.ws_encode_frame(true, opcode, payload, .None).view_of(), deadline_in(1_000))?
 }
 
-fn accept_bot(listener: std.os.Fd, deadline: u64, mut log: FakeDiscordLog) -> Option<(http.Socket, str)>
+fn accept_bot(listener: std.os.Fd, deadline: u64, shards: u64, mut log: FakeDiscordLog) -> Option<(http.Socket, str)>
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks }
     fails { std.sys.IoError, tls.Error, std.Malformed } {
     while accept_before(listener, deadline) is .Some(accepted) {
         let sock = move accepted
-        let gateway_path = try { answer_setup(mut sock, mut log)? } catch {
+        let gateway_path = try { answer_setup(mut sock, shards, mut log)? } catch {
             err => { sock.close_before(deadline_in(1_000)); fail err },
         }
         if gateway_path is .Some(path) { return .Some((move sock, path.clone())) }
@@ -115,7 +116,7 @@ fn accept_bot(listener: std.os.Fd, deadline: u64, mut log: FakeDiscordLog) -> Op
     .None
 }
 
-fn answer_setup(mut sock: http.Socket, mut log: FakeDiscordLog) -> Option<str>
+fn answer_setup(mut sock: http.Socket, shards: u64, mut log: FakeDiscordLog) -> Option<str>
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error, std.Malformed } {
     let FakeRequest { call, websocket_key } = read_request(mut sock)?
     if websocket_key != "" {
@@ -125,7 +126,7 @@ fn answer_setup(mut sock: http.Socket, mut log: FakeDiscordLog) -> Option<str>
         return .Some(call.path.clone())
     }
     if call.path.ends_with("/gateway/bot") {
-        respond(mut sock, 200, r#"{"url":"wss://gateway.discord.gg","shards":1,"session_start_limit":{"total":1000,"remaining":1000,"reset_after":0,"max_concurrency":1}}"#)?
+        respond(mut sock, 200, "{\"url\":\"wss://gateway.discord.gg\",\"shards\":$shards,\"session_start_limit\":{\"total\":2000,\"remaining\":2000,\"reset_after\":0,\"max_concurrency\":$shards}}")?
         return .None
     }
     respond(mut sock, 200, if call.path.ends_with("/applications/@me") { r#"{"id":"2000","name":"pingbot","description":"","flags":0,"flags_new":"0","verify_key":"key"}"# } else { "[]" })?
@@ -167,7 +168,7 @@ fn play_script(listener: std.os.Fd, script: FakeDiscordScript, timeout_ms: u64, 
     fails { std.sys.IoError, tls.Error, std.Malformed } {
     let deadline = deadline_in(timeout_ms)
     for i in 0..script.interruptions.len() + 1 {
-        let .Some((sock, path)) = accept_bot(listener, deadline, mut log)? else { log.problem = "no bot connected"; return }
+        let .Some((sock, path)) = accept_bot(listener, deadline, script.shards, mut log)? else { log.problem = "no bot connected"; return }
         let ws = move sock
         defer ws.close_before(deadline_in(1_000))
         play_connection(listener, mut ws, path, script, if i < script.interruptions.len() { .Some(script.interruptions[i].clone()) } else { .None }, deadline, mut log)?

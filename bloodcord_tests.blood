@@ -37,7 +37,7 @@ test "a slash command gets a reply" {
                 }
             }
             assert seen.problem == ""
-            assert [opening.d.clone() for opening in seen.openings] == [r#"{"token":"test-token","properties":{"os":"linux","browser":"bloodcord","device":"bloodcord"},"intents":5}"#]
+            assert [opening.d.clone() for opening in seen.openings] == [r#"{"token":"test-token","properties":{"os":"linux","browser":"bloodcord","device":"bloodcord"},"intents":5,"shard":[0,1]}"#]
             assert seen.calls == [FakeDiscordCall {
                 method: .Post,
                 path: "/api/v10/interactions/3000/interaction-token/callback",

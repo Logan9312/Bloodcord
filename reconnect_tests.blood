@@ -165,20 +165,34 @@ test "every order of disconnects keeps the resume rules and always gets back onl
     spec.liveness(space, .{ name: "gateway" })
 }
 
-test "identifying stays under 1000 a day and one every 5 seconds" (seed: u64, mut random: std.Tape) {
-    let day_ms: u64 = 86_400_000
-    let longest_pause_ms = [1u64, 10_000, 100_000, 1_000_000][random.pick(4)]
+test "identifying stays under Discord's daily limit and spaced out, for any number of shards" (seed: u64, mut random: std.Tape) {
+    let shards = [1u64, 2, 30, 200][random.pick(4)]
+    let slots = [1u64, 16][random.pick(2)]
+    let daily = [1_000u64, 2_000][random.pick(2)]
+    let now: u64 = random.pick(DAY_MS)
+    let limit = SessionStartLimit { max_concurrency: slots.to_i64(), total: daily.to_i64(), remaining: daily.to_i64(), reset_after: DAY_MS.to_i64() }
+    let starts = session_starts_new(limit, shards, now)
+    let longest_pause_ms = [1u64, 10_000, 1_000_000][random.pick(3)]
     let pauses = [random.pick(longest_pause_ms) for _ in 0..16]
-    let now: u64 = random.pick(day_ms)
-    let allowance = IdentifyAllowance { refilled_at_ms: now }
     let times: Vec<u64> = []
-    for i in 0..2_000u64 {
+    let last_in_slot: Vec<Option<u64>> = [.None for _ in 0..slots]
+    for i in 0..3_000u64 {
+        let shard = Shard { index: i % shards, count: shards }
         now += pauses[i % 16]
-        now += identify_wait_ms(mut allowance, now)
-        assert identify_wait_ms(mut allowance, now) == 0
-        spend_identify(mut allowance, now)
-        if i > 0 { assert now - times[i - 1] >= 5_000 }
-        if i >= 1_000 { assert now - times[i - 1_000] > day_ms }
+        loop {
+            match start_turn(mut starts, shard, now) {
+                .Go => break,
+                .Wait { ms } => { assert ms > 0; now += ms },
+                .AskForLimit => limit_reported(mut starts, limit, now),
+            }
+        }
+        if i % 7 == 3 { start_unused(mut starts, shard); continue }
+        assert start_turn(mut starts, shard, now) == .Wait { ms: SLOT_CHECK_MS }
+        start_sent(mut starts, shard, now)
+        let slot = shard.index % slots
+        if last_in_slot[slot] is .Some(last) { assert now - last >= 5_000 }
+        last_in_slot[slot] = .Some(now)
+        if times.len() >= daily { assert now - times[times.len() - daily] > DAY_MS }
         times.push(now)
     }
 }
