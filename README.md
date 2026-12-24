@@ -66,7 +66,7 @@ More examples, each a complete bot in one `main.blood`:
 - [`components`](examples/components/main.blood): buttons, a menu and a modal
 - [`context_menus`](examples/context_menus/main.blood): commands in the right-click menu of users and messages
 - [`embeds`](examples/embeds/main.blood): a reply with an embed and a file
-- [`events`](examples/events/main.blood): reacting to events and setting the bot's status
+- [`events`](examples/events/main.blood): reacting to events, setting the bot's status and stopping cleanly
 - [`replies`](examples/replies/main.blood): replying to a message
 - [`permissions`](examples/permissions/main.blood): checking what someone may do, using the cache
 
@@ -93,7 +93,11 @@ bloodcord.update_message(channel_id, message.id, bloodcord.MessageEdit { content
 
 In an edit, `.Set` changes a field, `.Clear` removes it, and fields you leave out stay as they are.
 
-`message.reply("Hi!")` answers a message, and Discord shows which one it answers.
+`message.reply("Hi!")` answers a message, and Discord shows which one it answers. `message.respond` does the same with everything `create_message` can send:
+
+```rust
+let _ = message.respond(bloodcord.MessageCreate { embeds: [embed], allowed_mentions: .Some(bloodcord.AllowedMentions { replied_user: .Some(false) }) })?
+```
 
 IDs, permissions and dates have their own types, so passing a `UserId` where a `ChannelId` belongs won't compile:
 
@@ -113,6 +117,10 @@ fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
 ```
 
 Some intents have to be switched on in the Developer Portal first. Reading the text of every message also needs `intents: [.MessageContent]` in `Config`.
+
+## Stopping
+
+`bloodcord.run_until_stopped()` runs the bot until Ctrl+C or a `SIGTERM`. It then goes offline, lets handlers that already started finish, and returns, so a `defer` after it can close your database. A second Ctrl+C quits at once. On Linux, call it before starting tasks of your own with `fork`, or the first Ctrl+C quits at once too. Calling Discord first is fine.
 
 ## Remembering servers
 
