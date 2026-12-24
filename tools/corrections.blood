@@ -1,0 +1,81 @@
+namespace generate
+
+priv const UNDOCUMENTED_LOCALES: [(str, str); 2] = [("Arabic", "ar"), ("Hebrew", "he")]
+
+priv fn enums_only_in_the_docs() -> Vec<(str, Vec<(str, str)>)> {
+    [
+        ("ActivityType", numbered(["Playing", "Streaming", "Listening", "Watching", "Custom", "Competing"])),
+        ("PresenceStatus", named(["Online", "Idle", "Dnd", "Invisible", "Offline"])),
+        ("StatusDisplayType", numbered(["Name", "State", "Details"])),
+        ("VoiceEffectAnimationType", numbered(["Premium", "Basic"])),
+        ("EmbedType", named(["Rich", "Image", "Video", "Audio", "Gifv", "Article", "Link", "PollResult", "Components"])),
+    ]
+}
+
+priv fn numbered(titles: Vec<str>) -> Vec<(str, str)> { [(titles[i].clone(), "$i") for i in 0..titles.len()] }
+
+priv fn named(titles: Vec<str>) -> Vec<(str, str)> { [(title.clone(), "\"${snake_case(title)}\"") for title in titles] }
+
+priv fn add_corrections(mut rules: Rules) {
+    rules.add(.MissingEnumValue, [
+        ("ChannelTypes", "GUILD_MEDIA 16"),
+        ("MessageReferenceType", "FORWARD 1"),
+    ])
+
+    rules.add(.MissingField, [
+        ("Channel.app_permissions", "{\"type\": \"string\"}"),
+        ("ThreadMember.presence", "{\"type\": [\"object\", \"null\"]}"),
+        ("ApplicationCommandCreate.nsfw", "{\"type\": \"boolean\"}"),
+        ("ApplicationCommandEdit.nsfw", "{\"type\": \"boolean\"}"),
+    ])
+
+    rules.mark(.UndocumentedFlags, ["CreateLobby", "CreateOrJoinLobby", "EditLobby", "Lobby", "ThreadMember"])
+
+    rules.mark(.AlwaysNull, ["WidgetMember.avatar"])
+
+    rules.add(.RetiredCall, [
+        ("PATCH /guilds/{}/members/@me/nick", "deprecated for update_my_guild_member"),
+        ("PUT /applications/{}/guilds/{}/commands/permissions", "disabled by Discord"),
+    ])
+
+    rules.mark_fields(.NotAlwaysSent, [
+        ("Application", "flags flags_new"),
+        ("Channel", "flags"),
+        ("CustomClientTheme", "base_theme"),
+        ("Emoji", "animated available managed require_colons roles"),
+        ("Entitlement", "user_id"),
+        ("Guild", "max_members max_stage_video_channel_users max_video_channel_users premium_subscription_count region stickers widget_enabled"),
+        ("GuildMember", "deaf flags joined_at mute pending user"),
+        ("GuildWithCounts", "max_members max_stage_video_channel_users max_video_channel_users premium_subscription_count region stickers widget_enabled"),
+        ("InviteApplication", "description flags flags_new verify_key"),
+        ("Lobby", "flags"),
+        ("Message", "components flags"),
+        ("Poll", "expiry results"),
+        ("ThreadMember", "id user_id"),
+        ("User", "flags public_flags"),
+        ("Webhook", "name"),
+    ])
+
+    rules.mark(.AlwaysHasReply, ["create_channel_invite"])
+
+    rules.mark_fields(.EventNotAlwaysSent, [
+        ("Activity", "created_at"),
+        ("PRESENCE_UPDATE", "guild_id"),
+    ])
+
+    rules.add(.EventPayload, [
+        ("THREAD_DELETE", "id: ChannelId, guild_id: GuildId, parent_id: Option<ChannelId>, type: ChannelType"),
+    ])
+
+    rules.add(.ExtraEventFields, [
+        ("THREAD_CREATE", "newly_created: Option<bool>"),
+    ])
+
+    rules.add(.BodySchema, [
+        ("execute_webhook", "IncomingWebhookRequestPartial"),
+    ])
+
+    rules.mark(.CommaSeparated, ["get_current_user_application_entitlements.sku_ids", "get_entitlements.sku_ids", "preview_prune_guild.include_roles"])
+
+    rules.mark(.AttachesFiles, ["create_thread", "execute_webhook"])
+}

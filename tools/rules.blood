@@ -1,0 +1,58 @@
+namespace generate
+
+@derive(Copy, Eq, std.Show)
+pub enum Rule {
+    AlwaysHasReply, AlwaysNull, AttachesFiles, BodySchema, CommaSeparated, ComponentStruct, DocType, EditBodyForPut, EnumName,
+    EventDecoder, EventEnum, EventFieldType, EventNotAlwaysSent, EventPayload, EventSameAs, ExtraEventFields, FieldType,
+    FlagField, FlagSentAsText, FlagTable, FlagsOf, HandWrittenType, IdField, IdOf, LocaleName, MissingEnumValue, MissingField,
+    NotAlwaysSent, OneType, PageOf, ReplyThatIsAnError, RetiredCall, SchemaWithoutContent, SentWhenEmpty, SingleComponentField,
+    SkippedCall, SkippedEvent, UndocumentedFlags,
+}
+
+pub struct Rules { entries: Map<str, str>, used: Set<str>, ignored: str }
+
+pub fn Rules.new() -> Rules {
+    let rules = Rules { entries: Map.new(), used: Set.new(), ignored: "" }
+    add_overrides(mut rules)
+    add_corrections(mut rules)
+    rules
+}
+
+priv fn rule_key(rule: Rule, name: str) -> str { "$rule: $name" }
+
+pub fn Rules.add(mut rules: Rules, rule: Rule, entries: Vec<(str, str)>) {
+    for entry in entries { rules.entries.insert(rule_key(rule, entry.0), entry.1.clone()) }
+}
+
+pub fn Rules.mark(mut rules: Rules, rule: Rule, names: Vec<str>) {
+    for name in names { rules.entries.insert(rule_key(rule, name), "") }
+}
+
+pub fn Rules.add_groups(mut rules: Rules, rule: Rule, groups: Vec<(str, str)>) {
+    for group in groups {
+        for name in group.1.split(" ") { rules.entries.insert(rule_key(rule, name), group.0.clone()) }
+    }
+}
+
+pub fn Rules.mark_fields(mut rules: Rules, rule: Rule, groups: Vec<(str, str)>) {
+    for group in groups {
+        for field in group.1.split(" ") { rules.entries.insert(rule_key(rule, "${group.0}.$field"), "") }
+    }
+}
+
+pub fn Rules.find(mut rules: Rules, rule: Rule, name: str) -> Option<str> {
+    let key = rule_key(rule, name)
+    if key == rules.ignored { return .None }
+    let found = rules.entries.get_cloned(key)
+    if found.is_some() { let _ = rules.used.insert(key) }
+    found
+}
+
+pub fn Rules.has(mut rules: Rules, rule: Rule, name: str) -> bool { rules.find(rule, name).is_some() }
+
+pub fn Rules.names(rules: Rules, rule: Rule) -> Vec<str> {
+    let start = rule_key(rule, "")
+    [key[start.len()..].clone() for key in rules.entries.keys() if key.starts_with(start)]
+}
+
+pub fn Rules.unused(rules: Rules) -> Vec<str> { [key.clone() for key in rules.entries.keys() if !rules.used.contains(key)] }

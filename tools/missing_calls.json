@@ -1,0 +1,172 @@
+{
+  "paths": {
+    "/applications/{application_id}/skus": {
+      "parameters": [{"name": "application_id", "in": "path", "schema": {"$ref": "#/components/schemas/SnowflakeType"}}],
+      "get": {
+        "operationId": "list_skus",
+        "responses": {"200": {"content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Sku"}}}}}},
+        "security": [{"BotToken": []}]
+      }
+    },
+    "/applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile": {
+      "parameters": [
+        {"name": "application_id", "in": "path", "schema": {"$ref": "#/components/schemas/SnowflakeType"}},
+        {"name": "user_id", "in": "path", "schema": {"$ref": "#/components/schemas/SnowflakeType"}},
+        {"name": "provider_issued_user_id", "in": "path", "schema": {"type": "string"}}
+      ],
+      "get": {
+        "operationId": "get_application_identity_profile",
+        "responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApplicationIdentityProfile"}}}}},
+        "security": [{"BotToken": []}]
+      },
+      "patch": {
+        "operationId": "update_application_identity_profile",
+        "responses": {
+          "201": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApplicationIdentityProfile"}}}},
+          "204": {}
+        },
+        "security": [{"BotToken": []}],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"username": {"type": "string"}, "data": {"$ref": "#/components/schemas/ProfileData"}},
+                "required": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{user_id}/application-identities/{application_id}": {
+      "parameters": [
+        {"name": "user_id", "in": "path", "schema": {"$ref": "#/components/schemas/SnowflakeType"}},
+        {"name": "application_id", "in": "path", "schema": {"$ref": "#/components/schemas/SnowflakeType"}}
+      ],
+      "get": {
+        "operationId": "list_user_application_identities",
+        "responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApplicationIdentities"}}}}},
+        "security": [{"BotToken": []}]
+      }
+    },
+    "/applications/{application_id}/application-identities/{provider_type}/{provider_issued_user_id}": {
+      "parameters": [
+        {"name": "application_id", "in": "path", "schema": {"$ref": "#/components/schemas/SnowflakeType"}},
+        {"name": "provider_type", "in": "path", "schema": {"type": "string"}},
+        {"name": "provider_issued_user_id", "in": "path", "schema": {"type": "string"}}
+      ],
+      "get": {
+        "operationId": "list_application_identities",
+        "responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApplicationIdentities"}}}}},
+        "security": [{"BotToken": []}],
+        "parameters": [{"name": "provider_id", "in": "query", "schema": {"type": "string"}}]
+      }
+    },
+    "/users/{user_id}/application-identities/{application_id}/{provider_type}/{provider_issued_user_id}/delete": {
+      "parameters": [
+        {"name": "user_id", "in": "path", "schema": {"$ref": "#/components/schemas/SnowflakeType"}},
+        {"name": "application_id", "in": "path", "schema": {"$ref": "#/components/schemas/SnowflakeType"}},
+        {"name": "provider_type", "in": "path", "schema": {"type": "string"}},
+        {"name": "provider_issued_user_id", "in": "path", "schema": {"type": "string"}}
+      ],
+      "post": {
+        "operationId": "delete_application_identity",
+        "responses": {"204": {}},
+        "security": [{"BotToken": []}],
+        "requestBody": {
+          "content": {"application/json": {"schema": {"type": "object", "properties": {"provider_id": {"type": "string"}}, "required": []}}}
+        }
+      }
+    }
+  },
+  "schemas": {
+    "SkuTypes": {
+      "type": "integer",
+      "oneOf": [
+        {"title": "DURABLE", "const": 2},
+        {"title": "CONSUMABLE", "const": 3},
+        {"title": "SUBSCRIPTION", "const": 5},
+        {"title": "SUBSCRIPTION_GROUP", "const": 6}
+      ]
+    },
+    "Sku": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/components/schemas/SnowflakeType"},
+        "type": {"$ref": "#/components/schemas/SkuTypes"},
+        "application_id": {"$ref": "#/components/schemas/SnowflakeType"},
+        "name": {"type": "string"},
+        "slug": {"type": "string"},
+        "flags": {"type": "integer"}
+      },
+      "required": ["id", "type", "application_id", "name", "slug", "flags"]
+    },
+    "ApplicationIdentity": {
+      "type": "object",
+      "properties": {
+        "user_id": {"$ref": "#/components/schemas/SnowflakeType"},
+        "provider_type": {"type": "string"},
+        "provider_id": {"type": "string"},
+        "provider_issued_user_id": {"type": "string"}
+      },
+      "required": ["user_id", "provider_type", "provider_issued_user_id"]
+    },
+    "ApplicationIdentities": {
+      "type": "object",
+      "properties": {"identities": {"type": "array", "items": {"$ref": "#/components/schemas/ApplicationIdentity"}}},
+      "required": ["identities"]
+    },
+    "ApplicationIdentityProfile": {
+      "type": "object",
+      "properties": {
+        "username": {"type": ["string", "null"]},
+        "metadata": {},
+        "data": {"oneOf": [{"type": "null"}, {"$ref": "#/components/schemas/ProfileData"}]}
+      },
+      "required": []
+    },
+    "ProfileData": {
+      "type": "object",
+      "properties": {
+        "primary": {"$ref": "#/components/schemas/PrimaryProfileData"},
+        "dynamic": {"type": "array", "items": {"$ref": "#/components/schemas/DynamicProfileField"}}
+      },
+      "required": []
+    },
+    "PrimaryProfileData": {
+      "type": "object",
+      "properties": {
+        "season": {"type": "string"},
+        "rank_name": {"type": "string"},
+        "rank_image": {"$ref": "#/components/schemas/ProfileMedia"},
+        "highest_rank": {"type": "string"},
+        "highest_rank_image": {"$ref": "#/components/schemas/ProfileMedia"},
+        "featured_played_character": {"type": "string"},
+        "featured_played_character_image": {"$ref": "#/components/schemas/ProfileMedia"},
+        "playtime_hours": {"type": "number"},
+        "total_wins": {"type": "integer"},
+        "current_period_wins": {"type": "integer"},
+        "total_games": {"type": "integer"},
+        "current_period_games": {"type": "integer"},
+        "total_kills": {"type": "integer"},
+        "current_period_kills": {"type": "integer"},
+        "total_assists": {"type": "integer"},
+        "current_period_assists": {"type": "integer"},
+        "total_deaths": {"type": "integer"},
+        "current_period_deaths": {"type": "integer"}
+      },
+      "required": []
+    },
+    "DynamicProfileFieldTypes": {
+      "type": "integer",
+      "oneOf": [{"title": "STRING", "const": 1}, {"title": "NUMBER", "const": 2}, {"title": "MEDIA", "const": 3}]
+    },
+    "DynamicProfileField": {
+      "type": "object",
+      "properties": {"type": {"$ref": "#/components/schemas/DynamicProfileFieldTypes"}, "name": {"type": "string"}, "value": {}},
+      "required": ["type", "name", "value"]
+    },
+    "ProfileMedia": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}
+  }
+}

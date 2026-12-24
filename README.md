@@ -202,7 +202,7 @@ Each example replaces every global command the application already has, so use a
 ```sh
 blood check
 blood test
-python3 tools/generate.py
+cd tools && blood run
 ```
 
 The last one rewrites `api/generated` from Discord's API.
