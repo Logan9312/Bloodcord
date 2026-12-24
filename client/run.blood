@@ -20,7 +20,7 @@ pub layer bloodcord.Live(config: Config): Rest, Gateway
         }
     }
 
-    fn send_command(command: GatewayCommand) { std.sync.Shared.with_mutex(commands) { mut queue => queue.waiting.push(command_payload(command)) } }
+    fn send_command(command: GatewayCommand) { std.sync.Shared.with_mutex(commands) { mut queue => queue_command(mut queue, command) } }
 }
 
 priv fn warn_about_intents(intents: Vec<Intent>, handled_events: Vec<str>) needs { std.Log } {

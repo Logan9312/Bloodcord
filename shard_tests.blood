@@ -1,0 +1,149 @@
+namespace bloodcord
+
+priv const FIRST_ON: [u64; 3] = [4_194_304, 8_388_608, 12_582_912]
+
+priv fn guild(value: u64) -> GuildId { GuildId { value } }
+
+test "a server belongs to the shard Discord sends its events to" {
+    let server = guild(835209409109557289)
+    let owners: Vec<u64> = [index for index in 0..5u64 if belongs_to(server, Shard { index, count: 5 })]
+    assert owners == [(835209409109557289 / 4_194_304) % 5]
+    assert belongs_to(server, Shard {})
+}
+
+test "each shard takes the commands for its own servers" {
+    let queue = CommandQueue {}
+    let zero = Shard { index: 0, count: 2 }
+    let one = Shard { index: 1, count: 2 }
+    queue_command(mut queue, .RequestGuildMembers(GuildMembersRequest { guild_id: guild(FIRST_ON[0]) }))
+    queue_command(mut queue, .RequestSoundboardSounds(SoundboardSoundsRequest { guild_ids: [guild(FIRST_ON[0]), guild(FIRST_ON[1]), guild(FIRST_ON[2])] }))
+    let sent = SentCommands {}
+    assert next_command(mut queue, zero, mut sent, 0) == .Some(r#"{"op":31,"d":{"guild_ids":["8388608"]}}"#)
+    assert next_command(mut queue, zero, mut sent, 0) == .None
+    assert next_command(mut queue, one, mut sent, 0) == .Some(r#"{"op":8,"d":{"guild_id":"4194304","limit":0}}"#)
+    assert next_command(mut queue, one, mut sent, 0) == .Some(r#"{"op":31,"d":{"guild_ids":["4194304","12582912"]}}"#)
+    assert queue.waiting.len() == 0
+}
+
+test "every shard shows the newest status, once per connection" {
+    let queue = CommandQueue {}
+    for name in ["old", "new"] { queue_command(mut queue, .UpdatePresence(PresenceEdit { activities: [PresenceActivity { name: name.clone() }] })) }
+    for index in 0..2u64 {
+        let sent = SentCommands {}
+        assert (next_command(mut queue, Shard { index, count: 2 }, mut sent, 0) ?? "").contains("\"new\"")
+        queue_command(mut queue, .UpdatePresence(PresenceEdit { activities: [PresenceActivity { name: "new" }] }))
+        assert next_command(mut queue, Shard { index, count: 2 }, mut sent, 0) == .None
+    }
+}
+
+test "a shard coming back only forgets its own servers" {
+    let known = Map.new<GuildId, KnownGuild>()
+    let home = std.json.decode<Guild>("{${guild_json("Home", [])}}")?
+    for id in FIRST_ON { let _ = known.put(guild(id), KnownGuild { guild: home.clone(), channels: [] }) }
+    let .Ready(back) = ready(r#"{"id":"4194304","unavailable":true}"#) else { assert false; return }
+    back.shard = [1, 2]
+    update_cache(mut known, .Ready(back))
+    assert [id.value for id in known.keys_view()] == [4_194_304, 8_388_608]
+}
+
+priv fn serve_shard(listener: std.os.Fd, shards: u64, all_ready: std.sync.Atomic<u64>, last_code: u16) -> FakeDiscordLog
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    let log = FakeDiscordLog {}
+    try { serve_one_shard(listener, shards, all_ready, last_code, mut log)? } catch { _ => log.problem = "connection failed" }
+    log
+}
+
+priv fn serve_one_shard(listener: std.os.Fd, shards: u64, all_ready: std.sync.Atomic<u64>, last_code: u16, mut log: FakeDiscordLog)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } fails { std.sys.IoError, tls.Error, std.Malformed } {
+    let deadline = deadline_in(15_000)
+    let .Some((sock, path)) = accept_bot(listener, deadline, shards, mut log)? else { log.problem = "no bot connected"; return }
+    let ws = move sock
+    defer ws.close_before(deadline_in(1_000))
+    send_text(mut ws, r#"{"op":10,"d":{"heartbeat_interval":60000}}"#)?
+    let rx = std.bytes.Bytes.new()
+    while log.openings.len() == 0 {
+        if ws.read(mut rx, 65536, deadline)? == 0 { return }
+        while http.ws_decode_frame(rx.view_of(), 65536) is .Frame { frame, consumed } {
+            rx.consume(consumed)
+            let message = try { std.json.decode_bytes<FakeFrame>(frame.payload.view_of())? } catch { std.json.Bad { .. } => continue }
+            log.openings.push(FakeOpening { path: path.clone(), op: message.op, d: message.d.clone() })
+        }
+    }
+    send_event(mut ws, 1, "READY", READY)?
+    let _ = all_ready.fetch_add(1, .SeqCst)
+    while all_ready.load(.SeqCst) < shards && std.sys.Clock.now() < deadline { let _ = try std.tasks.sleep(std.time.millis(5)) }
+    if log.openings[0].d.ends_with("[0,$shards]}") { send_close(mut ws, last_code, "finished")? } else { let _ = ws.read(mut rx, 65536, deadline)? }
+}
+
+priv struct ShardRun { identities: Vec<str>, readies: u64, ended: Option<GatewayError>, problems: Vec<str> }
+
+priv fn run_against(listener: std.os.Fd, config: Config, shards: u64, last_code: u16) -> ShardRun
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log } {
+    let all_ready = std.sync.Atomic.new(0u64)
+    let readies = std.sync.Atomic.new(0u64)
+    provide { bloodcord.Live(config) } {
+        scope {
+            let servers = Vec.new_linear<std.tasks.Task<FakeDiscordLog, std.tasks.NoError>>()
+            for _ in 0..shards { servers.push_linear(fork { serve_shard(listener, shards, all_ready, last_code) }) }
+            let ended: Option<GatewayError> = try {
+                run_with([]) { event =>
+                    if event is .Ready(_) { let _ = readies.fetch_add(1, .SeqCst) }
+                    Result<(), ApiError>.Ok(())
+                }?
+                .None
+            } catch { err => .Some(err) }
+            let logs: Vec<FakeDiscordLog> = []
+            for server in move servers { logs.push(std.tasks.Task.join_ok(move server)) }
+            let identities: Vec<str> = []
+            for log in logs { for opening in log.openings { identities.push(opening.d[(opening.d.find("\"shard\"") ?? 0)..].clone()) } }
+            identities.sort()
+            ShardRun { identities, readies: readies.load(.SeqCst), ended, problems: [log.problem.clone() for log in logs if log.problem != ""] }
+        }
+    }
+}
+
+test "as many shards connect as Discord recommends, and one fatal error stops them all" {
+    provide { TestHost } {
+        for shards in [3u64, 100] {
+            let listener = fake_discord_listen()?
+            defer std.sys.Net.close_quiet(move listener)
+            let seen = run_against(listener, local_config(listener)?, shards, 4014)
+            assert seen.problems == []
+            let expected: Vec<str> = ["\"shard\":[$i,$shards]}" for i in 0..shards]
+            expected.sort()
+            assert seen.identities == expected
+            assert seen.readies == shards
+            assert seen.ended == .Some(.DisallowedIntents)
+        }
+    }
+}
+
+priv fn serve_twice(listener: std.os.Fd, comes_back: bool, first: std.sync.Atomic<u64>, second: std.sync.Atomic<u64>) -> str
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    let before = serve_shard(listener, 1, first, 4011)
+    if !comes_back { return before.problem }
+    scope {
+        let other = fork { serve_shard(listener, 2, second, 4014) }
+        let after = serve_shard(listener, 2, second, 4014)
+        "${before.problem}${after.problem}${std.tasks.Task.join_ok(move other).problem}"
+    }
+}
+
+test "a bot that outgrows its shards starts again with more, unless you chose the number" {
+    provide { TestHost } {
+        for chosen in [Option<u64>.None, .Some(1)] {
+            let listener = fake_discord_listen()?
+            defer std.sys.Net.close_quiet(move listener)
+            let first = std.sync.Atomic.new(0u64)
+            let second = std.sync.Atomic.new(0u64)
+            provide { bloodcord.Live(Config { shards: chosen, ..local_config(listener)? }) } {
+                scope {
+                    let discord = fork { serve_twice(listener, chosen is .None, first, second) }
+                    let ended: Option<GatewayError> = try { run_with([]) { _ => Result<(), ApiError>.Ok(()) }?; .None } catch { err => .Some(err) }
+                    assert std.tasks.Task.join_ok(move discord) == ""
+                    if chosen is .None { assert ended == .Some(.DisallowedIntents) } else { assert ended is .Some(.Refused { code: 4011, .. }) }
+                }
+            }
+        }
+    }
+}

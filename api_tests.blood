@@ -70,12 +70,15 @@ test "Discord's explanation of an invalid request is kept" {
         == .Refused { status: 400, code: 50035, message: r#"Invalid Form Body {"content":{"_errors":[]}}"# }
 }
 
+priv fn members_of(guild: u64) -> GatewayCommand { .RequestGuildMembers(GuildMembersRequest { guild_id: .{ value: guild } }) }
+
 test "gateway commands stay under Discord's limit" {
-    let queue = CommandQueue { waiting: ["$i" for i in 0..150u64] }
-    let allowance = CommandAllowance {}
-    for i in 0..COMMANDS_PER_MINUTE { assert next_command(mut queue, mut allowance, 1_000) == .Some("$i") }
-    assert next_command(mut queue, mut allowance, 60_999) == .None
-    assert next_command(mut queue, mut allowance, 61_000) == .Some("$COMMANDS_PER_MINUTE")
+    let queue = CommandQueue {}
+    for i in 0..150u64 { queue_command(mut queue, members_of(i)) }
+    let sent = SentCommands {}
+    for i in 0..COMMANDS_PER_MINUTE { assert next_command(mut queue, Shard {}, mut sent, 1_000) == .Some(command_payload(members_of(i))) }
+    assert next_command(mut queue, Shard {}, mut sent, 60_999) == .None
+    assert next_command(mut queue, Shard {}, mut sent, 61_000) == .Some(command_payload(members_of(COMMANDS_PER_MINUTE)))
 }
 
 test "gateway commands use Discord's format" {

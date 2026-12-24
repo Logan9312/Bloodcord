@@ -98,35 +98,31 @@ priv fn fatal_close(code: u16, reason: str) -> Option<GatewayError> {
 }
 
 priv const IDENTIFY_GAP_MS: u64 = 6_000
-priv const IDENTIFY_BURST: u64 = 10
-priv const IDENTIFY_REFILL_MS: u64 = 100_000
+priv const SPARE_IDENTIFIES: u64 = 9
+priv const DAY_MS: u64 = 86_400_000
 
-priv struct IdentifyAllowance {
-    available: u64 = IDENTIFY_BURST,
-    refilled_at_ms: u64 = 0,
-    last_ms: Option<u64> = .None,
+priv struct IdentifyAllowance { burst: u64, refill_ms: u64, available: u64, refilled_at_ms: u64 }
+
+priv fn identify_allowance(daily_limit: u64, shards: u64, now_ms: u64) -> IdentifyAllowance {
+    let burst = std.num.max(std.num.min(shards + SPARE_IDENTIFIES, daily_limit / 2), 1)
+    let refills_a_day = std.num.max((daily_limit - std.num.min(daily_limit, burst)) * 7 / 8, 1)
+    IdentifyAllowance { burst, refill_ms: DAY_MS / refills_a_day + 1, available: burst, refilled_at_ms: now_ms }
 }
 
 priv fn refill_identifies(mut allowance: IdentifyAllowance, now_ms: u64) {
-    let earned = (now_ms - allowance.refilled_at_ms) / IDENTIFY_REFILL_MS
-    if allowance.available + earned >= IDENTIFY_BURST {
-        allowance.available = IDENTIFY_BURST
+    let earned = (now_ms - allowance.refilled_at_ms) / allowance.refill_ms
+    if allowance.available + earned >= allowance.burst {
+        allowance.available = allowance.burst
         allowance.refilled_at_ms = now_ms
     } else {
         allowance.available += earned
-        allowance.refilled_at_ms += earned * IDENTIFY_REFILL_MS
+        allowance.refilled_at_ms += earned * allowance.refill_ms
     }
 }
 
-priv fn identify_wait_ms(mut allowance: IdentifyAllowance, now_ms: u64) -> u64 {
+priv fn identify_wait_ms(mut allowance: IdentifyAllowance, last_ms: Option<u64>, now_ms: u64) -> u64 {
     refill_identifies(mut allowance, now_ms)
-    let refill_at = if allowance.available > 0 { now_ms } else { allowance.refilled_at_ms + IDENTIFY_REFILL_MS }
-    let gap_ends_at = match allowance.last_ms { .Some(last) => last + IDENTIFY_GAP_MS, .None => now_ms }
+    let refill_at = if allowance.available > 0 { now_ms } else { allowance.refilled_at_ms + allowance.refill_ms }
+    let gap_ends_at = match last_ms { .Some(last) => last + IDENTIFY_GAP_MS, .None => now_ms }
     std.num.max(std.num.max(refill_at, gap_ends_at), now_ms) - now_ms
-}
-
-priv fn spend_identify(mut allowance: IdentifyAllowance, now_ms: u64) {
-    refill_identifies(mut allowance, now_ms)
-    allowance.available -= 1
-    allowance.last_ms = .Some(now_ms)
 }
