@@ -45,7 +45,25 @@ impl<F: Flag> std.Json for bloodcord.Flags<F> {
 @derive(Copy, Eq, std.Ord, std.Hash)
 pub struct bloodcord.Timestamp { pub time: std.time.Timestamp }
 
-pub fn Timestamp.from_unix_ms(ms: i64) -> Timestamp { Timestamp { time: std.time.Timestamp { ns: ms * 1_000_000 } } }
+priv const FURTHEST_MS: i64 = 9_223_372_036_854
+
+pub fn Timestamp.from_unix_ms(ms: i64) -> Timestamp {
+    Timestamp { time: std.time.Timestamp { ns: std.num.max(-FURTHEST_MS, std.num.min(ms, FURTHEST_MS)) * 1_000_000 } }
+}
+
+priv fn nearest_time(text: str) -> Timestamp fails { std.Malformed } {
+    if !starts_with_year(text) { return Timestamp { time: std.time.parse_rfc3339(text)? } }
+    if text[..4] >= "1678" && text[..4] <= "2261" { return Timestamp { time: std.time.parse_rfc3339(text)? } }
+    let _ = std.time.parse_rfc3339("2000".concat(text[4..]))?
+    Timestamp.from_unix_ms(if text[..4] < "1678" { std.i64.MIN } else { std.i64.MAX })
+}
+
+priv fn starts_with_year(text: str) -> bool {
+    let bytes: [u8] = text
+    if bytes.len < 4 { return false }
+    for byte in bytes[..4] { if byte < 48 || byte > 57 { return false } }
+    true
+}
 
 pub fn Timestamp.unix_ms(x: Timestamp) -> i64 { x.time.ns / 1_000_000 }
 
@@ -59,7 +77,7 @@ impl std.Json for bloodcord.Timestamp {
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
         let start = at
         let text = std.Json.from_json_at<str>(bytes, mut at, depth)?
-        try { Timestamp { time: std.time.parse_rfc3339(text)? } } catch {
+        try { nearest_time(text)? } catch {
             _ => fail std.json.Bad { at: start, field: .None, expected: "a date and time", found: .Other },
         }
     }
@@ -69,7 +87,7 @@ impl std.Json for bloodcord.Timestamp {
 @derive(Copy, Eq, std.Ord, std.Hash)
 pub struct bloodcord.UnixSeconds { pub value: i64 }
 
-pub fn UnixSeconds.time(x: UnixSeconds) -> Timestamp { Timestamp.from_unix_ms(x.value * 1000) }
+pub fn UnixSeconds.time(x: UnixSeconds) -> Timestamp { Timestamp.from_unix_ms(std.num.max(-FURTHEST_MS, std.num.min(x.value, FURTHEST_MS)) * 1000) }
 
 @derive(Copy, Eq, std.Ord, std.Hash)
 pub struct bloodcord.UnixMillis { pub value: i64 }

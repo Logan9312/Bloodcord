@@ -1,0 +1,119 @@
+namespace bloodcord
+
+@derive(Eq, std.Hash, std.Show)
+priv struct Sent { route: u64, ticket: Ticket, foreseeable: bool, answer: Option<(Quota, Block)> = .None }
+
+@derive(Eq, std.Hash, std.Show)
+priv struct SharedWorld {
+    limit: u64,
+    names: Vec<(str, str)> = [],
+    buckets: Vec<(str, Bucket)> = [],
+    now: u64 = 0,
+    used: u64 = 0,
+    window_ends: u64 = 0,
+    sent: Vec<Sent> = [],
+    broken: Vec<str> = [],
+}
+
+@derive(Copy, Eq, std.Hash, std.Show)
+priv enum SharedAction { TrySend { route: u64 }, Arrive { at: u64 }, Answered { at: u64 }, ForgetIdle, Tick }
+
+@derive(Copy)
+priv struct SharedModel { last_tick: u64, most_in_flight: u64 }
+
+priv const TICK_MS: u64 = 1_000
+priv const SHARED_KEY: str = "shared|channels/1"
+
+priv fn shared_route(route: u64) -> Route { Route { template: if route == 0 { "read" } else { "write" }, resource: "channels/1", has_limits: true } }
+
+priv fn limits_in(world: SharedWorld) -> RateLimits {
+    let limits = rate_limits_new()
+    for (template, name) in world.names { let _ = limits.discord_names.put(template.clone(), name.clone()) }
+    for (key, bucket) in world.buckets { let _ = limits.buckets.put(key.clone(), bucket) }
+    limits
+}
+
+priv fn remember_limits(mut world: SharedWorld, limits: RateLimits) {
+    world.names = []
+    world.buckets = []
+    limits.discord_names.for_each { template, name => world.names.push((template.clone(), name.clone())) }
+    limits.buckets.for_each { key, bucket => world.buckets.push((key.clone(), bucket)) }
+    world.names.sort()
+    world.buckets.sort()
+}
+
+impl verify.Named<SharedAction> for SharedModel {
+    fn action_name(_m: Self, action: SharedAction) -> str { "$action" }
+}
+
+impl verify.Model<SharedWorld, SharedAction> for SharedModel {
+    fn init(_m: Self, mut out: Vec<SharedWorld>) {
+        for limit in 1..4u64 {
+            out.push(SharedWorld { limit })
+            out.push(SharedWorld { limit, names: [("read", "shared")] })
+        }
+    }
+
+    fn actions(m: Self, world: SharedWorld, mut out: Vec<SharedAction>) {
+        if world.now < m.last_tick * TICK_MS { out.push(.Tick) }
+        if world.sent.len() < m.most_in_flight { out.push(.TrySend { route: 0 }); out.push(.TrySend { route: 1 }) }
+        out.push(.ForgetIdle)
+        for at in 0..world.sent.len() { out.push(if world.sent[at].answer is .None { .Arrive { at } } else { .Answered { at } }) }
+    }
+
+    fn step(_m: Self, before: SharedWorld, action: SharedAction) -> Option<SharedWorld> {
+        let world = before.clone()
+        let limits = limits_in(world)
+        match action {
+            .Tick => world.now += TICK_MS,
+            .ForgetIdle => {
+                limits.clean_up_at = 0
+                clean_up(mut limits, world.now)
+            },
+            .TrySend { route } => {
+                let (turn, ticket) = take_turn(mut limits, shared_route(route), world.now)
+                match turn {
+                    .Go { .. } => {
+                        world.sent.push(Sent { route, ticket, foreseeable: true })
+                        if world.sent.any({ sent => sent.ticket.bucket != SHARED_KEY }) {
+                            for i in 0..world.sent.len() { world.sent[i].foreseeable = false }
+                        }
+                    },
+                    .WaitUntil { ms } => {
+                        if ms <= world.now { world.broken.push("always knows when to try again") }
+                        if ms > world.now + WINDOW * TICK_MS { world.broken.push("never waits longer than a window") }
+                    },
+                    .WaitForReply => {
+                        let waiting_on = bucket_key(limits, shared_route(route))
+                        if !world.sent.any({ other => other.ticket.bucket == waiting_on }) { world.broken.push("only waits for a reply that is coming") }
+                    },
+                }
+            },
+            .Arrive { at } => {
+                if world.now >= world.window_ends { world.used = 0; world.window_ends = world.now + WINDOW * TICK_MS }
+                let left = world.window_ends - world.now
+                let refused = world.used >= world.limit
+                if refused && world.sent[at].foreseeable { world.broken.push("never goes over a limit it knows") }
+                if !refused { world.used += 1 }
+                let quota = Quota.Limited { limit: world.limit, remaining: world.limit - world.used, reset_after_ms: left }
+                world.sent[at].answer = .Some((quota, if refused { .ThisBucket { ms: left } } else { .Nothing }))
+            },
+            .Answered { at } => {
+                let done = world.sent.remove(at) ?? return .None
+                let (quota, block) = done.answer ?? return .None
+                turn_finished(mut limits, shared_route(done.route), done.ticket, .Some("shared"), quota, block, world.now)
+            },
+        }
+        remember_limits(mut world, limits)
+        .Some(world)
+    }
+
+    fn check(_m: Self, world: SharedWorld, mut broken: Vec<verify.FailureId>) {
+        for rule in world.broken { broken.push(broken_rule(rule)) }
+    }
+}
+
+test "routes that turn out to share a limit never go over it together" {
+    let spec = verify.spec<SharedModel, SharedWorld, SharedAction>(SharedModel { last_tick: 4, most_in_flight: 3 })
+    let _ = spec.explore(.{ name: "shared limit" })
+}

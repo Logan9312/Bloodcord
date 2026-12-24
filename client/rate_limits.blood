@@ -49,7 +49,7 @@ priv fn bucket_replied(mut bucket: Bucket, generation: u64, quota: Quota, now_ms
     if generation == bucket.generation { apply_quota(mut bucket, quota, now_ms); return }
     if quota is .Limited { reset_after_ms, .. } {
         bucket.latest_reset_ms = std.num.max(bucket.latest_reset_ms, now_ms + reset_after_ms)
-        if bucket.resets_at_ms is .Some(_) { bucket.resets_at_ms = .Some(bucket.latest_reset_ms) }
+        if bucket.resets_at_ms is .Some(_) || bucket.remaining == 0 { bucket.resets_at_ms = .Some(bucket.latest_reset_ms) }
     }
 }
 
@@ -66,13 +66,20 @@ priv fn apply_quota(mut bucket: Bucket, quota: Quota, now_ms: u64) {
     bucket.resets_at_ms = .Some(bucket.latest_reset_ms)
 }
 
+priv fn route_joined(mut bucket: Bucket, quota: Quota, now_ms: u64) {
+    let was_learning = bucket.learning
+    if !was_learning { bucket.remaining -= std.num.min(bucket.remaining, 1) }
+    apply_quota(mut bucket, quota, now_ms)
+    if was_learning { bucket.remaining -= std.num.min(bucket.remaining, bucket.in_flight) }
+}
+
 @derive(Eq, std.Show)
 priv struct Route { template: str, resource: str, has_limits: bool }
 
-@derive(Copy, Eq, std.Show)
+@derive(Copy, Eq, std.Hash, std.Show)
 priv enum Block { Nothing, ThisBucket { ms: u64 }, Everything { ms: u64 } }
 
-@derive(Eq, std.Show)
+@derive(Eq, std.Hash, std.Show)
 priv struct Ticket { bucket: str, generation: u64 }
 
 priv const GLOBAL_LIMIT: u64 = 50
@@ -136,7 +143,7 @@ priv fn turn_finished(mut limits: RateLimits, route: Route, ticket: Ticket, name
         bucket_replied(mut used, ticket.generation, .Unknown, now_ms)
         let _ = limits.buckets.put(ticket.bucket.clone(), used)
         let shared = limits.buckets.get_cloned(key) ?? Bucket {}
-        apply_quota(mut shared, quota, now_ms)
+        route_joined(mut shared, quota, now_ms)
         let _ = limits.buckets.put(key.clone(), shared)
     }
     match block {
