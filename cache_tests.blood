@@ -1,0 +1,154 @@
+namespace bloodcord
+
+priv const SERVER: GuildId = GuildId { value: 1 }
+priv const OWNER: UserId = UserId { value: 100 }
+priv const VISITOR: UserId = UserId { value: 7 }
+priv const HELPERS: RoleId = RoleId { value: 2 }
+priv const GENERAL: ChannelId = ChannelId { value: 10 }
+
+priv fn role_json(id: u64, name: str, permissions: Vec<Permission>) -> str {
+    "{\"id\":\"$id\",\"name\":\"$name\",\"permissions\":\"${Flags.of(permissions)}\",\"position\":0,\"color\":0,\"colors\":{\"primary_color\":0},\"hoist\":false,\"managed\":false,\"mentionable\":false,\"flags\":0}"
+}
+
+priv fn channel_json(id: u64, name: str, more: str = "") -> str { "{\"id\":\"$id\",\"type\":0,\"name\":\"$name\"$more}" }
+
+priv fn guild_json(name: str, roles: Vec<str>) -> str {
+    "\"id\":\"1\",\"name\":\"$name\",\"owner_id\":\"100\",\"features\":[],\"afk_timeout\":300,\"system_channel_flags\":0,\"verification_level\":0,\"roles\":[${std.text.join(roles, ",")}],\"default_message_notifications\":0,\"mfa_level\":0,\"explicit_content_filter\":0,\"premium_tier\":0,\"preferred_locale\":\"en-US\",\"premium_progress_bar_enabled\":false,\"nsfw\":false,\"nsfw_level\":0,\"emojis\":[]"
+}
+
+priv fn guild_created(roles: Vec<str>, channels: Vec<str>) -> Event {
+    Event.from_dispatch("GUILD_CREATE", "{${guild_json("Home", roles)},\"joined_at\":\"2026-01-01T00:00:00Z\",\"large\":false,\"member_count\":2,\"voice_states\":[],\"members\":[],\"channels\":[${std.text.join(channels, ",")}],\"threads\":[],\"presences\":[],\"stage_instances\":[],\"guild_scheduled_events\":[],\"soundboard_sounds\":[]}")
+}
+
+priv fn home() -> Event { guild_created([role_json(1, "@everyone", [.ViewChannel]), role_json(2, "helpers", [.KickMembers])], [channel_json(10, "general")]) }
+
+priv fn ready(guilds: str) -> Event {
+    Event.from_dispatch("READY", "{\"v\":10,\"user\":{\"id\":\"9\",\"username\":\"bot\",\"discriminator\":\"0\"},\"guilds\":[$guilds],\"session_id\":\"s\",\"resume_gateway_url\":\"\",\"application\":{\"id\":\"9\",\"flags\":0}}")
+}
+
+priv fn known_after(events: Vec<Event>) -> Map<GuildId, KnownGuild> {
+    let guilds = Map.new<GuildId, KnownGuild>()
+    for event in events { if changes_cache(event) { update_cache(mut guilds, event) } }
+    guilds
+}
+
+priv fn role_names(guilds: Map<GuildId, KnownGuild>) -> Vec<str> {
+    if guilds.get_view(SERVER) is .Some(known) { [role.name.clone() for role in known.guild.roles] } else { [] }
+}
+
+priv fn channel_names(guilds: Map<GuildId, KnownGuild>) -> Vec<str> {
+    if guilds.get_view(SERVER) is .Some(known) { [channel.name.clone() ?? "" for channel in known.channels] } else { [] }
+}
+
+test "the cache follows changes to servers, roles and channels" {
+    let guilds = known_after([
+        home(),
+        Event.from_dispatch("GUILD_ROLE_CREATE", "{\"guild_id\":\"1\",\"role\":${role_json(3, "new", [])}}"),
+        Event.from_dispatch("GUILD_ROLE_UPDATE", "{\"guild_id\":\"1\",\"role\":${role_json(2, "renamed", [])}}"),
+        Event.from_dispatch("GUILD_ROLE_DELETE", "{\"guild_id\":\"1\",\"role_id\":\"3\"}"),
+        Event.from_dispatch("CHANNEL_CREATE", channel_json(11, "chat", ",\"guild_id\":\"1\"")),
+        Event.from_dispatch("CHANNEL_CREATE", channel_json(12, "old", ",\"guild_id\":\"1\"")),
+        Event.from_dispatch("CHANNEL_UPDATE", channel_json(11, "talk", ",\"guild_id\":\"1\"")),
+        Event.from_dispatch("CHANNEL_DELETE", channel_json(12, "old", ",\"guild_id\":\"1\"")),
+    ])
+    assert role_names(guilds) == ["@everyone", "renamed"]
+    assert channel_names(guilds) == ["general", "talk"]
+}
+
+test "renaming a server keeps its channels" {
+    let guilds = known_after([home(), Event.from_dispatch("GUILD_UPDATE", "{${guild_json("Renamed", [])}}")])
+    assert guilds.get_cloned(SERVER).get()?.guild.name == "Renamed"
+    assert channel_names(guilds) == ["general"]
+}
+
+test "a server is kept during an outage and forgotten when the bot leaves" {
+    assert known_after([home(), Event.from_dispatch("GUILD_DELETE", r#"{"id":"1","unavailable":true}"#)]).len() == 1
+    assert known_after([home(), Event.from_dispatch("GUILD_DELETE", r#"{"id":"1"}"#)]).len() == 0
+}
+
+test "a new session forgets servers the bot left while it was away" {
+    assert known_after([home(), ready(r#"{"id":"1","unavailable":true}"#)]).len() == 1
+    assert known_after([home(), ready(r#"{"id":"5","unavailable":true}"#)]).len() == 0
+}
+
+priv fn member(roles: str, more: str = "") -> GuildMember fails { std.json.Bad } { std.json.decode<GuildMember>("{\"roles\":[$roles]$more}")? }
+
+priv fn overwrite(id: u64, type: u8, allow: Vec<Permission>, deny: Vec<Permission>) -> str {
+    "{\"id\":\"$id\",\"type\":$type,\"allow\":\"${Flags.of(allow)}\",\"deny\":\"${Flags.of(deny)}\"}"
+}
+
+priv fn allowed(overwrites: Vec<str>, user_id: UserId, member: GuildMember, everyone: Vec<Permission> = [.ViewChannel, .SendMessages]) -> Option<Flags<Permission>> {
+    let channel = channel_json(10, "general", ",\"permission_overwrites\":[${std.text.join(overwrites, ",")}]")
+    let guilds = known_after([guild_created([role_json(1, "@everyone", everyone), role_json(2, "helpers", [.KickMembers]), role_json(3, "admins", [.Administrator])], [channel])])
+    known_permissions(guilds, SERVER, GENERAL, user_id, member, Timestamp.from_unix_ms(1_800_000_000_000))
+}
+
+test "permissions add up from everyone and the member's roles" {
+    let found = allowed([], VISITOR, member("\"2\"")?).get()?
+    assert found == Flags.of([.ViewChannel, .SendMessages, .KickMembers])
+}
+
+test "the channel's rules apply to everyone, then roles, then the member" {
+    let everyone_muted = overwrite(1, 0, [], [.SendMessages])
+    let helpers_speak = overwrite(2, 0, [.SendMessages], [])
+    let ada_muted = overwrite(7, 1, [], [.SendMessages])
+    assert !allowed([everyone_muted.clone()], VISITOR, member("")?).get()?.has(.SendMessages)
+    assert allowed([helpers_speak.clone(), everyone_muted.clone()], VISITOR, member("\"2\"")?).get()?.has(.SendMessages)
+    assert !allowed([ada_muted.clone(), helpers_speak.clone(), everyone_muted.clone()], VISITOR, member("\"2\"")?).get()?.has(.SendMessages)
+    let one_role_denies = overwrite(3, 0, [], [.SendMessages])
+    assert allowed([helpers_speak, one_role_denies], VISITOR, member("\"2\",\"9\"")?).get()?.has(.SendMessages)
+}
+
+test "owners and administrators can do everything" {
+    let hidden: Vec<str> = [overwrite(1, 0, [], [.ViewChannel])]
+    assert allowed(hidden, OWNER, member("")?) == .Some(Flags.all<Permission>())
+    assert allowed(hidden, VISITOR, member("\"3\"", ",\"communication_disabled_until\":\"2099-01-01T00:00:00Z\"")?) == .Some(Flags.all<Permission>())
+}
+
+test "a member who can't see the channel can't do anything in it" {
+    assert allowed([overwrite(1, 0, [], [.ViewChannel])], VISITOR, member("\"2\"")?) == .Some(Flags<Permission> {})
+}
+
+test "a timeout only leaves reading, until it ends" {
+    let everyone: Vec<Permission> = [.ViewChannel, .ReadMessageHistory, .SendMessages]
+    assert allowed([], VISITOR, member("", ",\"communication_disabled_until\":\"2099-01-01T00:00:00Z\"")?, everyone) == .Some(Flags.of([.ViewChannel, .ReadMessageHistory]))
+    assert allowed([], VISITOR, member("", ",\"communication_disabled_until\":\"2020-01-01T00:00:00Z\"")?, everyone).get()?.has(.SendMessages)
+}
+
+test "permissions are unknown for a channel the bot can't see" {
+    let guilds = known_after([guild_created([role_json(1, "@everyone", [.ViewChannel])], [channel_json(10, "hidden", ",\"flags\":131072")])])
+    let now = Timestamp.from_unix_ms(0)
+    assert known_permissions(guilds, SERVER, GENERAL, VISITOR, member("")?, now) is .None
+    assert known_permissions(guilds, SERVER, .{ value: 99 }, VISITOR, member("")?, now) is .None
+}
+
+priv layer Scripted(events: Vec<Event>, asked: std.sync.Channel<str>): Gateway {
+    fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError } {
+        for name in handled_events { let _ = asked.try_send(name.clone()) }
+        for event in events { let _ = sink.try_send(event.clone()) }
+        fail .InvalidToken
+    }
+    fn send_command(_command: GatewayCommand) { () }
+}
+
+test "a handler already finds what its event created, and errors still end the bot" {
+    let asked = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move asked)
+    let role_made = Event.from_dispatch("GUILD_ROLE_CREATE", "{\"guild_id\":\"1\",\"role\":${role_json(3, "new", [])}}")
+    let found = std.sync.Atomic.new(0u64)
+    provide { std.sys.Clock.Live, std.tasks.PoolTasks, std.Log.Null } {
+        provide { Scripted([home(), role_made], asked) } { provide { bloodcord.Cached } {
+            let ended = try run_with(["MESSAGE_CREATE", "GUILD_CREATE"]) { event =>
+                if event is .GuildRoleCreate(made) && Cache.role(made.guild_id, made.role.id) is .Some(_) { let _ = found.fetch_add(1, .SeqCst) }
+                Result<(), ApiError>.Ok(())
+            }
+            assert ended is .Err(.InvalidToken)
+            assert Cache.channel(SERVER, GENERAL).get()?.guild_id == .Some(SERVER)
+            assert Cache.guild(SERVER).get()?.name == "Home"
+        } }
+    }
+    assert found.load(.SeqCst) == 1
+    assert asked.try_recv()? == "MESSAGE_CREATE"
+    assert asked.try_recv()? == "GUILD_CREATE"
+    assert asked.try_recv()? == "GUILD_UPDATE"
+}

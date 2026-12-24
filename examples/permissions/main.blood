@@ -1,0 +1,28 @@
+namespace permissions
+
+pub fn pin(reaction: bloodcord.MessageReactionAddEvent) needs { bloodcord.Rest, bloodcord.Cache } fails { bloodcord.ApiError } {
+    if (reaction.emoji.name ?? "") != "📌" { return }
+    if reaction.guild_id is .Some(guild_id) && reaction.member is .Some(member) {
+        let allowed = bloodcord.Cache.permissions(guild_id, reaction.channel_id, reaction.user_id, member)
+        if allowed is .Some(permissions) && permissions.has(.PinMessages) {
+            bloodcord.create_pin(reaction.channel_id, reaction.message_id)?
+        }
+    }
+}
+
+pub layer Bot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.Cache } {
+    fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
+        on.message_reaction_add(pin)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError } {
+    provide { bloodcord.Host } {
+        let config = bloodcord.Config.from_env()?
+        provide { bloodcord.Live(config) } {
+            provide { bloodcord.Cached, Bot } {
+                bloodcord.run()?
+            }
+        }
+    }
+}

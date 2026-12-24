@@ -1,0 +1,127 @@
+namespace bloodcord
+
+priv struct KnownGuild { guild: Guild, channels: Vec<Channel> }
+
+pub shareable service bloodcord.Cache {
+    fn guild(id: GuildId) -> Option<Guild>;
+    fn role(guild_id: GuildId, id: RoleId) -> Option<Role>;
+    fn channel(guild_id: GuildId, id: ChannelId) -> Option<Channel>;
+    fn channels(guild_id: GuildId) -> Vec<Channel>;
+    fn permissions(guild_id: GuildId, channel_id: ChannelId, user_id: UserId, member: GuildMember) -> Option<Flags<Permission>>;
+}
+
+priv const CACHED_EVENTS: [str; 11] = [
+    "GUILD_CREATE", "GUILD_UPDATE", "GUILD_DELETE", "GUILD_EMOJIS_UPDATE", "GUILD_STICKERS_UPDATE",
+    "GUILD_ROLE_CREATE", "GUILD_ROLE_UPDATE", "GUILD_ROLE_DELETE", "CHANNEL_CREATE", "CHANNEL_UPDATE", "CHANNEL_DELETE",
+]
+
+pub layer bloodcord.Cached: Gateway, Cache needs { Gateway, std.sys.Clock, std.tasks.Tasks } {
+    let known: std.sync.Shared<std.sync.Mutex<Map<GuildId, KnownGuild>>> = std.sync.Shared.new_mutex<Map<GuildId, KnownGuild>>(Map.new<GuildId, KnownGuild>())
+
+    fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError } {
+        let wanted = handled_events.clone()
+        for event in CACHED_EVENTS { if !wanted.contains(event) { wanted.push(event.clone()) } }
+        let incoming = std.sync.Channel.new<Event>(0)
+        defer std.sync.Channel.release(move incoming)
+        scope {
+            let listening = fork {
+                defer std.sync.Channel.close(incoming)
+                Gateway.listen(wanted, incoming)?
+            }
+            loop {
+                let event = try { incoming.recv()? } catch { std.sync.ChannelClosed { .. } => break }
+                if changes_cache(event) { std.sync.Shared.with_mutex(known) { mut guilds => update_cache(mut guilds, event) } }
+                let _ = sink.try_send(move event)
+            }
+            match std.tasks.Task.join(move listening) {
+                .Ok(_) => (),
+                .Err(err) => fail err,
+            }
+        }
+    }
+
+    fn send_command(command: GatewayCommand) { Gateway.send_command(command) }
+
+    fn guild(id: GuildId) -> Option<Guild> {
+        std.sync.Shared.with_mutex(known) { mut guilds => if guilds.get_view(id) is .Some(found) { .Some(found.guild.clone()) } else { .None } }
+    }
+
+    fn role(guild_id: GuildId, id: RoleId) -> Option<Role> {
+        std.sync.Shared.with_mutex(known) { mut guilds =>
+            if guilds.get_view(guild_id) is .Some(found) { found.guild.roles.find { role => role.id == id } } else { .None }
+        }
+    }
+
+    fn channel(guild_id: GuildId, id: ChannelId) -> Option<Channel> {
+        std.sync.Shared.with_mutex(known) { mut guilds =>
+            if guilds.get_view(guild_id) is .Some(found) { found.channels.find { channel => channel.id == id } } else { .None }
+        }
+    }
+
+    fn channels(guild_id: GuildId) -> Vec<Channel> {
+        std.sync.Shared.with_mutex(known) { mut guilds => if guilds.get_view(guild_id) is .Some(found) { found.channels.clone() } else { [] } }
+    }
+
+    fn permissions(guild_id: GuildId, channel_id: ChannelId, user_id: UserId, member: GuildMember) -> Option<Flags<Permission>> {
+        let now = Timestamp.from_unix_ms(std.time.wall_ns() / 1_000_000)
+        std.sync.Shared.with_mutex(known) { mut guilds => known_permissions(guilds, guild_id, channel_id, user_id, member, now) }
+    }
+}
+
+priv fn known_permissions(guilds: Map<GuildId, KnownGuild>, guild_id: GuildId, channel_id: ChannelId, user_id: UserId, member: GuildMember, now: Timestamp) -> Option<Flags<Permission>> {
+    let .Some(known) = guilds.get_view(guild_id) else { return .None }
+    for channel in known.channels {
+        if channel.id == channel_id {
+            let is_hidden_from_the_bot = channel.flags.has(.ChannelObfuscated)
+            return if is_hidden_from_the_bot { .None } else { .Some(channel_permissions(known.guild, channel, user_id, member, now)) }
+        }
+    }
+    .None
+}
+
+priv fn changes_cache(event: Event) -> bool {
+    event is .Ready(_) | .GuildCreate(_) | .GuildUpdate(_) | .GuildDelete(_) | .GuildEmojisUpdate(_) | .GuildStickersUpdate(_)
+        | .GuildRoleCreate(_) | .GuildRoleUpdate(_) | .GuildRoleDelete(_) | .ChannelCreate(_) | .ChannelUpdate(_) | .ChannelDelete(_)
+}
+
+priv fn update_cache(mut guilds: Map<GuildId, KnownGuild>, event: Event) {
+    match event {
+        .Ready(ready) => guilds.retain { id, _ => ready.guilds.any { guild => guild.id == id } },
+        .GuildCreate(created) => {
+            let channels = [Channel { guild_id: .Some(created.guild.id), ..channel.clone() } for channel in created.channels]
+            let _ = guilds.put(created.guild.id, KnownGuild { guild: created.guild.clone(), channels })
+        },
+        .GuildUpdate(guild) => change(mut guilds, guild.id) { mut known => known.guild = guild.clone() },
+        .GuildDelete(gone) => if !gone.unavailable.unwrap_or(false) { let _ = guilds.remove(gone.id) },
+        .GuildEmojisUpdate(update) => change(mut guilds, update.guild_id) { mut known => known.guild.emojis = update.emojis.clone() },
+        .GuildStickersUpdate(update) => change(mut guilds, update.guild_id) { mut known => known.guild.stickers = update.stickers.clone() },
+        .GuildRoleCreate(update) => put_role(mut guilds, update.guild_id, update.role),
+        .GuildRoleUpdate(update) => put_role(mut guilds, update.guild_id, update.role),
+        .GuildRoleDelete(update) => change(mut guilds, update.guild_id) { mut known => forget_role(mut known.guild.roles, update.role_id) },
+        .ChannelCreate(channel) | .ChannelUpdate(channel) => if channel.guild_id is .Some(guild_id) {
+            change(mut guilds, guild_id) { mut known =>
+                forget_channel(mut known.channels, channel.id)
+                known.channels.push(channel.clone())
+            }
+        },
+        .ChannelDelete(channel) => if channel.guild_id is .Some(guild_id) {
+            change(mut guilds, guild_id) { mut known => forget_channel(mut known.channels, channel.id) }
+        },
+        _ => (),
+    }
+}
+
+priv fn put_role(mut guilds: Map<GuildId, KnownGuild>, guild_id: GuildId, role: Role) {
+    change(mut guilds, guild_id) { mut known =>
+        forget_role(mut known.guild.roles, role.id)
+        known.guild.roles.push(role.clone())
+    }
+}
+
+priv fn change(mut guilds: Map<GuildId, KnownGuild>, id: GuildId, apply: |mut KnownGuild| -> ()) {
+    if guilds.index_of_opt(id) is .Some(at) { guilds.with_value_mut(at, apply) }
+}
+
+priv fn forget_role(mut roles: Vec<Role>, id: RoleId) { roles.retain { role => role.id != id } }
+
+priv fn forget_channel(mut channels: Vec<Channel>, id: ChannelId) { channels.retain { channel => channel.id != id } }

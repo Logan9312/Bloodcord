@@ -67,6 +67,7 @@ More examples, each a complete bot in one `main.blood`:
 - [`context_menus`](examples/context_menus/main.blood): commands in the right-click menu of users and messages
 - [`embeds`](examples/embeds/main.blood): a reply with an embed and a file
 - [`events`](examples/events/main.blood): reacting to events and setting the bot's status
+- [`permissions`](examples/permissions/main.blood): checking what someone may do, using the cache
 
 Fields can also be an enum, which Discord shows as a list to pick from. Choices are named after their variants unless you describe them:
 
@@ -110,6 +111,28 @@ fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
 
 Some intents have to be switched on in the Developer Portal first. Reading the text of every message also needs `intents: [.MessageContent]` in `Config`.
 
+## Remembering servers
+
+Add `bloodcord.Cached` to keep servers, channels and roles in memory, so looking one up doesn't call Discord:
+
+```rust
+provide { bloodcord.Live(config) } {
+    provide { bloodcord.Cached, MyBot } {
+        bloodcord.run()?
+    }
+}
+```
+
+Handlers that need `bloodcord.Cache` can then look things up, or ask what a member may do in a channel:
+
+```rust
+let role = bloodcord.Cache.role(guild_id, role_id)
+let allowed = bloodcord.Cache.permissions(guild_id, channel_id, user_id, member)
+if allowed is .Some(permissions) && permissions.has(.PinMessages) { bloodcord.create_pin(channel_id, message_id)? }
+```
+
+The cache is up to date with an event before your handler gets it. It never calls Discord, so anything it doesn't know is `None`. Members, messages and threads aren't kept.
+
 ## Status
 
 Working:
@@ -122,11 +145,12 @@ Working:
 - Setting the bot's status and sending the other gateway commands
 - Reconnecting by itself and resuming, so events sent during a short drop still arrive. The bot only stops for problems a retry can't fix, such as a wrong token or an intent you haven't enabled
 - Rate limits. Requests wait their turn instead of failing. If the wait would be longer than two minutes, the call fails with `RateLimited`, which says how long to wait. Change that with `longest_rate_limit_wait_ms` in `Config`
+- An optional cache of servers, channels and roles, which also works out a member's permissions
 - Handling events at the same time, so a slow handler doesn't hold up the others
 
 The API types are generated from Discord's published API, and a daily check reports when Discord changes it.
 
-Voice audio, caching and running one bot across several processes aren't planned for v0.1.
+Voice audio and running one bot across several processes aren't supported yet.
 
 ## Add it to a project
 
