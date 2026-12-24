@@ -116,7 +116,7 @@ priv fn generate_files(move g: Generator, pages: Map<str, str>) -> Vec<File> nee
 }
 
 priv fn run(check: bool, latest: bool) -> bool
-    needs { std.sys.Fs, std.sys.Stdio, http.Client, std.tasks.Tasks } fails { Unhandled, std.sys.IoError, std.Malformed } {
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, http.Client, std.tasks.Tasks } fails { Unhandled, std.sys.IoError, std.Malformed } {
     let document = Document { contents: [] }
     let sources = document.parse(std.sys.Fs.read_text("sources.json")?)?
     let spec_source = Source { repository: SPEC, revision: if latest { "main" } else { document.text_of(sources, SPEC) } }

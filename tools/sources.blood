@@ -8,7 +8,7 @@ priv const DOWNLOADS_AT_ONCE: u64 = 8
 
 pub struct Source { repository: str, revision: str }
 
-priv fn fetch(source: Source, path: str) -> str needs { std.sys.Fs, http.Client } fails { Unhandled } {
+priv fn fetch(source: Source, path: str) -> str needs { std.sys.Fs, http.Client, std.sys.Clock } fails { Unhandled } {
     let url = "https://raw.githubusercontent.com/${source.repository}/${source.revision}/$path"
     if source.revision == "main" { return download(url)? }
     let saved = ".blood/discord/${source.revision}/$path"
@@ -22,8 +22,9 @@ priv fn fetch(source: Source, path: str) -> str needs { std.sys.Fs, http.Client 
     text
 }
 
-priv fn download(url: str) -> str needs { http.Client } fails { Unhandled } {
-    try { http.Client.execute(http.ClientRequest.get(url))?.filter_status_ok()?.text()? } catch {
+priv fn download(url: str) -> str needs { http.Client, std.sys.Clock } fails { Unhandled } {
+    let retry = http.RetryConfig.backoff(http.BackoffOptions { attempts: 5, base_ms: 1000, jitter: false })
+    try { http.execute_with_retry(http.ClientRequest.get(url), move retry)?.filter_status_ok()?.text()? } catch {
         http.ClientError.Request { kind, .. } => fail Unhandled { problem: "couldn't download $url: $kind" },
         http.ClientError.Response { status, .. } => fail Unhandled { problem: "couldn't download $url: status $status" },
     }
@@ -40,7 +41,7 @@ pub fn Document.page_names(document: Document, node: Node) -> Vec<str> {
 }
 
 priv fn fetch_pages(source: Source, names: Vec<str>) -> Map<str, str>
-    needs { std.sys.Fs, http.Client, std.tasks.Tasks } fails { Unhandled } {
+    needs { std.sys.Fs, http.Client, std.sys.Clock, std.tasks.Tasks } fails { Unhandled } {
     let waiting = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move waiting)
     for name in names { let _ = waiting.try_send(name.clone()) }
@@ -61,7 +62,7 @@ priv fn fetch_pages(source: Source, names: Vec<str>) -> Map<str, str>
     pages
 }
 
-priv fn fetch_waiting(source: Source, waiting: std.sync.Channel<str>) -> Vec<(str, str)> needs { std.sys.Fs, http.Client } fails { Unhandled } {
+priv fn fetch_waiting(source: Source, waiting: std.sync.Channel<str>) -> Vec<(str, str)> needs { std.sys.Fs, http.Client, std.sys.Clock } fails { Unhandled } {
     let pages: Vec<(str, str)> = []
     while (try waiting.recv()) is .Ok(name) {
         let text = fetch(source, "$name.mdx")?
