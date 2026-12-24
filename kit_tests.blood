@@ -110,3 +110,20 @@ test "handling an event asks Discord for that event and nothing else" {
         assert intent_bits([.MessageContent], handled_events()) == 1 << 1 | 1 << 15
     } }
 }
+
+test "replying to a message points back at it" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    let message = std.json.decode<Message>(hello_message())?
+    provide { RecordedReply(sent) } {
+        assert message.reply("Hi ada")? == message
+    }
+    assert sent.try_recv()? == r#"/channels/21/messages {"content":"Hi ada","message_reference":{"message_id":"20"}}"#
+}
+
+priv layer RecordedReply(sent: std.sync.Channel<str>): Rest {
+    fn send(request: Request) -> str fails { ApiError } {
+        let _ = sent.try_send("${request.path} ${request.body.clone() ?? ""}")
+        hello_message()
+    }
+}

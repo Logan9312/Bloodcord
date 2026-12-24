@@ -67,6 +67,7 @@ More examples, each a complete bot in one `main.blood`:
 - [`context_menus`](examples/context_menus/main.blood): commands in the right-click menu of users and messages
 - [`embeds`](examples/embeds/main.blood): a reply with an embed and a file
 - [`events`](examples/events/main.blood): reacting to events and setting the bot's status
+- [`replies`](examples/replies/main.blood): replying to a message
 - [`permissions`](examples/permissions/main.blood): checking what someone may do, using the cache
 
 Fields can also be an enum, which Discord shows as a list to pick from. Choices are named after their variants unless you describe them:
@@ -91,6 +92,8 @@ bloodcord.update_message(channel_id, message.id, bloodcord.MessageEdit { content
 ```
 
 In an edit, `.Set` changes a field, `.Clear` removes it, and fields you leave out stay as they are.
+
+`message.reply("Hi!")` answers a message, and Discord shows which one it answers.
 
 IDs, permissions and dates have their own types, so passing a `UserId` where a `ChannelId` belongs won't compile:
 
