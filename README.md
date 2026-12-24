@@ -57,6 +57,8 @@ pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.Ap
 - **`GREET`** is what Discord shows people. Leaving out or misspelling an option won't compile.
 - **`bot.route`** connects the two.
 
+The [API reference](https://logan9312.github.io/Bloodcord/) lists every public function and type.
+
 More examples, each a complete bot in one `main.blood`:
 
 - [`ping`](examples/ping/main.blood): the smallest bot
