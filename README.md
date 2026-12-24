@@ -163,7 +163,7 @@ Copy the commit from the [latest release](https://github.com/Logan9312/Bloodcord
 Package {
     name: "mybot"
     entry: "mybot.main"
-    toolchain: "0.0.20"
+    toolchain: "0.0.22"
     deps: [
         Dep {
             name: "bloodcord"
