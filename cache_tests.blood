@@ -115,6 +115,58 @@ test "a timeout only leaves reading, until it ends" {
     assert allowed([], VISITOR, member("", ",\"communication_disabled_until\":\"2020-01-01T00:00:00Z\"")?, everyone).get()?.has(.SendMessages)
 }
 
+priv fn rule_for(permission: Permission, overwrites: Vec<PermissionOverwrite>, applies: |PermissionOverwrite| -> bool) -> Option<bool> {
+    let rule = Option<bool>.None
+    for overwrite in overwrites {
+        if !applies(overwrite) { continue }
+        if overwrite.allow.has(permission) { return .Some(true) }
+        if overwrite.deny.has(permission) { rule = .Some(false) }
+    }
+    rule
+}
+
+priv const TESTED: [Permission; 4] = [.ViewChannel, .SendMessages, .ReadMessageHistory, .Administrator]
+
+priv fn some_of(mut t: std.Tape, most: u64) -> Flags<Permission> { Flags.of([TESTED[i] for i in 0..most if t.pick(2) == 1]) }
+
+priv fn granted_by_roles(server: Guild, person: GuildMember, permission: Permission) -> bool {
+    server.roles.any { role => (role.id.value == 1 || person.roles.contains(role.id)) && role.permissions.has(permission) }
+}
+
+priv fn expected(server: Guild, room: Channel, person: GuildMember, permission: Permission) -> bool {
+    let rules = room.permission_overwrites
+    if rule_for(permission, rules, { rule => rule.id.value == VISITOR.value }) is .Some(allowed) { return allowed }
+    if rule_for(permission, rules, { rule => person.roles.contains(RoleId { value: rule.id.value }) }) is .Some(allowed) { return allowed }
+    if rule_for(permission, rules, { rule => rule.id.value == 1 }) is .Some(allowed) { return allowed }
+    granted_by_roles(server, person, permission)
+}
+
+test "each permission follows the closest rule that mentions it, in any order" {
+    let guild = std.json.decode<Guild>("{${guild_json("Home", [role_json(1, "@everyone", []), role_json(2, "a", []), role_json(3, "b", [])])}}")?
+    let channel = std.json.decode<Channel>(channel_json(10, "general"))?
+    let ada = member("")?
+    let now = Timestamp.from_unix_ms(1_000)
+    verify.property(name: "permissions", trials: 2_000) { mut t =>
+        let server = guild.clone()
+        for i in 0..3u64 { server.roles[i].permissions = some_of(mut t, if t.pick(8) == 0 { 4 } else { 3 }) }
+        let person = ada.clone()
+        person.roles = [RoleId { value: id } for id in 2..4u64 if t.pick(2) == 1]
+        let timed_out = t.pick(4) == 0
+        person.communication_disabled_until = if timed_out { .Some(Timestamp.from_unix_ms(1_001)) } else { .Some(now) }
+        let room = channel.clone()
+        for id in [1u64, 2, 3, 7, 8] {
+            if t.pick(2) == 0 { continue }
+            let rule = PermissionOverwrite { id: .{ value: id }, allow: some_of(mut t, 3), deny: some_of(mut t, 3) }
+            let _ = try room.permission_overwrites.insert(t.pick(room.permission_overwrites.len() + 1), rule)
+        }
+
+        let found = channel_permissions(server, room, VISITOR, person, now)
+        if granted_by_roles(server, person, .Administrator) { return found == Flags.all<Permission>() }
+        let sees = expected(server, room, person, .ViewChannel)
+        found == Flags.of([p for p in TESTED if sees && expected(server, room, person, p) && !(timed_out && p == .SendMessages)])
+    }
+}
+
 test "permissions are unknown for a channel the bot can't see" {
     let guilds = known_after([guild_created([role_json(1, "@everyone", [.ViewChannel])], [channel_json(10, "hidden", ",\"flags\":131072")])])
     let now = Timestamp.from_unix_ms(0)

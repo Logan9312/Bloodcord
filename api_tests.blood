@@ -145,6 +145,46 @@ test "times keep their exact instant" {
     assert time.unix_ms() == 1_767_225_600_123
 }
 
+test "a date too far away to hold becomes the furthest one, so its message is still read" {
+    for (far, nearest) in [("9999-12-31T23:59:59+00:00", "2262-04-11T23:47:16.854Z"), ("2400-02-29T00:00:00Z", "2262-04-11T23:47:16.854Z"), ("0001-01-01T00:00:00Z", "1677-09-21T00:12:43.146Z")] {
+        let embed = std.json.decode<Embed>("{\"timestamp\":\"$far\"}")?
+        assert "${embed.timestamp.get()?}" == nearest
+    }
+    for bad in ["", "9999", "9999-13-01T00:00:00Z", "tomorrow", "é999-12-31T23:59:59Z", "999é-12-31T23:59:59Z"] { assert (try std.json.decode<Timestamp>("\"$bad\"")) is .Err(_) }
+    assert "${UnixSeconds { value: std.i64.MAX }.time()}" == "2262-04-11T23:47:16.854Z"
+    assert "${UnixMillis { value: std.i64.MIN }.time()}" == "1677-09-21T00:12:43.146Z"
+}
+
+test "damaged events are reported and never crash the bot" {
+    let samples: Vec<(str, str)> = [
+        ("MESSAGE_REACTION_ADD", r#"{"user_id":"1","channel_id":"2","message_id":"3","emoji":{"id":"4","name":null},"burst":false,"type":0}"#),
+        ("CHANNEL_CREATE", r#"{"id":"10","type":0,"guild_id":"1","flags":2,"last_pin_timestamp":"2026-01-01T00:00:00Z","permission_overwrites":[{"id":"1","type":0,"allow":"1024","deny":"2"}]}"#),
+        ("TYPING_START", r#"{"channel_id":"1","user_id":"2","timestamp":1700000000}"#),
+        ("GUILD_ROLE_DELETE", r#"{"guild_id":"1","role_id":"3"}"#),
+    ]
+    for (name, json) in samples { assert !(Event.from_dispatch(name, json) is .Malformed { .. } | .Unknown { .. }) }
+    let replacements = utf8_bytes("\"{}[]:,-.0129eEtfn\\u")
+    verify.property(name: "damaged events", trials: 2_000) { mut t =>
+        let (name, json) = samples[t.pick(samples.len())]
+        let bytes = utf8_bytes(json)
+        for _ in 0..t.uint_span(1, 4) {
+            let at = t.pick(bytes.len())
+            match t.pick(3) {
+                0 => bytes[at] = replacements[t.pick(replacements.len())],
+                1 => { let _ = try bytes.remove(at) },
+                _ => { let _ = try bytes.insert(at, '9') },
+            }
+        }
+        let damaged = try { std.bytes.to_str(bytes)?.clone() } catch { _ => return true }
+        match Event.from_dispatch(name, damaged) {
+            .Malformed { json, .. } => json == damaged,
+            .ChannelCreate(channel) => std.json.encode(channel).len() > 0,
+            .TypingStart(typing) => "${typing.timestamp.time()}".len() > 0,
+            _ => true,
+        }
+    }
+}
+
 test "an id says when it was made" {
     assert "${UserId { value: 175928847299117063 }.created_at()}" == "2016-04-30T11:18:25.796Z"
     assert std.json.decode<SoundboardSoundId>("3")? == SoundboardSoundId { value: 3 }
