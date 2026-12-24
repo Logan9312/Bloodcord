@@ -229,7 +229,7 @@ test "permissions on a subcommand are refused, because Discord ignores them" {
 }
 
 test "a bot registers its commands, then answers one over the gateway" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
         provide { bloodcord.Live(local_config(listener)?) } {

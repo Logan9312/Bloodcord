@@ -36,10 +36,10 @@ priv fn call_maybe<T: std.Json>(request: Request) -> Option<T> needs { Rest } fa
 priv fn call_empty(request: Request) needs { Rest } fails { ApiError } { let _ = Rest.send(request)? }
 
 priv fn decode_reply<T: std.Json>(request: Request, reply: str) -> T fails { ApiError } {
-    try { std.json.decode<T>(reply)? } catch {
-        std.json.Bad { at, field, expected, .. } => fail ApiError.UnexpectedReply {
+    try { without_unexpected_nulls(reply) { text => try std.json.decode<T>(text) }? } catch {
+        std.json.Bad { at, field, expected, found } => fail ApiError.UnexpectedReply {
             path: request.path.clone(),
-            problem: "${route_of(request.method, request.path).template}: expected $expected at byte $at in ${field ?? "the reply"}",
+            problem: "${route_of(request.method, request.path).template}: expected $expected, found $found at byte $at in ${field ?? "the reply"}",
             reply: reply.clone(),
         },
     }

@@ -124,6 +124,8 @@ Some intents have to be switched on in the Developer Portal first. Reading the t
 
 `bloodcord.run_until_stopped()` runs the bot until Ctrl+C or a `SIGTERM`. It then goes offline, lets handlers that already started finish, and returns, so a `defer` after it can close your database. A second Ctrl+C quits at once. On Linux, call it before starting tasks of your own with `fork`, or the first Ctrl+C quits at once too. Calling Discord first is fine.
 
+Calls to Discord share connections, which `bloodcord.Host` keeps for 30 seconds after their last use. To keep them longer, provide your own client next to `bloodcord.Live`, such as `http.Client.Reactor(http.ClientReactorConfig { idle_pool_timeout_ms: 90_000 })`.
+
 ## Remembering servers
 
 Add `bloodcord.Cached` to keep servers, channels and roles in memory, so looking one up doesn't call Discord:

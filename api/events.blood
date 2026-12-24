@@ -1,10 +1,10 @@
 namespace bloodcord
 
 pub fn Event.from_dispatch(name: str, json: str) -> Event {
-    try { read_event(name, json)? } catch {
-        std.json.Bad { at, field, expected, .. } => {
+    try { without_unexpected_nulls(json) { text => try read_event(name, text) }? } catch {
+        std.json.Bad { at, field, expected, found } => {
             if name == "GUILD_CREATE" && is_unavailable(json) { return .Unknown { name: name.clone(), json: json.clone() } }
-            let error = "expected $expected at byte $at"
+            let error = "expected $expected, found $found at byte $at"
             if field is .Some(f) { error.push(" in $f") }
             Event.Malformed { name: name.clone(), json: json.clone(), error }
         },

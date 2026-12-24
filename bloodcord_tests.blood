@@ -19,6 +19,7 @@ priv fn play(listener: std.os.Fd, script: FakeDiscordScript, handle: |Event| -> 
     }
 }
 
+priv const LOCAL_HTTP: http.ClientReactorConfig = http.ClientReactorConfig { allow_http: true, allow_private_ips: true }
 priv bundle TestHost = { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.sys.TlsRoots.Empty, http.LiteralLookup, std.tasks.PoolTasks, std.Log.Null }
 
 priv fn ping_script() -> FakeDiscordScript {
@@ -26,7 +27,7 @@ priv fn ping_script() -> FakeDiscordScript {
 }
 
 test "a slash command gets a reply" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
         provide { bloodcord.Live(local_config(listener)?) } {
@@ -50,7 +51,7 @@ test "a slash command gets a reply" {
 }
 
 test "heartbeats continue while a handler is slow" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
         provide { bloodcord.Live(local_config(listener)?) } {
@@ -72,7 +73,7 @@ test "heartbeats continue while a handler is slow" {
 }
 
 test "slash commands are handled at the same time" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
         let commands: u64 = 200
@@ -119,7 +120,7 @@ priv fn openings_after(listener: std.os.Fd, move interruption: Interruption) -> 
 }
 
 test "a dropped connection resumes and receives what it missed" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
         provide { bloodcord.Live(local_config(listener)?) } {
@@ -129,7 +130,7 @@ test "a dropped connection resumes and receives what it missed" {
 }
 
 test "a connection that ignores heartbeats is replaced and resumed" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
         provide { bloodcord.Live(local_config(listener)?) } {
@@ -139,7 +140,7 @@ test "a connection that ignores heartbeats is replaced and resumed" {
 }
 
 test "a reconnect request resumes" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
         provide { bloodcord.Live(local_config(listener)?) } {
@@ -149,7 +150,7 @@ test "a reconnect request resumes" {
 }
 
 test "a session that timed out is replaced by a new one" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
         provide { bloodcord.Live(local_config(listener)?) } {
@@ -159,7 +160,7 @@ test "a session that timed out is replaced by a new one" {
 }
 
 test "unknown and malformed events reach the handler without stopping the bot" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
         provide { bloodcord.Live(local_config(listener)?) } {
@@ -185,7 +186,7 @@ test "unknown and malformed events reach the handler without stopping the bot" {
 }
 
 test "a refused reply reports Discord's error and the bot keeps running" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
         provide { bloodcord.Live(local_config(listener)?) } {
@@ -232,7 +233,7 @@ test "only this machine may be reached without encryption" {
 }
 
 test "a bot that is waiting to reconnect can still be stopped" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         provide { bloodcord.Live(Config { token: "test-token", gateway_url: "ws://127.0.0.1:1/" }) } {
             let started = std.sys.Clock.now()
             let stopped = race {
@@ -241,6 +242,36 @@ test "a bot that is waiting to reconnect can still be stopped" {
             }
             assert stopped
             assert std.sys.Clock.now() - started < 2_000_000_000
+        }
+    }
+}
+
+priv fn answer_on_one_connection(listener: std.os.Fd, requests: u64) -> Vec<str>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return ["no connection"] }
+    let sock = move accepted
+    let paths: Vec<str> = []
+    try {
+        for _ in 0..requests {
+            paths.push(read_request(mut sock)?.call.path.clone())
+            respond(mut sock, 204, "", false)?
+        }
+    } catch { _ => paths.push("connection ended") }
+    sock.close_before(deadline_in(1_000))
+    paths
+}
+
+test "calls to Discord share one connection" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        provide { bloodcord.Live(local_config(listener)?) } {
+            scope {
+                let discord = fork { answer_on_one_connection(listener, 3) }
+                for channel in 1u64..=3 { let _ = try trigger_typing_indicator(ChannelId { value: channel }) }
+                assert std.tasks.Task.join_ok(move discord) == ["/api/v10/channels/$i/typing" for i in 1..=3]
+                assert http.ClientReactorCtrl.dials() == 1 && http.ClientReactorCtrl.reuses() == 2
+            }
         }
     }
 }

@@ -27,6 +27,21 @@ priv fn whole_number_at(bytes: [u8], mut at: u64, depth: u64, expected: str) -> 
     }
 }
 
+priv fn without_unexpected_nulls<T>(json: str, read: |str| -> Result<T, std.json.Bad>) -> T fails { std.json.Bad } {
+    let text = json.clone()
+    loop {
+        match read(text) {
+            .Ok(value) => return value,
+            .Err(bad) => {
+                let .Some(field) = bad.field else { fail bad }
+                let ignored = text.replace("\"$field\":null", "\"${"-".repeat(field.len())}\":null")
+                if !(bad.found is .Null) || ignored == text { fail bad }
+                text = ignored
+            },
+        }
+    }
+}
+
 @derive(Eq, std.Show)
 pub enum bloodcord.Scalar {
     Text { value: str },
