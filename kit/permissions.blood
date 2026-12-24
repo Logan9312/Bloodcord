@@ -1,0 +1,34 @@
+namespace bloodcord
+
+priv fn guild_permissions(guild: Guild, user_id: UserId, roles: Vec<RoleId>) -> Flags<Permission> {
+    if guild.owner_id == user_id { return Flags.all<Permission>() }
+    let found = Flags<Permission> {}
+    for role in guild.roles {
+        if role.id.value == guild.id.value || roles.contains(role.id) { found.bits |= role.permissions.bits }
+    }
+    if found.has(.Administrator) { Flags.all<Permission>() } else { found }
+}
+
+priv fn apply_overwrites(mut permissions: Flags<Permission>, overwrites: Vec<PermissionOverwrite>, applies: |PermissionOverwrite| -> bool) {
+    let allow: u64 = 0
+    let deny: u64 = 0
+    for overwrite in overwrites {
+        if applies(overwrite) {
+            allow |= overwrite.allow.bits
+            deny |= overwrite.deny.bits
+        }
+    }
+    permissions.bits = (permissions.bits & ~deny) | allow
+}
+
+priv fn channel_permissions(guild: Guild, channel: Channel, user_id: UserId, member: GuildMember, now: Timestamp) -> Flags<Permission> {
+    let found = guild_permissions(guild, user_id, member.roles)
+    if found.has(.Administrator) { return found }
+    let overwrites = channel.permission_overwrites
+    apply_overwrites(mut found, overwrites) { overwrite => overwrite.id.value == guild.id.value }
+    apply_overwrites(mut found, overwrites) { overwrite => overwrite.id.value != guild.id.value && member.roles.contains(RoleId { value: overwrite.id.value }) }
+    apply_overwrites(mut found, overwrites) { overwrite => overwrite.id.value == user_id.value }
+    if !found.has(.ViewChannel) { return Flags<Permission> {} }
+    if member.communication_disabled_until is .Some(until) && until > now { found.bits &= Flags.of<Permission>([.ViewChannel, .ReadMessageHistory]).bits }
+    found
+}

@@ -1,0 +1,5 @@
+Package {
+    name: "permissions"
+    entry: "permissions.main"
+    deps: [Dep { name: "bloodcord", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+}

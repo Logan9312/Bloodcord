@@ -30,6 +30,7 @@ impl bloodcord.Flag for {name} {{
         match x {{
 {bits}        }}
     }}
+    fn every_bit() -> u64 {{ {sum(1 << bit for bit in {bit for _, bit in listed})} }}
 {text}}}
 """
 

@@ -6,6 +6,7 @@ priv fn snowflake_time(value: u64) -> Timestamp { Timestamp.from_unix_ms((value 
 
 pub trait bloodcord.Flag {
     fn bit(x: Self) -> u64;
+    fn every_bit() -> u64;
     fn is_text() -> bool { false }
 }
 
@@ -13,6 +14,8 @@ pub trait bloodcord.Flag {
 pub struct bloodcord.Flags<F> { pub bits: u64 = 0 }
 
 pub fn Flags.of<F: Flag>(flags: Vec<F>) -> Flags<F> { Flags<F> {}.with(flags) }
+
+pub fn Flags.all<F: Flag>() -> Flags<F> { Flags<F> { bits: Flag.every_bit<F>() } }
 
 pub fn Flags.has<F: Flag>(x: Flags<F>, flag: F) -> bool { x.bits & Flag.bit(flag) != 0 }
 

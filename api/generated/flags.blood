@@ -27,6 +27,7 @@ impl bloodcord.Flag for ActivityFlag {
         .Embedded => 1 << 8,
         }
     }
+    fn every_bit() -> u64 { 511 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -58,6 +59,7 @@ impl bloodcord.Flag for ApplicationFlag {
         .ApplicationCommandBadge => 1 << 23,
         }
     }
+    fn every_bit() -> u64 { 9433152 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -85,6 +87,7 @@ impl bloodcord.Flag for AttachmentFlag {
         .ContainsSelfHarmContent => 1 << 7,
         }
     }
+    fn every_bit() -> u64 { 255 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -106,6 +109,7 @@ impl bloodcord.Flag for ChannelFlag {
         .IsSpoilerChannel => 1 << 21,
         }
     }
+    fn every_bit() -> u64 { 2261010 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -123,6 +127,7 @@ impl bloodcord.Flag for ContentScanFlag {
         .IsSelfHarmContent => 1 << 2,
         }
     }
+    fn every_bit() -> u64 { 7 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -142,6 +147,7 @@ impl bloodcord.Flag for EmbedFlag {
         .ContainsSelfHarmContent => 1 << 7,
         }
     }
+    fn every_bit() -> u64 { 240 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -155,6 +161,7 @@ impl bloodcord.Flag for EmbedMediaFlag {
         .IsAnimated => 1 << 5,
         }
     }
+    fn every_bit() -> u64 { 32 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -168,6 +175,7 @@ impl bloodcord.Flag for GuildInviteFlag {
         .IsGuestInvite => 1 << 0,
         }
     }
+    fn every_bit() -> u64 { 1 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -199,6 +207,7 @@ impl bloodcord.Flag for GuildMemberFlag {
         .AutomodQuarantinedGuildTag => 1 << 10,
         }
     }
+    fn every_bit() -> u64 { 1791 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -212,6 +221,7 @@ impl bloodcord.Flag for LobbyMemberFlag {
         .CanLinkLobby => 1 << 0,
         }
     }
+    fn every_bit() -> u64 { 1 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -249,6 +259,7 @@ impl bloodcord.Flag for MessageFlag {
         .IsComponentsV2 => 1 << 15,
         }
     }
+    fn every_bit() -> u64 { 61951 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -364,6 +375,7 @@ impl bloodcord.Flag for Permission {
         .BypassSlowmode => 1 << 52,
         }
     }
+    fn every_bit() -> u64 { 8866461766385663 }
     fn is_text() -> bool { true }
 }
 
@@ -378,6 +390,7 @@ impl bloodcord.Flag for RoleFlag {
         .InPrompt => 1 << 0,
         }
     }
+    fn every_bit() -> u64 { 1 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -395,6 +408,7 @@ impl bloodcord.Flag for SkuFlag {
         .UserSubscription => 1 << 8,
         }
     }
+    fn every_bit() -> u64 { 388 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -418,6 +432,7 @@ impl bloodcord.Flag for SystemChannelFlag {
         .SuppressRoleSubscriptionPurchaseNotificationReplies => 1 << 5,
         }
     }
+    fn every_bit() -> u64 { 63 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -431,6 +446,7 @@ impl bloodcord.Flag for UnfurledMediaFlag {
         .IsAnimated => 1 << 0,
         }
     }
+    fn every_bit() -> u64 { 1 }
 }
 
 @derive(Copy, Eq, std.Show)
@@ -470,4 +486,5 @@ impl bloodcord.Flag for UserFlag {
         .BotHttpInteractions => 1 << 19,
         }
     }
+    fn every_bit() -> u64 { 1001423 }
 }
