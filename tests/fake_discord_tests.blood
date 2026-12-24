@@ -90,10 +90,10 @@ fn read_request(mut sock: http.Socket) -> FakeRequest
     }
 }
 
-fn respond(mut sock: http.Socket, status: u16, json: str)
+fn respond(mut sock: http.Socket, status: u16, json: str, closes: bool = true)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
     let tx = std.bytes.Bytes.new()
-    http.write_response(mut tx, http.Response.text(status, json.clone()), HTTP_DATE, true, .Full)
+    http.write_response(mut tx, http.Response.text(status, json.clone()), HTTP_DATE, closes, .Full)
     sock.write_all(tx.view_of(), deadline_in(1_000))?
 }
 

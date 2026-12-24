@@ -78,7 +78,7 @@ priv fn serve_one_shard(listener: std.os.Fd, shards: u64, all_ready: std.sync.At
 priv struct ShardRun { identities: Vec<str>, readies: u64, ended: Option<GatewayError>, problems: Vec<str> }
 
 priv fn run_against(listener: std.os.Fd, config: Config, shards: u64, last_code: u16) -> ShardRun
-    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log } {
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, http.Client, std.tasks.Tasks, std.Log } {
     let all_ready = std.sync.Atomic.new(0u64)
     let readies = std.sync.Atomic.new(0u64)
     provide { bloodcord.Live(config) } {
@@ -103,7 +103,7 @@ priv fn run_against(listener: std.os.Fd, config: Config, shards: u64, last_code:
 }
 
 test "as many shards connect as Discord recommends, and one fatal error stops them all" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         for shards in [3u64, 100] {
             let listener = fake_discord_listen()?
             defer std.sys.Net.close_quiet(move listener)
@@ -130,7 +130,7 @@ priv fn serve_twice(listener: std.os.Fd, comes_back: bool, first: std.sync.Atomi
 }
 
 test "a bot that outgrows its shards starts again with more, unless you chose the number" {
-    provide { TestHost } {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         for chosen in [Option<u64>.None, .Some(1)] {
             let listener = fake_discord_listen()?
             defer std.sys.Net.close_quiet(move listener)
