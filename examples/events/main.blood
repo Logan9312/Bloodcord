@@ -19,11 +19,11 @@ pub layer Bot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.Gateway } {
     }
 }
 
-pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError } {
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, std.sys.IoError } {
     provide { bloodcord.Host } {
         let config = bloodcord.Config.from_env()?
         provide { bloodcord.Live(config), Bot } {
-            bloodcord.run()?
+            bloodcord.run_until_stopped()?
         }
     }
 }
