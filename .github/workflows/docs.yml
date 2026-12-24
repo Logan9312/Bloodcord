@@ -1,0 +1,50 @@
+name: API reference
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: bloodcord
+      - uses: actions/checkout@v7
+        with:
+          repository: Logan9312/bloody-docs
+          ref: 394670f08a223f29e4aaa5991870a8ed5c82d935
+          path: bloody-docs
+      - name: Install Blood
+        run: |
+          curl -fsSLO --output-dir "$RUNNER_TEMP" https://raw.githubusercontent.com/anomalyco/blood/0d07ddcf89721ce27cff19f8a346029fc0f28937/tools/install/install.sh
+          sh "$RUNNER_TEMP/install.sh" --version 0.0.22
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Build Bloody Docs
+        working-directory: bloody-docs
+        run: blood build -o "$RUNNER_TEMP/bloody-docs"
+      - name: Generate the reference
+        working-directory: bloodcord
+        run: |
+          blood pkg fetch
+          mkdir "$RUNNER_TEMP/site"
+          "$RUNNER_TEMP/bloody-docs" build --package bloodcord --format html --no-watch -o "$RUNNER_TEMP/site/index.html"
+          chmod 644 "$RUNNER_TEMP/site/index.html"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+      - uses: actions/deploy-pages@v5
+        id: deploy
