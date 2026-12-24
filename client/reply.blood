@@ -28,3 +28,7 @@ pub fn Interaction.update_message(x: Interaction, edit: MessageEdit, files: Vec<
 pub fn Interaction.show_modal(x: Interaction, modal: Modal) needs { Rest } fails { ApiError } {
     create_interaction_response(x.id, x.token, .Modal(modal.clone()))?
 }
+
+pub fn Message.reply(x: Message, content: str) -> Message needs { Rest } fails { ApiError } {
+    create_message(x.channel_id, MessageCreate { content: content.clone(), message_reference: .Some(MessageReference { message_id: .Some(x.id) }) })?
+}
