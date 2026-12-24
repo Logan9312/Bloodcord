@@ -1,0 +1,105 @@
+namespace generate
+
+pub struct Flag { name: str, bit: u64 }
+
+priv fn table_cells(line: str) -> Vec<str> { [cell.trim().replace("\\*", "").trim() for cell in line.trim().trim_matches("|").split("|")] }
+
+priv fn shifted_bit(line: str) -> Option<u64> {
+    let pieces = line.replace(" ", "").split("1<<")
+    if pieces.len() < 2 { return .None }
+    let digits = pieces[1].skip_bytes(0) { byte => std.text.is_ascii_digit(byte) }
+    (try std.num.parse_u64(pieces[1][..digits])).ok()
+}
+
+priv fn is_flag_name(cell: str) -> bool {
+    cell.len() > 1 && std.text.is_ascii_alpha(cell.byte(0)) && cell.skip_bytes(0) { byte => is_word_byte(byte) } == cell.len()
+}
+
+priv fn flag_table(pages: Map<str, str>, title: str) -> Vec<Flag> {
+    let found: Vec<Flag> = []
+    for page in pages.values() {
+        let sections = page.split("###### $title\n")
+        for i in 1..sections.len() {
+            for line in sections[i].lines() {
+                if line.starts_with("#") { break }
+                if !line.starts_with("|") { continue }
+                let name = table_cells(line).find { cell => is_flag_name(cell) }
+                if name is .Some(name) && shifted_bit(line) is .Some(bit) { found.push(Flag { name: pascal(name), bit }) }
+            }
+        }
+    }
+    found
+}
+
+pub fn Generator.render_flags(mut g: Generator, pages: Map<str, str>) -> str fails { Unhandled } {
+    let rendered: Vec<str> = []
+    for name in sorted(g.used_flags.items()) {
+        let .Some(title) = g.rules.find(.FlagTable, name) else { fail Unhandled { problem: "$name has no entry in FlagTable" } }
+        let flags = flag_table(pages, title)
+        let names: Set<str> = Set.new()
+        for flag in flags { let _ = names.insert(flag.name.clone()) }
+        if flags.is_empty() || names.len() != flags.len() { fail Unhandled { problem: "the docs no longer have one readable table of $title" } }
+        if flags.any({ flag => flag.bit > 63 }) { fail Unhandled { problem: "$title has a bit that doesn't fit in 64" } }
+        rendered.push(render_flag_enum(name, flags, g.rules.has(.FlagSentAsText, name)))
+    }
+    std.text.join(rendered, "\n")
+}
+
+priv fn render_flag_enum(name: str, flags: Vec<Flag>, is_text: bool) -> str {
+    let shown = ""
+    let bits = ""
+    let every_bit: u64 = 0
+    for flag in flags {
+        shown.push("    ${flag.name},\n")
+        bits.push("        .${flag.name} => 1 << ${flag.bit},\n")
+        every_bit |= 1 << flag.bit
+    }
+    let text = if is_text { "    fn is_text() -> bool { true }\n" } else { "" }
+    """
+    @derive(Copy, Eq, std.Show)
+    pub enum bloodcord.$name {
+    $shown}
+
+    impl bloodcord.Flag for $name {
+        fn bit(x: Self) -> u64 {
+            match x {
+    $bits        }
+        }
+        fn every_bit() -> u64 { $every_bit }
+    $text}
+
+    """
+}
+
+priv fn is_locale_code(text: str) -> bool {
+    let parts = text.split("-")
+    parts.len() <= 2 && parts[0].len() == 2 && parts[0].skip_bytes(0) { byte => std.text.is_ascii_lower(byte) } == 2
+}
+
+pub fn Generator.name_locales(mut g: Generator, pages: Map<str, str>) fails { Unhandled } {
+    let found = [(locale.0.clone(), locale.1.clone()) for locale in UNDOCUMENTED_LOCALES]
+    let sections = page(pages, "developers/reference")?.split("## Locales")
+    if sections.len() < 2 { fail Unhandled { problem: "the docs no longer list locales" } }
+    for line in sections[1].lines() {
+        let cells = line.split("|")
+        if !line.starts_with("| ") || cells.len() < 4 { continue }
+        let code = cells[1].trim()
+        if is_locale_code(code) { found.push((g.rules.find(.LocaleName, code) ?? pascal(cells[2]), code)) }
+    }
+    found.sort()
+    let schema = g.schema("AvailableLocalesEnum")?
+    let known: Vec<str> = []
+    for choice in g.document.items_of(schema, "oneOf") { known.push(g.document.text_of(choice, "const")) }
+    let documented = [locale.1.clone() for locale in found]
+    if sorted(documented) != sorted(known) {
+        fail Unhandled { problem: "the docs, the API and UNDOCUMENTED_LOCALES disagree about locales: ${listed(sorted(documented))} and ${listed(sorted(known))}" }
+    }
+    g.document.set_choices(schema, [(locale.0.clone(), "\"${locale.1}\"") for locale in found])?
+}
+
+pub fn Document.set_choices(mut document: Document, schema: Node, choices: Vec<(str, str)>) fails { Unhandled } {
+    let listed: Vec<Node> = []
+    for choice in choices { listed.push(document.parse("{\"title\":\"${choice.0}\",\"const\":${choice.1}}")?) }
+    let list = document.add(.List(listed))
+    document.set(schema, "oneOf", list)
+}

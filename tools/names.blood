@@ -1,0 +1,66 @@
+namespace generate
+
+priv fn is_word_byte(byte: u8) -> bool { std.text.is_ascii_alnum(byte) || byte == '_' }
+
+priv fn split_where(text: str, separates: |u8| -> bool) -> Vec<str> {
+    let parts: Vec<str> = []
+    let start: u64 = 0
+    for at in 0..text.len() {
+        if separates(text.byte(at)) {
+            if at > start { parts.push(text[start..at].clone()) }
+            start = at + 1
+        }
+    }
+    if text.len() > start { parts.push(text[start..].clone()) }
+    parts
+}
+
+priv fn words(text: str) -> Vec<str> { split_where(text) { byte => !is_word_byte(byte) } }
+
+priv fn pascal(text: str) -> str {
+    let joined = ""
+    for part in split_where(text, { byte => !std.text.is_ascii_alnum(byte) }) {
+        let is_shouted = part == std.text.ascii_upper_str(part)
+        joined.push(std.text.ascii_upper_str(part[..1].clone()))
+        joined.push(if is_shouted { std.text.ascii_lower_str(part[1..].clone()) } else { part[1..].clone() })
+    }
+    joined
+}
+
+priv fn snake_case(name: str) -> str {
+    let changed = ""
+    for at in 0..name.len() {
+        let byte = name.byte(at)
+        if at > 0 && std.text.is_ascii_upper(byte) && std.text.is_ascii_lower(name.byte(at - 1)) { changed.push("_") }
+        changed.push_byte(std.text.ascii_lower(byte))
+    }
+    changed
+}
+
+priv fn identifier(name: str) -> str { if name == "match" || name == "region" { "r#$name" } else { name.clone() } }
+
+priv fn without_start(text: str, start: str) -> str { if text.starts_with(start) { text[start.len()..].clone() } else { text.clone() } }
+
+priv fn without_end(text: str, end: str) -> str { if text.ends_with(end) { text[..text.len() - end.len()].clone() } else { text.clone() } }
+
+priv fn inside(kind: str, wrapper: str) -> str {
+    let start = "$wrapper<"
+    if kind.starts_with(start) { kind[start.len()..kind.len() - 1].clone() } else { kind.clone() }
+}
+
+priv fn between(text: str, start: str, end: str) -> Vec<str> {
+    let found: Vec<str> = []
+    let pieces = text.split(start)
+    for i in 1..pieces.len() {
+        if (try pieces[i].find(end)) is .Ok(at) { found.push(pieces[i][..at].clone()) }
+    }
+    found
+}
+
+priv fn sorted(names: Vec<str>) -> Vec<str> {
+    let ordered = names.clone()
+    ordered.sort()
+    ordered
+}
+
+priv fn listed(names: Vec<str>) -> str { std.text.join(names, ", ") }

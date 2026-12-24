@@ -1,0 +1,353 @@
+namespace generate
+
+pub struct EventField { name: str, kind: str, optional: bool = false, nullable: bool = false, flattened: bool = false }
+
+pub struct Table { heading: str, rows: Vec<Vec<str>> }
+
+pub struct Section { title: str, text: str }
+
+pub struct Intent { name: str, bit: u64, events: Vec<str>, is_privileged: bool }
+
+pub struct Payload { event: str, kind: str }
+
+pub struct Events { sections: Vec<Section>, names: Vec<str>, structs: Map<str, Vec<EventField>> = Map.new() }
+
+priv const RATE_LIMIT_ANCHOR: str = "rate-limited-rate-limit-metadata-for-opcode-structure"
+
+pub fn Events.read(page: str) -> Events fails { Unhandled } {
+    let parts = page.split("## Receive Events")
+    if parts.len() < 2 { fail Unhandled { problem: "the docs no longer list the events" } }
+    let texts = parts[1].split("\n#### ")
+    let sections = [Section { title: texts[i].lines()[0].trim(), text: texts[i].clone() } for i in 1..texts.len()]
+    let names: Set<str> = Set.new()
+    for line in parts[1].lines() {
+        if line.starts_with("| [") && (try line.find("](/developers/events/gateway-events#")) is .Ok(end) { let _ = names.insert(event_name(line[3..end].clone())) }
+    }
+    Events { sections, names: names.items() }
+}
+
+priv fn event_name(title: str) -> str { std.text.ascii_upper_str(title).replace(" ", "_") }
+
+priv fn event_struct(name: str) -> str { "${pascal(name)}Event" }
+
+priv fn tables(text: str) -> Vec<Table> {
+    let found: Vec<Table> = []
+    let heading = ""
+    let rows: Option<Vec<Vec<str>>> = .None
+    let lines = text.split("\n")
+    lines.push("")
+    for line in lines {
+        if line.starts_with("######") { heading = line.trim_matches("#").trim() }
+        else if line.starts_with("| Field") { rows = .Some([]) }
+        else if rows is .Some(known) {
+            if line.starts_with("|") {
+                if line.starts_with("|-") { continue }
+                let more = known.clone()
+                more.push([cell.trim().replace("\\", "") for cell in line.trim().trim_matches("|").split("|")])
+                rows = .Some(more)
+            } else {
+                found.push(Table { heading: heading.clone(), rows: known.clone() })
+                rows = .None
+            }
+        }
+    }
+    found
+}
+
+priv fn links(text: str) -> Vec<str> { between(text, "](/developers/", ")") }
+
+priv fn link_after(text: str, lead: str) -> Option<str> {
+    let pieces = text.split(lead)
+    for i in 1..pieces.len() {
+        let parts = pieces[i].split("[")
+        if parts.len() > 1 && parts[1].contains("](/developers/") { return .Some(links(parts[1])[0].clone()) }
+    }
+    .None
+}
+
+priv fn base_link(event: str, text: str) -> Option<str> {
+    for lead in ["nner payload is", "nner payload can be"] { if link_after(text, lead) is .Some(found) { return .Some(found) } }
+    if event == "GUILD_CREATE" { link_after(text, "An available Guild: a ") } else { .None }
+}
+
+priv fn plain_type(text: str) -> str {
+    match text {
+        "string" => "str",
+        "integer" => "i64",
+        "boolean" => "bool",
+        "double" | "float" => "f64",
+        "ISO8601 timestamp" => "Timestamp",
+        "array of strings" => "Vec<str>",
+        _ => if text.starts_with("array of two integers") { "Vec<i64>" } else { "" },
+    }
+}
+
+pub fn Events.known_type(mut events: Events, mut g: Generator, name: str) -> str fails { Unhandled } {
+    if g.rules.has(.HandWrittenType, name) || g.structs.contains(name) || name.ends_with("Event") || g.enum_names().contains(name) { return name.clone() }
+    fail Unhandled { problem: "the event docs use $name, which no call uses" }
+}
+
+pub fn Events.linked_type(mut events: Events, mut g: Generator, target: str) -> str fails { Unhandled } {
+    if g.rules.find(.DocType, target) is .Some(name) { return events.known_type(mut g, name)? }
+    let anchor = without_start(target, "events/gateway-events#")
+    if anchor == target { fail Unhandled { problem: "the event docs link to an unknown type: $target" } }
+    events.local_struct(mut g, if anchor == RATE_LIMIT_ANCHOR { "rate-limited-request-guild-member-rate-limit-metadata-structure" } else { anchor })?
+}
+
+priv fn as_anchor(title: str) -> str { std.text.ascii_lower_str(title).replace(" ", "-") }
+
+pub fn Events.local_struct(mut events: Events, mut g: Generator, anchor: str) -> str fails { Unhandled } {
+    for section in events.sections.clone() {
+        let start = as_anchor(section.title)
+        for table in tables(section.text) {
+            let slug = if table.heading == "" { start.clone() } else { "$start-${as_anchor(table.heading)}" }
+            if anchor != slug && anchor != start { continue }
+            let title = if table.heading == "" { section.title.clone() } else { table.heading.clone() }
+            let name = pascal(without_end(without_end(title, " Structure"), " Object"))
+            if !events.structs.contains(name) {
+                events.structs.insert(name.clone(), [])
+                let fields = events.fields(mut g, name, table.rows)?
+                events.structs.insert(name.clone(), fields)
+            }
+            return name
+        }
+    }
+    fail Unhandled { problem: "the event docs have no table for #$anchor" }
+}
+
+pub fn Events.fields(mut events: Events, mut g: Generator, owner: str, rows: Vec<Vec<str>>) -> Vec<EventField> fails { Unhandled } {
+    let fields: Vec<EventField> = []
+    for row in rows { fields.push(events.field(mut g, owner, row)?) }
+    fields
+}
+
+pub fn Events.field(mut events: Events, mut g: Generator, owner: str, row: Vec<str>) -> EventField fails { Unhandled } {
+    let title = row[0].trim_matches("*").trim().trim_matches("*").trim()
+    let optional = title.ends_with("?")
+    let name = without_end(title, "?")
+    if g.rules.has(.EventNotAlwaysSent, "$owner.$name") {
+        if optional { fail Unhandled { problem: "the docs now say $owner.$name can be missing; remove it from EventNotAlwaysSent" } }
+        optional = true
+    }
+    let nullable = row[1].starts_with("?")
+    let text = without_start(row[1], "?")
+    let is_event = owner == std.text.ascii_upper_str(owner)
+    let kind = events.field_type(mut g, owner, if is_event { event_struct(owner) } else { owner.clone() }, name, text, row)?
+    EventField { name, kind, optional, nullable }
+}
+
+pub fn Events.field_type(mut events: Events, mut g: Generator, owner: str, struct_name: str, name: str, text: str, row: Vec<str>) -> str fails { Unhandled } {
+    if g.rules.find(.EventFieldType, "$owner.$name") is .Some(fixed) { return fixed }
+    let description = row[row.len() - 1].clone()
+    if text == "integer" || text == "string" {
+        if links(description).find({ target => target.ends_with("-types") }) is .Some(target) {
+            let .Some(kind) = g.rules.find(.EventEnum, target) else { fail Unhandled { problem: "$owner.$name is one of $target; add it to EventEnum" } }
+            return kind
+        }
+        if g.flags_type(struct_name, name)? is .Some(kind) { return kind }
+    }
+    if text == "integer" && mentions_unix_time(description) { return unix_type(owner, name, description)? }
+    if text == "snowflake" { return g.id_type(struct_name, name)? }
+    if text == "array of snowflakes" { return "Vec<${g.id_type(struct_name, if name == "ids" { "message_id" } else { name.clone() })?}>" }
+    let plain = plain_type(text)
+    if plain != "" { return plain }
+    let targets = links(if text == "array" { row[2].clone() } else { text.clone() })
+    if targets.is_empty() { fail Unhandled { problem: "$owner.$name has a type this generator doesn't know: ${row[1]}" } }
+    let linked = events.linked_type(mut g, targets[0])?
+    if text == "array" || text.starts_with("array of") { "Vec<$linked>" } else { linked }
+}
+
+priv fn mentions_unix_time(description: str) -> bool {
+    let found = words(std.text.ascii_lower_str(description))
+    for i in 1..found.len() { if found[i - 1] == "unix" && (found[i] == "time" || found[i] == "timestamp") { return true } }
+    false
+}
+
+priv fn unix_type(owner: str, name: str, description: str) -> str fails { Unhandled } {
+    match words(description).find({ word => word == "seconds" || word == "milliseconds" }) {
+        .Some(unit) => if unit == "seconds" { "UnixSeconds" } else { "UnixMillis" },
+        .None => fail Unhandled { problem: "the docs don't say whether $owner.$name is in seconds or milliseconds; add it to EventFieldType" },
+    }
+}
+
+priv fn fields_from(listed: str) -> Vec<EventField> {
+    let fields: Vec<EventField> = []
+    for entry in listed.split(", ") {
+        let parts = entry.split(": ")
+        fields.push(EventField { name: parts[0].clone(), kind: inside(parts[1], "Option"), optional: parts[1].starts_with("Option<") })
+    }
+    fields
+}
+
+pub fn Events.payload(mut events: Events, mut g: Generator, event: str) -> str fails { Unhandled } {
+    let name = event_struct(event)
+    if g.rules.find(.EventSameAs, event) is .Some(other) { return events.payload(mut g, other)? }
+    if g.rules.find(.EventPayload, event) is .Some(given) {
+        events.structs.insert(name.clone(), fields_from(given))
+        return name
+    }
+    let .Some(section) = events.sections.find { section => event_name(section.title) == event } else { fail Unhandled { problem: "the docs have no section about $event" } }
+    let found = tables(section.text)
+    let base = base_link(event, section.text)
+    if found.is_empty() {
+        let .Some(target) = base else {
+            if event == "RESUMED" { return "" }
+            fail Unhandled { problem: "the docs don't say what $event carries" }
+        }
+        let kind = events.linked_type(mut g, target)?
+        if g.rules.find(.ExtraEventFields, event) is .Some(extras) { return events.extended(mut g, name, kind, fields_from(extras))? }
+        return kind
+    }
+    let fields = events.fields(mut g, event, found[0].rows)?
+    if found[0].heading.ends_with("Extra Fields") || found[0].heading.ends_with("Additional Fields") {
+        let .Some(target) = base else { fail Unhandled { problem: "the docs don't say what $event adds fields to" } }
+        let kind = events.linked_type(mut g, target)?
+        return events.extended(mut g, name, kind, fields)?
+    }
+    events.structs.insert(name.clone(), fields)
+    name
+}
+
+pub fn Events.extended(mut events: Events, mut g: Generator, name: str, base: str, extras: Vec<EventField>) -> str fails { Unhandled } {
+    let rows = g.struct_rows(base)?
+    let fields: Vec<EventField> = [EventField { name: snake_case(base), kind: base.clone(), flattened: true }]
+    for extra in extras { if !rows.any({ row => row.field == extra.name }) { fields.push(extra.clone()) } }
+    events.structs.insert(name.clone(), fields)
+    name.clone()
+}
+
+priv fn render_event_struct(name: str, fields: Vec<EventField>) -> str {
+    let lines = ""
+    for field in fields {
+        let start = "pub ${identifier(field.name)}:"
+        lines.push(if field.flattened { "    @std.Json(flatten) $start ${field.kind},\n" }
+            else if field.optional && field.kind.starts_with("Vec<") && !field.nullable { "    @std.Json(omit_empty) $start ${field.kind} = [],\n" }
+            else if field.optional { "    @std.Json(omit_empty) $start Option<${field.kind}> = .None,\n" }
+            else if field.nullable { "    $start Option<${field.kind}>,\n" }
+            else { "    $start ${field.kind},\n" })
+    }
+    "@derive(std.Json, Eq, std.Show)\npub struct bloodcord.$name {\n$lines}\n"
+}
+
+priv fn read_intents(page: str) -> Vec<Intent> fails { Unhandled } {
+    let parts = page.split("### List of Intents")
+    if parts.len() < 2 { fail Unhandled { problem: "the docs no longer list the intents" } }
+    let intents: Vec<Intent> = []
+    for line in parts[1].split("```")[1].lines() {
+        let found = words(line)
+        if found.is_empty() { continue }
+        if shifted_bit(line) is .Some(bit) { intents.push(Intent { name: found[0].clone(), bit, events: [], is_privileged: line.contains(") **") }) }
+        else if line.trim().starts_with("- ") && !intents.is_empty() {
+            let last = intents.len() - 1
+            intents[last].events.push(found[0].clone())
+        }
+    }
+    intents
+}
+
+priv fn wanted_intents(event: str, intents: Vec<Intent>) -> str {
+    let matching = intents.filter { intent => intent.events.contains(event) }
+    let open = matching.filter { intent => !intent.is_privileged }
+    listed([".${pascal(intent.name)}" for intent in (if open.is_empty() { matching } else { open })])
+}
+
+pub fn Generator.render_events(mut g: Generator, pages: Map<str, str>) -> str fails { Unhandled } {
+    let events = Events.read(page(pages, "developers/events/gateway-events")?)?
+    let intents = read_intents(page(pages, "developers/events/gateway")?)?
+    let payloads: Vec<Payload> = []
+    for event in events.names.clone() {
+        if g.rules.has(.SkippedEvent, event) { continue }
+        payloads.push(Payload { event: event.clone(), kind: events.payload(mut g, event)? })
+    }
+    for intent in intents {
+        for event in intent.events {
+            if !payloads.any({ payload => payload.event == event }) { fail Unhandled { problem: "the intents list has $event, which isn't in the event list" } }
+        }
+    }
+    let structs: Vec<str> = []
+    for name in sorted(events.structs.keys()) { structs.push(render_event_struct(name, events.structs.get_cloned(name) ?? [])) }
+    structs.push(g.render_event_enum(payloads))
+    structs.push(render_intents(payloads, intents))
+    for payload in payloads { structs.push(render_event_handler(payload)) }
+    std.text.join(structs, "\n")
+}
+
+pub fn Generator.render_event_enum(mut g: Generator, payloads: Vec<Payload>) -> str {
+    let shown = ""
+    let reads = ""
+    for payload in payloads {
+        let name = pascal(payload.event)
+        let kind = payload.kind.clone()
+        if kind == "" {
+            shown.push("    $name,\n")
+            reads.push("        \"${payload.event}\" => .$name,\n")
+        } else {
+            let decoder = g.rules.find(.EventDecoder, kind) ?? "std.json.decode<$kind>(json)?"
+            shown.push("    $name($kind),\n")
+            reads.push("        \"${payload.event}\" => .$name($decoder),\n")
+        }
+    }
+    """
+    @derive(Eq, std.Show)
+    pub enum bloodcord.Event {
+    $shown    Unknown { name: str, json: str },
+        Malformed { name: str, json: str, error: str },
+    }
+
+    priv fn read_event(name: str, json: str) -> Event fails { std.json.Bad } {
+        match name {
+    $reads        _ => .Unknown { name: name.clone(), json: json.clone() },
+        }
+    }
+
+    """
+}
+
+priv fn render_intents(payloads: Vec<Payload>, intents: Vec<Intent>) -> str {
+    let names = ""
+    let bits = ""
+    let needed = ""
+    for intent in intents {
+        names.push("    ${pascal(intent.name)},\n")
+        bits.push("        .${pascal(intent.name)} => 1 << ${intent.bit},\n")
+    }
+    for payload in payloads {
+        let wanted = wanted_intents(payload.event, intents)
+        if wanted != "" { needed.push("        \"${payload.event}\" => [$wanted],\n") }
+    }
+    """
+    @derive(Copy, Eq, std.Show)
+    pub enum bloodcord.Intent {
+    $names}
+
+    pub fn Intent.bit(x: Intent) -> u64 {
+        match x {
+    $bits    }
+    }
+
+    priv fn intents_for(event: str) -> Vec<Intent> {
+        match event {
+    $needed        _ => [],
+        }
+    }
+
+    """
+}
+
+priv fn render_event_handler(payload: Payload) -> str {
+    let has_payload = payload.kind != ""
+    let handler = if has_payload { "|${payload.kind}| -> ()" } else { "|| -> ()" }
+    let pattern = if has_payload { "(event)" } else { "" }
+    let given = if has_payload { "event" } else { "" }
+    """
+    @inline
+    pub fn Events.${std.text.ascii_lower_str(payload.event)}(mut x: Events, run: $handler from { run } fails E) fails E {
+        match x.received {
+            .None => x.wanted.push("${payload.event}"),
+            .Some(.${pascal(payload.event)}$pattern) => run($given)?,
+            _ => (),
+        }
+    }
+
+    """
+}

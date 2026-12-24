@@ -1,0 +1,166 @@
+namespace generate
+
+pub struct Declared { kind: str, default: str = "", omits_empty: bool = false }
+
+pub fn Generator.render_struct(mut g: Generator, name: str) -> str fails { Unhandled } {
+    let known = g.struct_named(name)?
+    let rows = g.struct_rows(name)?
+    let lines = ""
+    for row in rows {
+        let declared = if known.is_edit { declared_in_edit(row) } else { g.declared(name, known.is_input, row)? }
+        let attribute = if declared.omits_empty { "@std.Json(omit_empty) " } else { "" }
+        let default = if declared.default == "" { "" } else { " = ${declared.default}" }
+        lines.push("    ${attribute}pub ${identifier(row.field)}: ${declared.kind}$default,\n")
+    }
+    let derives = if known.is_edit { "Eq, std.Show" } else { "std.Json, Eq, std.Show" }
+    let encoder = if known.is_edit { render_edit_encoder(name, rows) } else { "" }
+    "@derive($derives)\npub struct bloodcord.$name {\n$lines}\n$encoder"
+}
+
+priv fn declared_in_edit(row: Row) -> Declared {
+    if row.nullable { return Declared { kind: "std.FieldPatch<${row.kind}>", default: ".Unchanged" } }
+    if row.always { return Declared { kind: row.kind.clone() } }
+    if row.kind == "str" { return Declared { kind: "str", default: "\"\"" } }
+    Declared { kind: "Option<${row.kind}>", default: ".None" }
+}
+
+pub fn Generator.declared(mut g: Generator, name: str, is_input: bool, row: Row) -> Declared fails { Unhandled } {
+    let kind = row.kind.clone()
+    let is_list = kind.starts_with("Vec<")
+    if kind == "NullFlag" { return Declared { kind, default: "NullFlag { is_set: false }" } }
+    if g.rules.has(.SentWhenEmpty, "$name.${row.field}") { return Declared { kind, default: if is_list { "[]" } else { "${row.kind} {}" } } }
+    if row.always {
+        if row.nullable { return Declared { kind: "Option<$kind>" } }
+        return Declared { kind, default: if row.constant == "" { "" } else { ".${g.constant_name(row.kind, row.constant)?}" } }
+    }
+    let empty_means_unset = is_input && !g.may_be_received_as_null(name, row.field)?
+    let can_be_empty = empty_means_unset || !row.nullable
+    if is_list && can_be_empty { return Declared { kind, default: "[]", omits_empty: true } }
+    if kind.starts_with("Map<") && can_be_empty { return Declared { kind, default: "Map.new<${inside(row.kind, "Map")}>()", omits_empty: true } }
+    if row.field == "flags" && !is_input && !row.nullable && kind.starts_with("Flags<") { return Declared { kind, default: "${row.kind} {}" } }
+    if kind == "str" && empty_means_unset { return Declared { kind, default: "\"\"", omits_empty: true } }
+    Declared { kind: "Option<$kind>", default: ".None", omits_empty: true }
+}
+
+priv fn render_edit_encoder(name: str, rows: Vec<Row>) -> str {
+    let lines = ""
+    for row in rows {
+        let field = row.field.clone()
+        let value = "x.${identifier(field)}"
+        lines.push(if row.nullable { "    w.field_patch(\"$field\", $value)\n" }
+            else if row.always { "    w.field(\"$field\", $value)\n" }
+            else if row.kind == "str" { "    if $value != \"\" { w.field_str(\"$field\", $value) }\n" }
+            else { "    w.field_opt(\"$field\", $value)\n" })
+    }
+    """
+
+    pub fn $name.to_json_str(x: $name) -> str {
+        let w = std.json.Writer.new()
+        w.begin_object()
+    $lines    w.end_object()
+        w.finish()
+    }
+
+    """
+}
+
+pub fn Generator.render_enum(mut g: Generator, schema: str) -> str fails { Unhandled } {
+    let name = g.enum_name(schema)
+    let variants = g.enum_variants(schema)?
+    let is_text = variants[0].code.starts_with("\"")
+    if variants.any({ variant => variant.code.starts_with("\"") != is_text }) { fail Unhandled { problem: "$schema mixes text and numbers" } }
+    let code = if is_text { "str" } else { "i64" }
+    let derives = if is_text { "Eq, std.Show" } else { "Copy, Eq, std.Show" }
+    let given = if is_text { "value.clone()" } else { "value" }
+    let shown = ""
+    let codes = ""
+    let reads = ""
+    for variant in variants {
+        shown.push("    ${variant.name},\n")
+        codes.push("        .${variant.name} => ${variant.code},\n")
+        reads.push("        ${variant.code} => .${variant.name},\n")
+    }
+    """
+    @derive($derives)
+    pub enum bloodcord.$name {
+    $shown    Unrecognized { value: $code },
+    }
+
+    pub fn $name.code(x: $name) -> $code {
+        match x {
+    $codes        .Unrecognized(value) => $given,
+        }
+    }
+
+    pub fn $name.from_code(value: $code) -> $name {
+        match value {
+    $reads        _ => .Unrecognized($given),
+        }
+    }
+
+    impl std.Json for bloodcord.$name {
+        fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
+        fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { $name.from_code(std.Json.from_json<$code>(bytes, mut at)?) }
+        fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { $name.from_code(std.Json.from_json_at<$code>(bytes, mut at, depth)?) }
+        fn absent() -> Self fails { std.json.Bad } { $name.from_code(std.Json.absent<$code>()?) }
+    }
+
+    """
+}
+
+priv fn render_union(name: str, members: Map<str, i64>) -> str {
+    let ordered = members.entries()
+    ordered.sort_by_key { member => member.1 }
+    let shown = ""
+    let writes = ""
+    let reads = ""
+    for (member, code) in ordered {
+        shown.push("    $member($member),\n")
+        writes.push("            .$member(component) => std.Json.to_json(component, mut out, mut at),\n")
+        reads.push("            $code => .$member(std.Json.from_json_at<$member>(bytes, mut at, depth + 1)?),\n")
+    }
+    """
+    @derive(Eq, std.Show)
+    pub enum bloodcord.$name {
+    $shown    Unrecognized { json: str },
+    }
+
+    impl std.Json for bloodcord.$name {
+        fn to_json(x: Self, mut out: [u8], mut at: u64) {
+            match x {
+    $writes            .Unrecognized(json) => std.json.put_raw_or_null(mut out, mut at, json),
+            }
+        }
+        fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+        fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+            let (type, json, end) = component_at(bytes, at)?
+            match type {
+    $reads            _ => { at = end; .Unrecognized(json) },
+            }
+        }
+        fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "component", found: .Missing } }
+    }
+
+    """
+}
+
+priv fn render_id(name: str) -> str {
+    """
+    @derive(Copy, Eq, std.Hash)
+    pub struct bloodcord.$name { pub value: u64 }
+
+    pub fn $name.created_at(x: $name) -> Timestamp { snowflake_time(x.value) }
+
+    impl std.Show for bloodcord.$name {
+        fn show(x: Self, mut s: str) { s.push_u64(x.value) }
+    }
+
+    impl std.Json for bloodcord.$name {
+        fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("$${x.value}", mut out, mut at) }
+        fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { $name { value: whole_number_at(bytes, mut at, 0, "ID")? } }
+        fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { $name { value: whole_number_at(bytes, mut at, depth, "ID")? } }
+        fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "ID", found: .Missing } }
+    }
+
+    """
+}

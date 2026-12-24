@@ -1,0 +1,139 @@
+namespace generate
+
+@derive(Eq, std.Show)
+pub struct Unhandled { pub problem: str }
+
+@derive(Copy, Eq, std.Hash)
+pub struct Node { at: u64 }
+
+pub enum Content { Scalar { json: str }, Text { value: str }, List { items: Vec<Node> }, Object { fields: Map<str, Node> } }
+
+pub struct Document { contents: Vec<Content> }
+
+pub fn Document.add(mut document: Document, move content: Content) -> Node {
+    document.contents.push(move content)
+    Node { at: document.contents.len() - 1 }
+}
+
+pub fn Document.parse(mut document: Document, json: str) -> Node fails { Unhandled } {
+    try { document.read(std.json.Cursor.new(std.bytes.of_str(json)))? } catch {
+        std.json.Bad { at, .. } => fail Unhandled { problem: "unreadable JSON at byte $at" },
+    }
+}
+
+pub fn Document.read(mut document: Document, source: std.json.Cursor) -> Node fails { std.json.Bad } {
+    let cursor = source
+    match cursor.kind()? {
+        .Str => {
+            let value = cursor.as_str()?
+            document.add(.Text(value))
+        },
+        .Array => {
+            let items: Vec<Node> = []
+            while cursor.next_elem()? is .Some(item) { items.push(document.read(item)?) }
+            document.add(.List(items))
+        },
+        .Object => {
+            let fields: Map<str, Node> = Map.new()
+            while cursor.next_field()? is .Some(field) {
+                let value = document.read(field.value)?
+                fields.insert(field.key_str()?, value)
+            }
+            document.add(.Object(fields))
+        },
+        _ => {
+            let json = std.text.from_utf8_lossy(cursor.raw()?)
+            document.add(.Scalar(json))
+        },
+    }
+}
+
+pub fn Document.object(mut document: Document, fields: Vec<(str, Node)>) -> Node {
+    let named: Map<str, Node> = Map.new()
+    for field in fields { named.insert(field.0.clone(), field.1) }
+    document.add(.Object(named))
+}
+
+pub fn Document.set(mut document: Document, node: Node, name: str, value: Node) {
+    if document.contents[node.at] is .Object(fields) {
+        let changed = fields.clone()
+        changed.insert(name.clone(), value)
+        document.contents[node.at] = .Object(changed)
+    }
+}
+
+pub fn Document.fields(document: Document, node: Node) -> Vec<(str, Node)> {
+    if document.contents[node.at] is .Object(fields) { fields.entries() } else { [] }
+}
+
+pub fn Document.items(document: Document, node: Node) -> Vec<Node> {
+    if document.contents[node.at] is .List(items) { items.clone() } else { [] }
+}
+
+pub fn Document.is_object(document: Document, node: Node) -> bool { document.contents[node.at] is .Object(_) }
+
+pub fn Document.text(document: Document, node: Node) -> str {
+    if document.contents[node.at] is .Text(value) { value.clone() } else { "" }
+}
+
+pub fn Document.json(document: Document, node: Node) -> str {
+    match document.contents[node.at] {
+        .Scalar(json) => json.clone(),
+        .Text(value) => std.json.encode(value),
+        .List(_) => "[...]",
+        .Object(_) => "{...}",
+    }
+}
+
+pub fn Document.get(document: Document, node: Node, name: str) -> Option<Node> {
+    if document.contents[node.at] is .Object(fields) { fields.get_cloned(name) } else { .None }
+}
+
+pub fn Document.has(document: Document, node: Node, name: str) -> bool { document.get(node, name).is_some() }
+
+pub fn Document.need(document: Document, node: Node, name: str) -> Node fails { Unhandled } {
+    match document.get(node, name) {
+        .Some(found) => found,
+        .None => {
+            let present = std.text.join([field.0.clone() for field in document.fields(node)], ", ")
+            fail Unhandled { problem: "expected \"$name\" next to: $present" }
+        },
+    }
+}
+
+pub fn Document.fields_of(document: Document, node: Node, name: str) -> Vec<(str, Node)> {
+    if document.get(node, name) is .Some(found) { document.fields(found) } else { [] }
+}
+
+pub fn Document.items_of(document: Document, node: Node, name: str) -> Vec<Node> {
+    if document.get(node, name) is .Some(found) { document.items(found) } else { [] }
+}
+
+pub fn Document.texts_of(document: Document, node: Node, name: str) -> Vec<str> { [document.text(item) for item in document.items_of(node, name)] }
+
+pub fn Document.text_of(document: Document, node: Node, name: str) -> str {
+    if document.get(node, name) is .Some(found) { document.text(found) } else { "" }
+}
+
+pub fn Document.is_true(document: Document, node: Node, name: str) -> bool {
+    if document.get(node, name) is .Some(found) { document.json(found) == "true" } else { false }
+}
+
+priv const SCHEMA_PATH: str = "#/components/schemas/"
+
+pub fn Document.reference(mut document: Document, schema: str) -> Node {
+    let target = document.add(.Text("$SCHEMA_PATH$schema"))
+    document.object([("$$ref", target)])
+}
+
+pub fn Document.referenced(document: Document, node: Node) -> Option<str> {
+    let target = document.text_of(node, "$$ref")
+    if target == "" { .None } else { .Some(target.replace(SCHEMA_PATH, "")) }
+}
+
+pub fn Document.kinds(document: Document, node: Node) -> Vec<str> {
+    match document.get(node, "type") {
+        .None => [],
+        .Some(found) => if document.items(found).is_empty() { [document.text(found)] } else { [document.text(item) for item in document.items(found)] },
+    }
+}

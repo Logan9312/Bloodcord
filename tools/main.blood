@@ -1,0 +1,160 @@
+namespace generate
+
+priv const OUTPUT: str = "../api/generated"
+
+priv const EXTRA_ENUMS: [str; 4] = ["AvailableLocalesEnum", "InteractionTypes", "InteractionContextType", "InteractionCallbackTypes"]
+
+priv fn page(pages: Map<str, str>, name: str) -> str fails { Unhandled } {
+    match pages.get_cloned(name) {
+        .Some(found) => found,
+        .None => fail Unhandled { problem: "the docs have no page $name" },
+    }
+}
+
+pub fn Document.add_missing_calls(mut document: Document, paths: Node, schemas: Node, missing: Node) fails { Unhandled } {
+    document.add_absent(paths, document.need(missing, "paths")?)?
+    document.add_absent(schemas, document.need(missing, "schemas")?)?
+    let enums = document.object([])
+    for (name, choices) in enums_only_in_the_docs() {
+        let schema = document.object([])
+        document.set_choices(schema, choices)?
+        document.set(enums, name, schema)
+    }
+    document.add_absent(schemas, enums)?
+}
+
+pub fn Document.add_absent(mut document: Document, theirs: Node, ours: Node) fails { Unhandled } {
+    for (name, node) in document.fields(ours) {
+        if document.has(theirs, name) { fail Unhandled { problem: "Discord's OpenAPI file now has $name; remove it from missing_calls.json or corrections.blood" } }
+        document.set(theirs, name, node)
+    }
+}
+
+priv fn without_names(path: str) -> str {
+    let changed = path.split("?")[0].clone()
+    for name in between(changed, "{", "}") { changed = changed.replace("{$name}", "{}") }
+    changed
+}
+
+priv fn without_links(route: str) -> str {
+    let changed = route.clone()
+    for target in between(route, "](", ")") { changed = changed.replace("]($target)", "") }
+    changed.replace("[", "").replace("]", "").replace("\\", "")
+}
+
+pub fn Generator.check_documented_calls(mut g: Generator, pages: Map<str, str>) fails { Unhandled } {
+    let known: Set<str> = Set.new()
+    for path in g.document.fields(g.paths) {
+        for item in g.document.fields(path.1) { let _ = known.insert("${std.text.ascii_upper_str(item.0)} ${without_names(path.0)}") }
+    }
+    let documented: Set<str> = Set.new()
+    for text in pages.values() {
+        for route in between(text, "<Route method=\"", "</Route>") {
+            let parts = route.split("\">")
+            if parts.len() == 2 { let _ = documented.insert("${parts[0]} ${without_names(without_links(parts[1]))}") }
+        }
+    }
+    if documented.len() < 200 { fail Unhandled { problem: "the docs no longer list their calls the way this generator reads them" } }
+    let missing: Vec<str> = []
+    for call in documented.items() { if !known.contains(call) && !g.rules.has(.RetiredCall, call) { missing.push(call.clone()) } }
+    if !missing.is_empty() { fail Unhandled { problem: "the docs have calls that the OpenAPI file lacks; add them to missing_calls.json: ${listed(sorted(missing))}" } }
+}
+
+pub fn Generator.read_types_used_by_hand(mut g: Generator) fails { Unhandled } {
+    for schema in HAND_USED_REQUESTS {
+        let name = g.type_of_schema(schema)?
+        g.mark_inputs(name)?
+    }
+    let _ = g.type_of_schema("ResolvedObjectsResponse")?
+    g.mark_received(g.schema("ResolvedObjectsResponse")?)?
+    for given in enums_only_in_the_docs() { let _ = g.type_of_schema(given.0)? }
+    for schema in EXTRA_ENUMS { let _ = g.type_of_schema(schema)? }
+}
+
+pub fn Generator.check_names_are_unique(mut g: Generator) fails { Unhandled } {
+    let taken: Set<str> = Set.new()
+    let names = g.structs.keys()
+    for schema in g.used_enums.items() { names.push(g.enum_name(schema)) }
+    names.append_cloned(g.used_ids.items())
+    names.append_cloned(g.used_flags.items())
+    names.append_cloned(g.unions.keys())
+    for name in names { if !taken.insert(name.clone()) { fail Unhandled { problem: "two types share the name $name" } } }
+}
+
+pub struct File { name: str, text: str }
+
+priv fn file(name: str, parts: Vec<str>) -> File { File { name: name.clone(), text: "namespace bloodcord\n\n${std.text.join(parts, "\n")}" } }
+
+priv fn generate_files(move g: Generator, pages: Map<str, str>) -> Vec<File> needs { std.sys.Stdio } fails { Unhandled } {
+    g.check_documented_calls(pages)?
+    let calls = g.read_calls()?
+    g.read_types_used_by_hand()?
+    let rendered_calls: Vec<str> = []
+    for call in calls { rendered_calls.push(g.render_call(call)?) }
+    let events = g.render_events(pages)?
+    g.name_locales(pages)?
+    g.check_names_are_unique()?
+    let enums: Vec<str> = []
+    let schemas = g.used_enums.items()
+    schemas.sort_by { a, b => std.text.cmp(g.enum_name(a), g.enum_name(b)) }
+    for schema in schemas { enums.push(g.render_enum(schema)?) }
+    let structs: Vec<str> = []
+    for name in sorted(g.structs.keys()) { structs.push(g.render_struct(name)?) }
+    let unions = [render_union(name, g.unions.get_cloned(name) ?? Map.new<str, i64>()) for name in sorted(g.unions.keys())]
+    let ids: Vec<str> = [render_id("Snowflake")]
+    for name in sorted(g.used_ids.items()) { ids.push(render_id(name)) }
+    let flags = g.render_flags(pages)?
+    g.check_rules_are_needed()?
+    std.sys.Stdio.eprintln("${calls.len()} calls, ${structs.len()} structs, ${enums.len()} enums")
+    let skipped = g.rules.names(.SkippedCall)
+    skipped.append_cloned(g.rules.names(.SkippedEvent))
+    std.sys.Stdio.eprintln("skipped: ${listed(skipped)}")
+    [
+        file("enums.blood", enums), file("types.blood", structs), file("components.blood", unions), file("calls.blood", rendered_calls),
+        file("events.blood", [events]), file("ids.blood", ids), file("flags.blood", [flags]),
+    ]
+}
+
+priv fn run(check: bool, latest: bool) -> bool
+    needs { std.sys.Fs, std.sys.Stdio, http.Client, std.tasks.Tasks } fails { Unhandled, std.sys.IoError, std.Malformed } {
+    let document = Document { contents: [] }
+    let sources = document.parse(std.sys.Fs.read_text("sources.json")?)?
+    let spec_source = Source { repository: SPEC, revision: if latest { "main" } else { document.text_of(sources, SPEC) } }
+    let docs_source = Source { repository: DOCS, revision: if latest { "main" } else { document.text_of(sources, DOCS) } }
+    let spec = document.parse(fetch(spec_source, "specs/openapi.json")?)?
+    let missing = document.parse(std.sys.Fs.read_text("missing_calls.json")?)?
+    let index = document.parse(fetch(docs_source, "docs.json")?)?
+    let pages = fetch_pages(docs_source, document.page_names(index))?
+    let paths = document.need(spec, "paths")?
+    let schemas = document.need(document.need(spec, "components")?, "schemas")?
+    document.add_missing_calls(paths, schemas, missing)?
+    let files = generate_files(Generator.new(move document, paths, schemas)?, pages)?
+    let stale = files.filter { file => !is_current(file) }
+    if check {
+        if !stale.is_empty() { std.sys.Stdio.eprintln("$OUTPUT is out of date: ${listed([file.name.clone() for file in stale])}") }
+        return stale.is_empty()
+    }
+    std.sys.Fs.make_dir_all(OUTPUT)?
+    for file in stale { std.sys.write_text("$OUTPUT/${file.name}", file.text)? }
+    true
+}
+
+priv fn is_current(file: File) -> bool needs { std.sys.Fs } { (std.sys.Fs.read_text("$OUTPUT/${file.name}") ?? "") == file.text }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup } {
+        provide { http.ClientFetch(http.ClientFetchConfig {}) } {
+            let options = std.os.args()
+            if options.any({ option => option != "--check" && option != "--latest" }) {
+                std.sys.Stdio.eprintln("usage: blood run -- [--check] [--latest]")
+                return 2
+            }
+            let succeeded = try { run(options.contains("--check"), options.contains("--latest"))? } catch {
+                Unhandled { problem } => { std.sys.Stdio.eprintln("can't generate Discord's API: $problem"); false },
+                std.sys.IoError { path, kind, .. } => { std.sys.Stdio.eprintln("can't use $path: $kind"); false },
+                std.Malformed { .. } => { std.sys.Stdio.eprintln("a file isn't valid text"); false },
+            }
+            if succeeded { 0 } else { 1 }
+        }
+    }
+}

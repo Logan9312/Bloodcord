@@ -1,0 +1,378 @@
+namespace generate
+
+pub struct Struct { schemas: Vec<Node> = [], is_input: bool = false, is_edit: bool = false }
+
+pub struct Kind { name: str, nullable: bool }
+
+pub struct Row { field: str, kind: str, always: bool, nullable: bool, constant: str }
+
+pub struct Generator {
+    document: Document,
+    paths: Node,
+    schemas: Node,
+    rules: Rules,
+    structs: Map<str, Struct> = Map.new(),
+    rows: Map<str, Vec<Row>> = Map.new(),
+    unions: Map<str, Map<str, i64>> = Map.new(),
+    received: Set<Node> = Set.new(),
+    used_enums: Set<str> = Set.new(),
+    used_flags: Set<str> = Set.new(),
+    used_ids: Set<str> = Set.new(),
+}
+
+priv const COMPONENT_ENDINGS: [str; 3] = ["ComponentForMessageRequest", "ComponentForModalRequest", "ComponentResponse"]
+
+priv const SCHEMA_ENDINGS: [str; 6] = ["ForMessageRequest", "ForModalRequest", "ForRequest", "RequestPartial", "Request", "Response"]
+
+pub fn Generator.new(move document: Document, paths: Node, schemas: Node) -> Generator fails { Unhandled } {
+    let g = Generator { document, paths, schemas, rules: Rules.new() }
+    let _ = g.used_ids.insert("InteractionId")
+    for schema in g.rules.names(.OneType) { let _ = g.schema(schema)? }
+    for schema in g.rules.names(.EnumName) { let _ = g.schema(schema)? }
+    g
+}
+
+pub fn Generator.schema(g: Generator, name: str) -> Node fails { Unhandled } {
+    match g.document.get(g.schemas, name) {
+        .Some(found) => found,
+        .None => fail Unhandled { problem: "Discord has no schema called $name" },
+    }
+}
+
+pub fn Generator.is_enum(g: Generator, schema: Node) -> bool {
+    let choices = g.document.items_of(schema, "oneOf")
+    !choices.is_empty() && choices.all { choice => g.document.has(choice, "const") }
+}
+
+pub fn Generator.id_type(mut g: Generator, owner: str, field: str) -> str fails { Unhandled } {
+    let found: Option<str> = match field {
+        "id" => .Some(g.rules.find(.IdOf, owner) ?? owner.clone()),
+        "before" | "after" | "around" | "min_id" | "max_id" => g.rules.find(.PageOf, owner),
+        _ => g.rules.find(.IdField, field),
+    }
+    let .Some(kind) = found else { fail Unhandled { problem: "$owner.$field is an ID of something unknown; add it to IdField, IdOf or PageOf" } }
+    if kind == "Snowflake" { return kind }
+    let _ = g.used_ids.insert("${kind}Id")
+    "${kind}Id"
+}
+
+pub fn Generator.flags_type(mut g: Generator, owner: str, field: str) -> Option<str> fails { Unhandled } {
+    let found = if field == "flags" { g.rules.find(.FlagsOf, owner) } else { g.rules.find(.FlagField, field) }
+    if found is .Some(kind) {
+        let _ = g.used_flags.insert(kind.clone())
+        return .Some("Flags<$kind>")
+    }
+    if field.contains("flags") && !g.rules.has(.UndocumentedFlags, owner) {
+        fail Unhandled { problem: "$owner.$field has unknown flags; add it to FlagsOf, FlagField or UndocumentedFlags" }
+    }
+    .None
+}
+
+priv fn component_name(schema: str) -> Option<str> {
+    for ending in COMPONENT_ENDINGS { if schema.ends_with(ending) && schema.len() > ending.len() { return .Some(without_end(schema, ending)) } }
+    .None
+}
+
+pub fn Generator.struct_name(mut g: Generator, schema: str) -> str {
+    if g.rules.find(.OneType, schema) is .Some(name) { return name }
+    if component_name(schema) is .Some(name) { return g.rules.find(.ComponentStruct, name) ?? name }
+    for ending in SCHEMA_ENDINGS { if schema.ends_with(ending) { return without_end(schema, ending) } }
+    schema.clone()
+}
+
+pub fn Generator.enum_name(mut g: Generator, schema: str) -> str {
+    if g.rules.find(.EnumName, schema) is .Some(name) { return name }
+    if schema.ends_with("Types") { without_end(schema, "s") } else { schema.clone() }
+}
+
+pub fn Generator.enum_names(mut g: Generator) -> Set<str> {
+    let names: Set<str> = Set.new()
+    for schema in g.used_enums.items() { let _ = names.insert(g.enum_name(schema)) }
+    names
+}
+
+pub fn Generator.add_struct(mut g: Generator, name: str, schema: Node) fails { Unhandled } {
+    let at = g.structs.ensure(name.clone(), Struct {})
+    if g.structs.values_view()[at].schemas.contains(schema) { return }
+    g.add_missing_fields(name, schema)?
+    g.structs.with_value_mut(at) { mut known => known.schemas.push(schema) }
+    for property in g.properties(schema)? { let _ = g.type_of(property.1, name, property.0)? }
+}
+
+pub fn Generator.add_missing_fields(mut g: Generator, name: str, schema: Node) fails { Unhandled } {
+    for entry in g.rules.names(.MissingField) {
+        let (owner, field) = owner_and_field(entry)
+        if owner == name {
+            let properties = g.document.need(schema, "properties")?
+            if !g.document.has(properties, field) {
+                let value = g.document.parse(g.rules.find(.MissingField, entry) ?? "")?
+                g.document.set(properties, field, value)
+            }
+        }
+    }
+}
+
+priv fn owner_and_field(entry: str) -> (str, str) {
+    let parts = entry.split(".")
+    (parts[0].clone(), parts[1].clone())
+}
+
+pub fn Generator.parts(g: Generator, schema: Node) -> Vec<Node> fails { Unhandled } {
+    let parts: Vec<Node> = []
+    for part in g.document.items_of(schema, "allOf") {
+        parts.push(if g.document.referenced(part) is .Some(name) { g.schema(name)? } else { part })
+    }
+    parts
+}
+
+pub fn Generator.properties(g: Generator, schema: Node) -> Vec<(str, Node)> fails { Unhandled } {
+    let merged: Map<str, Node> = Map.new()
+    for property in g.document.fields_of(schema, "properties") { merged.insert(property.0.clone(), property.1) }
+    for part in g.parts(schema)? { for property in g.properties(part)? { merged.insert(property.0.clone(), property.1) } }
+    merged.entries()
+}
+
+pub fn Generator.required(g: Generator, schema: Node) -> Vec<str> fails { Unhandled } {
+    let names = g.document.texts_of(schema, "required")
+    for part in g.parts(schema)? { names.append_cloned(g.required(part)?) }
+    names
+}
+
+pub fn Generator.is_nullable(g: Generator, schema: Node) -> bool {
+    g.document.kinds(schema).contains("null") || g.document.items_of(schema, "oneOf").any { choice => g.is_null(choice) }
+}
+
+pub fn Generator.is_null(g: Generator, schema: Node) -> bool { g.document.text_of(schema, "type") == "null" }
+
+pub fn Generator.type_of(mut g: Generator, schema: Node, owner: str, field: str) -> Kind fails { Unhandled } {
+    if g.rules.find(.FieldType, "$owner.$field") is .Some(name) { return Kind { name, nullable: g.is_nullable(schema) } }
+    if g.document.referenced(schema) is .Some(target) { return Kind { name: g.type_of_reference(target, owner, field)?, nullable: false } }
+    for list in ["oneOf", "anyOf"] {
+        let choices = g.document.items_of(schema, list)
+        if !choices.is_empty() { return g.type_of_choices(choices, owner, field)? }
+    }
+    let parts = g.document.items_of(schema, "allOf")
+    let kinds = g.document.kinds(schema)
+    if !parts.is_empty() && kinds.is_empty() { return g.type_of(parts[0], owner, field)? }
+    if g.document.fields(schema).all({ given => given.0 == "description" }) { return Kind { name: "AnyJson", nullable: false } }
+    let nullable = kinds.contains("null")
+    let .Some(kind) = kinds.find { kind => kind != "null" } else {
+        if g.rules.has(.AlwaysNull, "$owner.$field") { return Kind { name: "", nullable: true } }
+        fail Unhandled { problem: "$owner.$field is always null; add it to FieldType as NullFlag, or to AlwaysNull" }
+    }
+    if !parts.is_empty() { return Kind { name: g.type_of(parts[0], owner, field)?.name, nullable } }
+    Kind { name: g.type_named(kind, schema, owner, field)?, nullable }
+}
+
+pub fn Generator.type_named(mut g: Generator, kind: str, schema: Node, owner: str, field: str) -> str fails { Unhandled } {
+    match kind {
+        "string" => {
+            if g.document.text_of(schema, "format") == "date-time" { return "Timestamp" }
+            if owner == "TeamMember" { return "str" }
+            g.flags_type(owner, field)? ?? "str"
+        },
+        "integer" => g.flags_type(owner, field)? ?? "i64",
+        "number" => "f64",
+        "boolean" => "bool",
+        "array" => {
+            let items = g.document.need(schema, "items")?
+            "Vec<${g.type_of(items, owner, field)?.name}>"
+        },
+        "object" => g.type_of_object(schema, owner, field)?,
+        _ => fail Unhandled { problem: "$owner.$field has a type this generator doesn't know: $kind" },
+    }
+}
+
+pub fn Generator.type_of_object(mut g: Generator, schema: Node, owner: str, field: str) -> str fails { Unhandled } {
+    if g.document.has(schema, "properties") {
+        let name = "$owner${pascal(field)}"
+        g.add_struct(name, schema)?
+        return name
+    }
+    if g.document.get(schema, "additionalProperties") is .Some(values) && g.document.is_object(values) {
+        let value = g.type_of(values, owner, field)?
+        return if value.nullable { "Map<str, Option<${value.name}>>" } else { "Map<str, ${value.name}>" }
+    }
+    fail Unhandled { problem: "$owner.$field is an object this generator doesn't know" }
+}
+
+pub fn Generator.type_of_reference(mut g: Generator, target: str, owner: str, field: str) -> str fails { Unhandled } {
+    match target {
+        "SnowflakeType" => g.id_type(owner, field)?,
+        "Int53Type" | "UInt32Type" => g.flags_type(owner, field)? ?? "i64",
+        _ => if field == "components" && component_name(target).is_some() { g.component_union([target.clone()], owner, field)? } else { g.type_of_schema(target)? },
+    }
+}
+
+pub fn Generator.type_of_schema(mut g: Generator, name: str) -> str fails { Unhandled } {
+    let schema = g.schema(name)?
+    if g.is_enum(schema) {
+        let _ = g.used_enums.insert(name.clone())
+        return g.enum_name(name)
+    }
+    let struct_name = g.struct_name(name)
+    g.add_struct(struct_name, schema)?
+    struct_name
+}
+
+pub fn Generator.type_of_choices(mut g: Generator, choices: Vec<Node>, owner: str, field: str) -> Kind fails { Unhandled } {
+    let real = choices.filter { choice => !g.is_null(choice) }
+    let nullable = real.len() < choices.len()
+    let targets = [g.document.referenced(choice) ?? "" for choice in real]
+    if real.len() > 1 && targets.all({ target => component_name(target).is_some() }) {
+        return Kind { name: g.component_union(targets, owner, field)?, nullable }
+    }
+    let found: Set<str> = Set.new()
+    for choice in real {
+        let kind = g.type_of(choice, owner, field)?
+        if kind.nullable { nullable = true }
+        let _ = found.insert(kind.name.clone())
+    }
+    if found.len() != 1 { fail Unhandled { problem: "$owner.$field can be any of ${listed(found.items())}; add them to OneType or FieldType" } }
+    Kind { name: found.items()[0].clone(), nullable }
+}
+
+pub fn Generator.component_union(mut g: Generator, targets: Vec<str>, owner: str, field: str) -> str fails { Unhandled } {
+    let name = g.rules.find(.SingleComponentField, "$owner.$field") ?? "Component"
+    let at = g.unions.ensure(name.clone(), Map.new<str, i64>())
+    for target in targets {
+        if g.rules.has(.SchemaWithoutContent, target) { continue }
+        let member = g.struct_name(target)
+        let code = g.component_code(g.schema(target)?)?
+        g.unions.with_value_mut(at) { mut members => members.insert(member.clone(), code) }
+        let _ = g.type_of_schema(target)?
+    }
+    name
+}
+
+pub fn Generator.component_code(g: Generator, schema: Node) -> i64 fails { Unhandled } {
+    for property in g.properties(schema)? {
+        if property.0 == "type" {
+            let codes = g.document.items_of(property.1, "enum")
+            if codes.len() > 0 { return std.num.parse_i64(g.document.json(codes[0])) ?? 0 }
+        }
+    }
+    fail Unhandled { problem: "a component has no type number" }
+}
+
+pub fn Generator.mark_inputs(mut g: Generator, name: str) fails { Unhandled } {
+    if g.unions.get_cloned(name) is .Some(members) { for member in members.keys() { g.mark_inputs(member)? } }
+    let .Some(at) = g.structs.index_of_opt(name) else { return }
+    if g.structs.values_view()[at].is_input { return }
+    g.structs.with_value_mut(at) { mut known => known.is_input = true }
+    for schema in g.structs.values_view()[at].schemas.clone() {
+        for property in g.properties(schema)? {
+            for word in words(g.type_of(property.1, name, property.0)?.name) { g.mark_inputs(word)? }
+        }
+    }
+}
+
+pub fn Generator.mark_received(mut g: Generator, node: Node) fails { Unhandled } {
+    for item in g.document.items(node) { g.mark_received(item)? }
+    if !g.document.is_object(node) || !g.received.insert(node) { return }
+    for field in g.document.fields(node) { g.mark_received(field.1)? }
+    if g.document.referenced(node) is .Some(name) { g.mark_received(g.schema(name)?)? }
+}
+
+pub fn Generator.may_be_received_as_null(mut g: Generator, name: str, field: str) -> bool fails { Unhandled } {
+    for schema in g.struct_named(name)?.schemas {
+        if !g.received.contains(schema) { continue }
+        for property in g.properties(schema)? {
+            if property.0 == field && g.type_of(property.1, name, field)?.nullable { return true }
+        }
+    }
+    false
+}
+
+pub fn Generator.struct_named(g: Generator, name: str) -> Struct fails { Unhandled } {
+    match g.structs.get_cloned(name) {
+        .Some(found) => found,
+        .None => fail Unhandled { problem: "$name isn't a struct" },
+    }
+}
+
+pub fn Generator.struct_rows(mut g: Generator, name: str) -> Vec<Row> fails { Unhandled } {
+    if g.rows.get_cloned(name) is .Some(known) { return known }
+    let schemas = g.struct_named(name)?.schemas.clone()
+    let uses: Map<str, Vec<(Node, Node)>> = Map.new()
+    for schema in schemas { for property in g.properties(schema)? { uses.push_entry(property.0.clone(), (schema, property.1)) } }
+    let rows: Vec<Row> = []
+    for (field, found) in uses.entries() {
+        if g.struct_row(name, field, found, schemas.len())? is .Some(row) { rows.push(row) }
+    }
+    g.rows.insert(name.clone(), rows.clone())
+    rows
+}
+
+pub fn Generator.struct_row(mut g: Generator, name: str, field: str, uses: Vec<(Node, Node)>, schema_count: u64) -> Option<Row> fails { Unhandled } {
+    let kinds: Set<str> = Set.new()
+    let constants: Set<str> = Set.new()
+    let nullable = false
+    let always = uses.len() == schema_count
+    for used in uses {
+        let kind = g.type_of(used.1, name, field)?
+        if kind.name != "" { let _ = kinds.insert(kind.name.clone()) }
+        if kind.nullable { nullable = true }
+        let allowed = g.document.items_of(used.1, "enum")
+        let is_constant = allowed.len() == 1 && !g.document.items_of(used.1, "allOf").is_empty()
+        let _ = constants.insert(if is_constant { g.document.json(allowed[0]) } else { "" })
+        if !g.required(used.0)?.contains(field) { always = false }
+    }
+    if kinds.is_empty() { return .None }
+    if kinds.len() != 1 { fail Unhandled { problem: "$name.$field is ${listed(kinds.items())} in different schemas; set it in FieldType" } }
+    if g.rules.has(.NotAlwaysSent, "$name.$field") {
+        if !always { fail Unhandled { problem: "Discord now says $name.$field can be missing; remove it from NotAlwaysSent" } }
+        always = false
+    }
+    let constant = if constants.len() == 1 { constants.items()[0].clone() } else { "" }
+    .Some(Row { field: field.clone(), kind: kinds.items()[0].clone(), always, nullable, constant })
+}
+
+pub struct Variant { name: str, code: str }
+
+pub fn Generator.enum_variants(mut g: Generator, schema: str) -> Vec<Variant> fails { Unhandled } {
+    let variants: Vec<Variant> = []
+    for choice in g.document.items_of(g.schema(schema)?, "oneOf") {
+        let code = g.document.json(g.document.need(choice, "const")?)
+        variants.push(Variant { name: pascal(g.document.text_of(choice, "title")), code })
+    }
+    if g.rules.find(.MissingEnumValue, schema) is .Some(missing) {
+        let parts = missing.split(" ")
+        if variants.any({ variant => variant.code == parts[1] }) {
+            fail Unhandled { problem: "Discord now lists $schema ${parts[0]}; remove it from MissingEnumValue" }
+        }
+        variants.push(Variant { name: pascal(parts[0]), code: parts[1].clone() })
+    }
+    variants
+}
+
+pub fn Generator.constant_name(mut g: Generator, kind: str, code: str) -> str fails { Unhandled } {
+    for schema in g.used_enums.items() {
+        if g.enum_name(schema) == kind {
+            for variant in g.enum_variants(schema)? { if variant.code == code { return variant.name.clone() } }
+        }
+    }
+    fail Unhandled { problem: "no variant $code in $kind" }
+}
+
+pub fn Generator.is_field_type_needed(mut g: Generator, entry: str) -> bool {
+    let kind = g.rules.find(.FieldType, entry) ?? ""
+    let (name, field) = owner_and_field(entry)
+    let .Some(known) = g.structs.get_cloned(name) else { return true }
+    g.rules.ignored = rule_key(.FieldType, entry)
+    defer g.rules.ignored = ""
+    for schema in known.schemas {
+        for property in g.properties(schema) ?? [] {
+            if property.0 != field { continue }
+            let found = try { g.type_of(property.1, name, field)?.name } catch { Unhandled { .. } => return true }
+            if found != kind { return true }
+        }
+    }
+    false
+}
+
+pub fn Generator.check_rules_are_needed(mut g: Generator) fails { Unhandled } {
+    let outdated = g.rules.unused()
+    for entry in g.rules.names(.FieldType) { if !g.is_field_type_needed(entry) { outdated.push(rule_key(.FieldType, entry)) } }
+    if !outdated.is_empty() { fail Unhandled { problem: "these have no effect any more; remove them:\n${std.text.join(outdated, "\n")}" } }
+}

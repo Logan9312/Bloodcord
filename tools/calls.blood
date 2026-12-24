@@ -1,0 +1,238 @@
+namespace generate
+
+priv const METHODS: [str; 5] = ["get", "post", "put", "patch", "delete"]
+
+pub struct Argument { name: str, kind: str }
+
+pub struct QueryField { name: str, kind: str, required: bool }
+
+pub struct Reply { kind: str, maybe_empty: bool, is_csv: bool }
+
+pub struct Call {
+    name: str,
+    type_name: str,
+    path: str,
+    method: str,
+    arguments: Vec<Argument>,
+    query: Vec<QueryField>,
+    body: str = "",
+    form: str = "",
+    files: Map<str, bool> = Map.new(),
+    reply: Reply,
+}
+
+pub fn Generator.read_calls(mut g: Generator) -> Vec<Call> fails { Unhandled } {
+    let calls: Vec<Call> = []
+    for path in g.document.fields(g.paths) {
+        for method in METHODS {
+            let .Some(call) = g.document.get(path.1, method) else { continue }
+            if g.rules.has(.SkippedCall, g.document.text_of(call, "operationId")) { continue }
+            let parameters = g.document.items_of(path.1, "parameters")
+            parameters.append_copy(g.document.items_of(call, "parameters"))
+            calls.push(g.read_call(path.0, method, call, parameters)?)
+        }
+    }
+    calls
+}
+
+pub fn Generator.read_call(mut g: Generator, path: str, method: str, call: Node, parameters: Vec<Node>) -> Call fails { Unhandled } {
+    let name = g.document.text(g.document.need(call, "operationId")?)
+    let type_name = pascal(name)
+    let arguments: Vec<Argument> = []
+    if g.needs_access_token(call)? { arguments.push(Argument { name: "access_token", kind: "str" }) }
+    let query: Vec<QueryField> = []
+    for parameter in parameters {
+        let field = g.document.text_of(parameter, "name")
+        let schema = g.document.need(parameter, "schema")?
+        match g.document.text_of(parameter, "in") {
+            "path" => arguments.push(Argument { name: field.clone(), kind: g.type_of(schema, type_name, field)?.name }),
+            "query" => {
+                let kind = g.type_of(schema, "${type_name}Query", field)?.name
+                query.push(QueryField { name: field, kind, required: g.document.is_true(parameter, "required") })
+            },
+            _ => (),
+        }
+    }
+    let (body, form, files) = g.read_body(call, name, method)?
+    for word in words(if body == "" { form } else { body }) { g.mark_inputs(word)? }
+    let reply = g.read_reply(call, name)?
+    Call { name, type_name, path: path.clone(), method: method.clone(), arguments, query, body, form, files, reply }
+}
+
+pub fn Generator.needs_access_token(g: Generator, call: Node) -> bool fails { Unhandled } {
+    let options = g.document.items(g.document.need(call, "security")?)
+    !options.is_empty() && options.all { option => !g.document.has(option, "BotToken") && !g.document.fields(option).is_empty() }
+}
+
+pub fn Generator.read_body(mut g: Generator, call: Node, name: str, method: str) -> (str, str, Map<str, bool>) fails { Unhandled } {
+    let type_name = pascal(name)
+    let json: Option<Node> = .None
+    let form: Option<Node> = .None
+    if g.document.get(call, "requestBody") is .Some(request) {
+        for content in g.document.fields_of(request, "content") {
+            if content.0 == "application/json" { json = g.document.get(content.1, "schema") }
+            if content.0 == "multipart/form-data" { form = g.document.get(content.1, "schema") }
+        }
+    }
+    if g.rules.find(.BodySchema, name) is .Some(schema) { json = .Some(g.document.reference(schema)) }
+    let files = if form is .Some(schema) { g.binary_fields(schema) } else { Map.new<str, bool>() }
+    if json is .Some(schema) {
+        let body = if g.document.has(schema, "properties") {
+            g.add_struct(type_name, schema)?
+            type_name.clone()
+        } else { g.type_of(schema, type_name, "body")?.name }
+        if method == "patch" || g.rules.has(.EditBodyForPut, name) {
+            if g.structs.index_of_opt(inside(body, "Vec")) is .Some(at) { g.structs.with_value_mut(at) { mut edited => edited.is_edit = true } }
+        }
+        return (body, "", files)
+    }
+    let .Some(schema) = form else { return ("", "", files) }
+    let text_fields = [(property.0.clone(), property.1) for property in g.document.fields_of(schema, "properties") if !files.contains(property.0)]
+    if text_fields.is_empty() { return ("", "", files) }
+    let required: Vec<Node> = []
+    for item in g.document.items_of(schema, "required") { if !files.contains(g.document.text(item)) { required.push(item) } }
+    let properties = g.document.object(text_fields)
+    let required_list = g.document.add(.List(required))
+    let text_schema = g.document.object([("properties", properties), ("required", required_list)])
+    g.add_struct(type_name, text_schema)?
+    ("", type_name, files)
+}
+
+pub fn Generator.binary_fields(g: Generator, schema: Node) -> Map<str, bool> {
+    let found: Map<str, bool> = Map.new()
+    let parts: Vec<Node> = [schema]
+    parts.append_copy(g.document.items_of(schema, "allOf"))
+    for part in parts {
+        let required = g.document.texts_of(part, "required")
+        for property in g.document.fields_of(part, "properties") {
+            if g.document.text_of(property.1, "contentEncoding") == "binary" {
+                found.insert(if property.0.starts_with("files[") { "files" } else { property.0.clone() }, required.contains(property.0))
+            }
+        }
+    }
+    found
+}
+
+pub fn Generator.read_reply(mut g: Generator, call: Node, name: str) -> Reply fails { Unhandled } {
+    let kinds: Set<str> = Set.new()
+    let can_be_empty = false
+    let is_csv = false
+    for reply in g.document.fields(g.document.need(call, "responses")?) {
+        if g.document.get(reply.1, "content") is .Some(content) && g.document.has(content, "text/csv") { is_csv = true }
+        if !reply.0.starts_with("2") { continue }
+        if !g.document.has(reply.1, "content") { can_be_empty = true }
+        for media in g.document.fields_of(reply.1, "content") {
+            g.mark_received(media.1)?
+            if media.0 == "text/csv" { let _ = kinds.insert("str"); continue }
+            if media.0 != "application/json" { fail Unhandled { problem: "$name replies with ${media.0}" } }
+            let schema = g.document.need(media.1, "schema")?
+            if g.document.referenced(schema) is .Some(target) && g.rules.has(.ReplyThatIsAnError, target) { continue }
+            let _ = kinds.insert(g.type_of(schema, pascal(name), "reply")?.name.clone())
+        }
+    }
+    if kinds.len() > 1 { fail Unhandled { problem: "$name replies with one of ${listed(kinds.items())}; add them to OneType" } }
+    let kind = if kinds.is_empty() { "" } else { kinds.items()[0].clone() }
+    let maybe_empty = kind != "" && can_be_empty && !g.rules.has(.AlwaysHasReply, name)
+    Reply { kind, maybe_empty, is_csv }
+}
+
+pub fn Generator.is_all_optional(mut g: Generator, name: str) -> bool fails { Unhandled } {
+    if !g.structs.contains(name) { return false }
+    !g.struct_rows(name)?.any { row => row.always && row.constant == "" }
+}
+
+pub fn Generator.render_call(mut g: Generator, call: Call) -> str fails { Unhandled } {
+    let takes_files = call.files.contains("files") || g.rules.has(.AttachesFiles, call.name)
+    let query_type = "${call.type_name}Query"
+    let query_struct = render_query_struct(query_type, call.query)
+    let parameters = listed(g.call_parameters(call, query_type, takes_files)?)
+    let reply = if call.reply.kind == "" { "" } else if call.reply.maybe_empty { " -> Option<${call.reply.kind}>" } else { " -> ${call.reply.kind}" }
+    let sender = if call.reply.is_csv { "Rest.send" }
+        else if call.reply.kind == "" { "call_empty" }
+        else if call.reply.maybe_empty { "call_maybe<${call.reply.kind}>" }
+        else { "call<${call.reply.kind}>" }
+    let query = g.render_query(call)
+    let request = listed(g.request_fields(call, takes_files))
+    """
+    ${query_struct}pub fn bloodcord.${call.name}($parameters)$reply needs { Rest } fails { ApiError } {
+        let path = "${path_template(call)}"
+    $query    $sender(Request { $request })?
+    }
+
+    """
+}
+
+priv fn path_template(call: Call) -> str {
+    let path = call.path.clone()
+    for argument in call.arguments {
+        let shown = if argument.kind == "str" { "$${url_part(${argument.name})}" } else { "$${${argument.name}}" }
+        path = path.replace("{${argument.name}}", shown)
+    }
+    path
+}
+
+priv fn render_query_struct(name: str, query: Vec<QueryField>) -> str {
+    if query.is_empty() { return "" }
+    let fields = ""
+    for field in query {
+        fields.push(if field.required { "    pub ${field.name}: ${field.kind},\n" }
+            else if field.kind.starts_with("Vec<") { "    pub ${field.name}: ${field.kind} = [],\n" }
+            else { "    pub ${field.name}: Option<${field.kind}> = .None,\n" })
+    }
+    "@derive(Eq, std.Show)\npub struct bloodcord.$name {\n$fields}\n\n"
+}
+
+pub fn Generator.call_parameters(mut g: Generator, call: Call, query_type: str, takes_files: bool) -> Vec<str> fails { Unhandled } {
+    let required = ["${argument.name}: ${argument.kind}" for argument in call.arguments]
+    let optional: Vec<str> = []
+    for (name, is_required) in call.files.entries() { if is_required { required.push("$name: Upload") } }
+    let given = if call.body == "" { call.form.clone() } else { call.body.clone() }
+    if given != "" { if g.is_all_optional(given)? { optional.push("body: $given = $given {}") } else { required.push("body: $given") } }
+    if call.query.any({ field => field.required }) { required.push("query: $query_type") }
+        else if !call.query.is_empty() { optional.push("query: $query_type = $query_type {}") }
+    if takes_files { optional.push("files: Vec<Upload> = []") }
+    for name in optional_files(call) { optional.push("$name: Option<Upload> = .None") }
+    required.append_move(optional)
+    required
+}
+
+priv fn optional_files(call: Call) -> Vec<str> { [file.0.clone() for file in call.files.entries() if !file.1 && file.0 != "files"] }
+
+pub fn Generator.request_fields(g: Generator, call: Call, takes_files: bool) -> Vec<str> {
+    let fields: Vec<str> = ["method: .${pascal(call.method)}", "path"]
+    if call.body != "" { fields.push("body: .Some(${g.encoded_body(call.body)})") }
+    let parts: Vec<str> = []
+    if call.form != "" { parts.push("form_parts(std.json.encode(body))") }
+    for (name, is_required) in call.files.entries() { if is_required { parts.push("[file_part(\"$name\", $name)]") } }
+    if takes_files { parts.push("attached_files(files)") }
+    for name in optional_files(call) { parts.push("optional_file(\"$name\", $name)") }
+    if parts.len() == 1 { fields.push("parts: ${parts[0]}") }
+    if parts.len() > 1 { fields.push("parts: joined_parts([${listed(parts)}])") }
+    if call.arguments.any({ argument => argument.name == "access_token" }) { fields.push("access_token: access_token.clone()") }
+    fields
+}
+
+pub fn Generator.encoded_body(g: Generator, body: str) -> str {
+    let is_edit = if g.structs.get_view(inside(body, "Vec")) is .Some(known) { known.is_edit } else { false }
+    if !is_edit { return "std.json.encode(body)" }
+    if body.starts_with("Vec<") { "json_list([item.to_json_str() for item in body])" } else { "body.to_json_str()" }
+}
+
+pub fn Generator.render_query(mut g: Generator, call: Call) -> str {
+    let enums = g.enum_names()
+    let lines = ""
+    for field in call.query {
+        let name = field.name.clone()
+        if field.kind.starts_with("Vec<") {
+            let shown = if enums.contains(inside(field.kind, "Vec")) { "$${item.code()}" } else { "$$item" }
+            let push = if g.rules.has(.CommaSeparated, "${call.name}.$name") { "push_query_joined" } else { "push_query_repeated" }
+            lines.push("    $push(mut path, \"$name\", [\"$shown\" for item in query.$name])\n")
+        } else {
+            let value = if field.required { "query.$name" } else { "value" }
+            let shown = if enums.contains(field.kind) { "$value.code()" } else { value }
+            let push = "push_query(mut path, \"$name\", \"$${$shown}\")"
+            lines.push(if field.required { "    $push\n" } else { "    if query.$name is .Some(value) { $push }\n" })
+        }
+    }
+    lines
+}
