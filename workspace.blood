@@ -1,5 +1,5 @@
 Workspace {
-    toolchain: "0.0.20"
+    toolchain: "0.0.22"
     members: [".", "examples/ping", "examples/options", "examples/subcommands", "examples/autocomplete", "examples/components", "examples/context_menus", "examples/embeds", "examples/events", "examples/permissions", "examples/replies"]
     grants: [
         Grant { via: ["http", "schedule"], caps: [.Clock] }
