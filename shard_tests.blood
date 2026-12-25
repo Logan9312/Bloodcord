@@ -37,13 +37,13 @@ test "every shard shows the newest status, once per connection" {
 }
 
 test "a shard coming back only forgets its own servers" {
-    let known = Map.new<GuildId, KnownGuild>()
-    let home = std.json.decode<Guild>("{${guild_json("Home", [])}}")?
-    for id in FIRST_ON { let _ = known.put(guild(id), KnownGuild { guild: home.clone(), channels: [] }) }
+    let known = Known { guilds: Map.new<GuildId, KnownGuild>() }
+    let .GuildCreate(home) = home() else { assert false; return }
+    for id in FIRST_ON { let _ = known.guilds.put(guild(id), known_guild(home, .None, .{})) }
     let .Ready(back) = ready(r#"{"id":"4194304","unavailable":true}"#) else { assert false; return }
     back.shard = [1, 2]
-    update_cache(mut known, .Ready(back))
-    assert [id.value for id in known.keys_view()] == [4_194_304, 8_388_608]
+    update_cache(mut known, .Ready(back), .{})
+    assert [id.value for id in known.guilds.keys_view()] == [4_194_304, 8_388_608]
 }
 
 priv fn serve_shard(listener: std.os.Fd, shards: u64, all_ready: std.sync.Atomic<u64>, last_code: u16) -> FakeDiscordLog

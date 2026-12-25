@@ -75,6 +75,7 @@ More examples, each a complete bot in one `main.blood`:
 - [`replies`](examples/replies/main.blood): replying to a message
 - [`permissions`](examples/permissions/main.blood): checking what someone may do, using the cache
 - [`several_bots`](examples/several_bots/main.blood): two bots with the same commands in one program
+- [`voice`](examples/voice/main.blood): saying who is in voice, using the cache
 
 Fields can also be an enum, which Discord shows as a list to pick from. Choices are named after their variants unless you describe them:
 
@@ -159,23 +160,40 @@ Add `bloodcord.Cached` to keep servers, channels, threads and roles in memory, s
 
 ```rust
 provide { bloodcord.Live(bot) } {
-    provide { bloodcord.Cached, MyBot } {
+    provide { bloodcord.Cached(.{}), MyBot } {
         bloodcord.run()?
     }
 }
 ```
 
-Handlers that need `bloodcord.Cache` can then look things up, or ask what a member may do in a channel:
+Handlers that need `bloodcord.Cache` can then look things up, or ask what a member or the bot itself may do in a channel:
 
 ```rust
 let role = bloodcord.Cache.role(guild_id, role_id)
+let can_post = bloodcord.Cache.my_permissions(guild_id, channel_id) is .Some(mine) && mine.has(.SendMessages)
 let allowed = bloodcord.Cache.permissions(guild_id, channel_id, user_id, member)
 if allowed is .Some(permissions) && permissions.has(.PinMessages) { bloodcord.create_pin(channel_id, message_id)? }
 ```
 
-The cache is up to date with an event before your handler gets it. It never calls Discord, so anything it doesn't know is `None`. Members and messages aren't kept, and neither are archived threads.
+The cache is up to date with an event before your handler gets it. It never calls Discord, so anything it doesn't know is `None`. Messages and archived threads aren't kept.
 
-A thread follows the permissions of its channel, and `SendMessages` tells you whether someone can send in the thread. For a private thread the answer is `None` unless they can manage threads or can't see its channel, because the cache doesn't know who was added to it.
+`Cache.me()` is the bot's own user. `Cache.guilds()` lists its servers, and `Cache.is_available(guild_id)` is `false` while a server is still loading or has an outage.
+
+A thread follows the permissions of its channel, and `SendMessages` tells you whether someone can send in the thread. For a private thread the answer is `None` unless they can manage threads or can't see its channel, because the cache doesn't know who was added to it. `my_permissions` does answer there.
+
+Two more things are kept only when you ask for them:
+
+```rust
+bloodcord.Cached(.{ members: true, voice: true })
+```
+
+- `members` keeps other people for `Cache.member` and `Cache.members`, and turns on `Cache.member_count`. Switch on the Server Members intent in the Developer Portal first. Discord doesn't send everyone at the start, so the cache knows people who joined, were in voice or were in a list you requested. To load a whole server, request it when `guild_create` arrives:
+
+  ```rust
+  bloodcord.Gateway.send_command(.RequestGuildMembers(.{ guild_id, query: .Some("") }))
+  ```
+
+- `voice` keeps who is in which voice channel, for `Cache.voice_state` and `Cache.voice_states`.
 
 ## Sharding
 
@@ -196,7 +214,7 @@ Working:
 - Reconnecting by itself and resuming, so events sent during a short drop still arrive. The bot only stops for problems a retry can't fix, such as a wrong token or an intent you haven't enabled
 - Sharding, all in one process
 - Rate limits. Requests wait their turn instead of failing. If the wait would be longer than two minutes, the call fails with `RateLimited`, which says how long to wait. Change that with `longest_rate_limit_wait_ms` in `Config`
-- An optional cache of servers, channels, threads and roles, which also works out a member's permissions
+- An optional cache of servers, channels, threads and roles, and of members and voice if you want them. It also works out what the bot or a member may do
 - Handling events at the same time, so a slow handler doesn't hold up the others
 
 The API types are generated from Discord's published API, and a daily check reports when Discord changes it.
