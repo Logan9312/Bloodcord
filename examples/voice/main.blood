@@ -1,0 +1,31 @@
+namespace voice
+
+pub fn say_who_is_talking(event: bloodcord.MessageCreateEvent) needs { bloodcord.Rest, bloodcord.Cache } fails { bloodcord.ApiError } {
+    let .Some(guild_id) = event.guild_id else { return }
+    let .Some(me) = bloodcord.Cache.me() else { return }
+    let is_for_me = event.message.mentions.any { mentioned => mentioned.id == me.id }
+    if !is_for_me { return }
+    let .Some(permissions) = bloodcord.Cache.my_permissions(guild_id, event.message.channel_id) else { return }
+    if !permissions.has(.SendMessages) { return }
+    let mentions: Vec<str> = ["<@${state.user_id}>" for state in bloodcord.Cache.voice_states(guild_id)]
+    let answer = if mentions.is_empty() { "Nobody is in voice" } else { "In voice: ${std.text.join(mentions, ", ")}" }
+    let _ = event.message.reply(answer)?
+}
+
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.Cache } {
+    fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
+        on.message_create(say_who_is_talking)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError } {
+    provide { bloodcord.Host } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot) } {
+            provide { bloodcord.Cached(.{ voice: true }), MyBot } {
+                bloodcord.run()?
+            }
+        }
+    }
+}

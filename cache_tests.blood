@@ -16,8 +16,8 @@ priv fn guild_json(name: str, roles: Vec<str>) -> str {
     "\"id\":\"1\",\"name\":\"$name\",\"owner_id\":\"100\",\"features\":[],\"afk_timeout\":300,\"system_channel_flags\":0,\"verification_level\":0,\"roles\":[${std.text.join(roles, ",")}],\"default_message_notifications\":0,\"mfa_level\":0,\"explicit_content_filter\":0,\"premium_tier\":0,\"preferred_locale\":\"en-US\",\"premium_progress_bar_enabled\":false,\"nsfw\":false,\"nsfw_level\":0,\"emojis\":[]"
 }
 
-priv fn guild_created(roles: Vec<str>, channels: Vec<str>, threads: Vec<str> = []) -> Event {
-    Event.from_dispatch("GUILD_CREATE", "{${guild_json("Home", roles)},\"joined_at\":\"2026-01-01T00:00:00Z\",\"large\":false,\"member_count\":2,\"voice_states\":[],\"members\":[],\"channels\":[${std.text.join(channels, ",")}],\"threads\":[${std.text.join(threads, ",")}],\"presences\":[],\"stage_instances\":[],\"guild_scheduled_events\":[],\"soundboard_sounds\":[]}")
+priv fn guild_created(roles: Vec<str>, channels: Vec<str>, threads: Vec<str> = [], members: Vec<str> = [], voice_states: Vec<str> = []) -> Event {
+    Event.from_dispatch("GUILD_CREATE", "{${guild_json("Home", roles)},\"joined_at\":\"2026-01-01T00:00:00Z\",\"large\":false,\"member_count\":2,\"voice_states\":[${std.text.join(voice_states, ",")}],\"members\":[${std.text.join(members, ",")}],\"channels\":[${std.text.join(channels, ",")}],\"threads\":[${std.text.join(threads, ",")}],\"presences\":[],\"stage_instances\":[],\"guild_scheduled_events\":[],\"soundboard_sounds\":[]}")
 }
 
 priv fn home() -> Event { guild_created([role_json(1, "@everyone", [.ViewChannel]), role_json(2, "helpers", [.KickMembers])], [channel_json(10, "general")]) }
@@ -27,9 +27,13 @@ priv fn ready(guilds: str) -> Event {
 }
 
 priv fn known_after(events: Vec<Event>) -> Map<GuildId, KnownGuild> {
-    let guilds = Map.new<GuildId, KnownGuild>()
-    for event in events { if changes_cache(event) { update_cache(mut guilds, event) } }
-    guilds
+    cache_after(events).guilds
+}
+
+priv fn cache_after(events: Vec<Event>, options: CacheOptions = CacheOptions {}) -> Known {
+    let cache = Known { guilds: Map.new<GuildId, KnownGuild>() }
+    for event in events { if changes_cache(event) { update_cache(mut cache, event, options) } }
+    cache
 }
 
 priv fn role_names(guilds: Map<GuildId, KnownGuild>) -> Vec<str> {
@@ -233,6 +237,154 @@ test "who can see a private thread is unknown, except for moderators and people 
     assert allowed_in_thread(12, [])? == .Some(Flags<Permission> {})
 }
 
+priv const BOT: UserId = UserId { value: 9 }
+
+priv fn person(id: u64, roles: str = "", more: str = "") -> str {
+    "{\"user\":{\"id\":\"$id\",\"username\":\"user $id\",\"discriminator\":\"0\"},\"roles\":[$roles],\"flags\":2$more}"
+}
+
+priv fn in_server(json: str) -> str { "{\"guild_id\":\"1\",${json.strip_prefix("{") ?? ""}" }
+
+priv fn in_channel(user_id: u64, channel: str) -> str {
+    "{\"user_id\":\"$user_id\",\"channel_id\":$channel,\"session_id\":\"s\",\"deaf\":false,\"mute\":false,\"self_deaf\":false,\"self_mute\":false,\"self_video\":false,\"suppress\":false,\"member\":${person(user_id)}}"
+}
+
+priv fn joined(everyone: Vec<Permission>, threads: Vec<str> = [], bot_roles: str = "2") -> Vec<Event> {
+    [ready(r#"{"id":"1","unavailable":true}"#), guild_created(
+        [role_json(1, "@everyone", everyone), role_json(2, "bot", [.ViewChannel])],
+        [channel_json(10, "general"), channel_json(11, "chat")], threads, [person(9, bot_roles), person(7)], [in_channel(7, "\"11\"")],
+    )]
+}
+
+priv fn cache_with(before: Vec<Event>, name: str, json: str, options: CacheOptions = CacheOptions {}) -> Known {
+    let events = before.clone()
+    events.push(Event.from_dispatch(name, json))
+    cache_after(events, options)
+}
+
+priv fn home_of(cache: Known) -> KnownGuild { [known.clone() for known in cache.guilds.values_view()][0].clone() }
+
+priv fn member_ids(home: KnownGuild) -> Vec<u64> { [id.value for id in home.members.keys_view()] }
+
+priv fn thread_ids(home: KnownGuild) -> Vec<u64> { [thread.id.value for thread in home.threads] }
+
+test "the bot always knows itself, and other people only when asked to" {
+    assert cache_after(joined([])).me.get()?.id == BOT
+    assert member_ids(home_of(cache_after(joined([])))) == [9]
+    assert member_ids(home_of(cache_after(joined([]), .{ members: true }))) == [9, 7]
+    let renamed = cache_with(joined([]), "USER_UPDATE", "{\"id\":\"9\",\"username\":\"renamed\",\"discriminator\":\"0\"}")
+    assert renamed.me.get()?.username == "renamed"
+}
+
+test "members and their number follow joins, changes, leaves and requested lists" {
+    let everyone = CacheOptions { members: true }
+    let added = home_of(cache_with(joined([]), "GUILD_MEMBER_ADD", in_server(person(8)), everyone))
+    assert member_ids(added) == [9, 7, 8]
+    assert added.member_count == 3
+    let gone = home_of(cache_with(joined([]), "GUILD_MEMBER_REMOVE", in_server("{\"user\":{\"id\":\"7\",\"username\":\"a\",\"discriminator\":\"0\"}}"), everyone))
+    assert member_ids(gone) == [9]
+    assert gone.member_count == 1
+    let listed = home_of(cache_with(joined([]), "GUILD_MEMBERS_CHUNK", "{\"guild_id\":\"1\",\"members\":[${person(5)},${person(6)}],\"chunk_index\":0,\"chunk_count\":1,\"not_found\":[\"7\"]}", everyone))
+    assert member_ids(listed).len() == 3
+    assert listed.members.get_cloned(VISITOR) is .None
+    assert listed.member_count == 2
+}
+
+test "a changed member keeps what the event leaves out" {
+    let muted = in_server(person(7, "\"2\"", ",\"nick\":\"Ada\",\"mute\":true,\"communication_disabled_until\":\"2099-01-01T00:00:00Z\""))
+    let events = joined([])
+    events.push(Event.from_dispatch("GUILD_MEMBER_UPDATE", muted))
+    let changed = home_of(cache_after(events, .{ members: true })).members.get_cloned(VISITOR).get()?
+    assert changed.nick == .Some("Ada")
+    assert changed.roles == [HELPERS]
+    assert changed.flags.bits == 2
+    assert changed.communication_disabled_until is .Some(_)
+    let restored = home_of(cache_with(events, "GUILD_MEMBER_UPDATE", in_server(person(7)), .{ members: true })).members.get_cloned(VISITOR).get()?
+    assert restored.nick is .None
+    assert restored.communication_disabled_until is .None
+    assert restored.mute == .Some(true)
+}
+
+test "voice is only kept when asked to, and follows people around" {
+    let voice = CacheOptions { voice: true }
+    assert home_of(cache_after(joined([]))).voice_states.len() == 0
+    assert home_of(cache_with(joined([]), "VOICE_STATE_UPDATE", in_server(in_channel(7, "\"10\"")))).voice_states.len() == 0
+    let started = home_of(cache_after(joined([]), voice)).voice_states
+    assert started.len() == 1
+    assert started[0].guild_id == .Some(SERVER)
+    assert started[0].member is .None
+    let moved = home_of(cache_with(joined([]), "VOICE_STATE_UPDATE", in_server(in_channel(7, "\"10\"")), voice)).voice_states
+    assert [state.channel_id for state in moved] == [.Some(GENERAL)]
+    assert home_of(cache_with(joined([]), "VOICE_STATE_UPDATE", in_server(in_channel(7, "null")), voice)).voice_states.len() == 0
+    assert home_of(cache_with(joined([]), "CHANNEL_DELETE", channel_json(11, "chat", ",\"guild_id\":\"1\""), voice)).voice_states.len() == 0
+}
+
+test "a server is unavailable during an outage and until a new session loads it" {
+    assert home_of(cache_after(joined([]))).is_available
+    let down = cache_with(joined([]), "GUILD_DELETE", r#"{"id":"1","unavailable":true}"#)
+    assert !home_of(down).is_available
+    let events = joined([])
+    events.push(ready(r#"{"id":"1","unavailable":true}"#))
+    assert !home_of(cache_after(events)).is_available
+    events.append_cloned(joined([]))
+    assert home_of(cache_after(events)).is_available
+}
+
+priv fn my_permissions_after(events: Vec<Event>, channel: ChannelId) -> Option<Flags<Permission>> {
+    bot_permissions(cache_after(events), SERVER, channel, Timestamp.from_unix_ms(1_800_000_000_000))
+}
+
+test "the bot knows its own permissions, also in private threads" {
+    assert my_permissions_after(joined([.SendMessages]), GENERAL) == .Some(Flags.of([.ViewChannel, .SendMessages]))
+    assert my_permissions_after(joined([.SendMessagesInThreads], [thread_json(20, 10, 12)]), TOPIC) == .Some(Flags.of([.ViewChannel, .SendMessages, .SendMessagesInThreads]))
+    assert my_permissions_after(joined([]), .{ value: 99 }) is .None
+    assert my_permissions_after([home()], GENERAL) is .None
+    let promoted = joined([])
+    promoted.push(Event.from_dispatch("GUILD_MEMBER_UPDATE", in_server(person(9, "\"2\",\"3\""))))
+    promoted.push(Event.from_dispatch("GUILD_ROLE_CREATE", "{\"guild_id\":\"1\",\"role\":${role_json(3, "new", [.PinMessages])}}"))
+    assert my_permissions_after(promoted, GENERAL).get()?.has(.PinMessages)
+}
+
+test "threads are forgotten when a role change hides their channel from the bot" {
+    let threads: Vec<str> = [thread_json(20, 10), thread_json(21, 11)]
+    let role = "{\"guild_id\":\"1\",\"role\":${role_json(2, "bot", [])}}"
+    assert thread_ids(home_of(cache_with(joined([], threads), "GUILD_ROLE_UPDATE", role))) == []
+    assert thread_ids(home_of(cache_with(joined([.ViewChannel], threads), "GUILD_ROLE_UPDATE", role))) == [20, 21]
+    assert thread_ids(home_of(cache_with(joined([], threads), "GUILD_ROLE_DELETE", r#"{"guild_id":"1","role_id":"2"}"#))) == []
+    assert thread_ids(home_of(cache_with(joined([], threads), "GUILD_MEMBER_UPDATE", in_server(person(9))))) == []
+    let timed_out = in_server(person(9, "\"2\"", ",\"communication_disabled_until\":\"2099-01-01T00:00:00Z\""))
+    assert thread_ids(home_of(cache_with(joined([], threads), "GUILD_MEMBER_UPDATE", timed_out))) == [20, 21]
+    let hides_general = channel_json(10, "general", ",\"guild_id\":\"1\",\"permission_overwrites\":[${overwrite(9, 1, [], [.ViewChannel])}]")
+    assert thread_ids(home_of(cache_with(joined([], threads), "CHANNEL_UPDATE", hides_general))) == [21]
+}
+
+test "regaining one channel keeps threads already synced for another" {
+    let events = joined([.ViewChannel])
+    for id in [10u64, 11] { events.push(Event.from_dispatch("CHANNEL_UPDATE", channel_json(id, "hidden", ",\"guild_id\":\"1\",\"flags\":131072"))) }
+    events.push(Event.from_dispatch("THREAD_LIST_SYNC", "{\"guild_id\":\"1\",\"threads\":[${thread_json(20, 10)},${thread_json(21, 11)}],\"members\":[]}"))
+    events.push(Event.from_dispatch("CHANNEL_UPDATE", channel_json(10, "general", ",\"guild_id\":\"1\"")))
+    events.push(Event.from_dispatch("GUILD_MEMBER_UPDATE", in_server(person(9))))
+    assert thread_ids(home_of(cache_after(events))) == [20, 21]
+}
+
+priv fn threads_without(person: u64, type: u64, everyone: Vec<Permission>) -> Vec<u64> {
+    let removed = "{\"id\":\"20\",\"guild_id\":\"1\",\"member_count\":1,\"removed_member_ids\":[\"$person\"]}"
+    thread_ids(home_of(cache_with(joined(everyone, [thread_json(20, 10, type)]), "THREAD_MEMBERS_UPDATE", removed)))
+}
+
+test "the bot forgets a private thread it is removed from, unless it can still see it" {
+    assert threads_without(9, 12, []) == []
+    assert threads_without(7, 12, []) == [20]
+    assert threads_without(9, 11, []) == [20]
+    assert threads_without(9, 12, [.ManageThreads]) == [20]
+}
+
+test "only asking to keep members or voice requests their events" {
+    assert intent_bits([], events_to_cache(.{})) & (Intent.GuildMembers.bit() | Intent.GuildVoiceStates.bit()) == 0
+    assert intent_bits([], events_to_cache(.{ members: true })) & Intent.GuildMembers.bit() != 0
+    assert intent_bits([], events_to_cache(.{ voice: true })) & Intent.GuildVoiceStates.bit() != 0
+}
+
 priv layer Scripted(events: Vec<Event>, asked: std.sync.Channel<str>): Gateway {
     fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError } {
         for name in handled_events { let _ = asked.try_send(name.clone()) }
@@ -248,7 +400,7 @@ test "a handler already finds what its event created, and errors still end the b
     let role_made = Event.from_dispatch("GUILD_ROLE_CREATE", "{\"guild_id\":\"1\",\"role\":${role_json(3, "new", [])}}")
     let found = std.sync.Atomic.new(0u64)
     provide { std.sys.Clock.Live, std.tasks.PoolTasks, std.Log.Null } {
-        provide { Scripted([home(), role_made], asked) } { provide { bloodcord.Cached } {
+        provide { Scripted([home(), role_made], asked) } { provide { bloodcord.Cached(.{}) } {
             let ended = try run_with(["MESSAGE_CREATE", "GUILD_CREATE"]) { event =>
                 if event is .GuildRoleCreate(made) && Cache.role(made.guild_id, made.role.id) is .Some(_) { let _ = found.fetch_add(1, .SeqCst) }
                 Result<(), ApiError>.Ok(())
@@ -256,6 +408,11 @@ test "a handler already finds what its event created, and errors still end the b
             assert ended is .Err(.InvalidToken)
             assert Cache.channel(SERVER, GENERAL).get()?.guild_id == .Some(SERVER)
             assert Cache.guild(SERVER).get()?.name == "Home"
+            assert [guild.id for guild in Cache.guilds()] == [SERVER]
+            assert Cache.guild_count() == 1
+            assert Cache.is_available(SERVER)
+            assert !Cache.is_available(.{ value: 5 })
+            assert Cache.member_count(SERVER) is .None
         } }
     }
     assert found.load(.SeqCst) == 1
