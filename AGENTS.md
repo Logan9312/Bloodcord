@@ -9,4 +9,5 @@
 - Add a feature only when a bot needs it, starting from the bot code you want to write. New features get a short example in `examples/`.
 - Prefer deleting code to adding options. Almost no comments, no planning documents.
 - Never retry a request whose outcome is unknown.
-- Before committing: `blood run -- --check` in `tools/`, `blood check`, `blood test`. Discord's docs are sometimes wrong, so try new API types against a real server.
+- Leave the namespace out of definitions: `pub fn run`, not `pub fn bloodcord.run`.
+- Before committing: `tools/check-names.sh`, `blood run -- --check` in `tools/`, `blood check`, `blood test`. Discord's docs are sometimes wrong, so try new API types against a real server.

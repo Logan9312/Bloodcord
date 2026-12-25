@@ -1,7 +1,7 @@
 namespace bloodcord
 
 @derive(Eq, std.Show)
-pub struct bloodcord.Upload {
+pub struct Upload {
     pub filename: str,
     pub data: Vec<u8>,
     pub content_type: str = "application/octet-stream",
@@ -12,14 +12,14 @@ pub fn Upload.text(filename: str, text: str) -> Upload {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.Part {
+pub struct Part {
     pub name: str,
     pub filename: str = "",
     pub content_type: str = "",
     pub data: Vec<u8>,
 }
 
-pub layer bloodcord.WithReason(reason: str): Rest needs { Rest } {
+pub layer WithReason(reason: str): Rest needs { Rest } {
     fn send(request: Request) -> str fails { ApiError } { Rest.send(Request { reason: reason.clone(), ..request.clone() })? }
 }
 

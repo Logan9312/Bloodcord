@@ -4,14 +4,14 @@ priv const DISCORD_EPOCH_MS: i64 = 1_420_070_400_000
 
 priv fn snowflake_time(value: u64) -> Timestamp { Timestamp.from_unix_ms((value >> 22).to_i64() + DISCORD_EPOCH_MS) }
 
-pub trait bloodcord.Flag {
+pub trait Flag {
     fn bit(x: Self) -> u64;
     fn every_bit() -> u64;
     fn is_text() -> bool { false }
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.Flags<F> { pub bits: u64 = 0 }
+pub struct Flags<F> { pub bits: u64 = 0 }
 
 pub fn Flags.of<F: Flag>(flags: Vec<F>) -> Flags<F> { Flags<F> {}.with(flags) }
 
@@ -27,11 +27,11 @@ pub fn Flags.with<F: Flag>(x: Flags<F>, flags: Vec<F>) -> Flags<F> {
 
 pub fn Flags.without<F: Flag>(x: Flags<F>, flags: Vec<F>) -> Flags<F> { Flags<F> { bits: x.bits & ~Flags.of(flags).bits } }
 
-impl<F> std.Show for bloodcord.Flags<F> {
+impl<F> std.Show for Flags<F> {
     fn show(x: Self, mut s: str) { s.push_u64(x.bits) }
 }
 
-impl<F: Flag> std.Json for bloodcord.Flags<F> {
+impl<F: Flag> std.Json for Flags<F> {
     fn to_json(x: Self, mut out: [u8], mut at: u64) {
         if Flag.is_text<F>() { std.Json.to_json("${x.bits}", mut out, mut at) } else { std.Json.to_json(x.bits, mut out, mut at) }
     }
@@ -43,7 +43,7 @@ impl<F: Flag> std.Json for bloodcord.Flags<F> {
 }
 
 @derive(Copy, Eq, std.Ord, std.Hash)
-pub struct bloodcord.Timestamp { pub time: std.time.Timestamp }
+pub struct Timestamp { pub time: std.time.Timestamp }
 
 priv const FURTHEST_MS: i64 = 9_223_372_036_854
 
@@ -67,11 +67,11 @@ priv fn starts_with_year(text: str) -> bool {
 
 pub fn Timestamp.unix_ms(x: Timestamp) -> i64 { x.time.ns / 1_000_000 }
 
-impl std.Show for bloodcord.Timestamp {
+impl std.Show for Timestamp {
     fn show(x: Self, mut s: str) { s.push(std.time.format_rfc3339(x.time)) }
 }
 
-impl std.Json for bloodcord.Timestamp {
+impl std.Json for Timestamp {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("$x", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
@@ -85,31 +85,31 @@ impl std.Json for bloodcord.Timestamp {
 }
 
 @derive(Copy, Eq, std.Ord, std.Hash)
-pub struct bloodcord.UnixSeconds { pub value: i64 }
+pub struct UnixSeconds { pub value: i64 }
 
 pub fn UnixSeconds.time(x: UnixSeconds) -> Timestamp { Timestamp.from_unix_ms(std.num.max(-FURTHEST_MS, std.num.min(x.value, FURTHEST_MS)) * 1000) }
 
 @derive(Copy, Eq, std.Ord, std.Hash)
-pub struct bloodcord.UnixMillis { pub value: i64 }
+pub struct UnixMillis { pub value: i64 }
 
 pub fn UnixMillis.time(x: UnixMillis) -> Timestamp { Timestamp.from_unix_ms(x.value) }
 
-impl std.Show for bloodcord.UnixSeconds {
+impl std.Show for UnixSeconds {
     fn show(x: Self, mut s: str) { s.push("${x.value}") }
 }
 
-impl std.Json for bloodcord.UnixSeconds {
+impl std.Json for UnixSeconds {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.value, mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { UnixSeconds { value: std.Json.from_json_at<i64>(bytes, mut at, depth)? } }
     fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a Unix time", found: .Missing } }
 }
 
-impl std.Show for bloodcord.UnixMillis {
+impl std.Show for UnixMillis {
     fn show(x: Self, mut s: str) { s.push("${x.value}") }
 }
 
-impl std.Json for bloodcord.UnixMillis {
+impl std.Json for UnixMillis {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.value, mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { UnixMillis { value: std.Json.from_json_at<i64>(bytes, mut at, depth)? } }
@@ -117,7 +117,7 @@ impl std.Json for bloodcord.UnixMillis {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PartialUser {
+pub struct PartialUser {
     pub id: UserId,
     @std.Json(omit_empty) pub username: Option<str> = .None,
     @std.Json(omit_empty) pub global_name: Option<str> = .None,
@@ -125,13 +125,13 @@ pub struct bloodcord.PartialUser {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.UnavailableGuild {
+pub struct UnavailableGuild {
     pub id: GuildId,
     @std.Json(omit_empty) pub unavailable: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ReadyApplication {
+pub struct ReadyApplication {
     pub id: ApplicationId,
     pub flags: Flags<ApplicationFlag>,
     @std.Json(omit_empty) pub flags_new: Option<Flags<ApplicationFlag>> = .None,

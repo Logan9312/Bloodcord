@@ -1,7 +1,7 @@
 namespace bloodcord
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationCommandData {
+pub struct ApplicationCommandData {
     pub id: ApplicationCommandId,
     pub name: str,
     pub type: ApplicationCommandType = .Chat,
@@ -12,7 +12,7 @@ pub struct bloodcord.ApplicationCommandData {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CommandOptionValue {
+pub struct CommandOptionValue {
     pub name: str,
     pub type: ApplicationCommandOptionType,
     @std.Json(omit_empty) pub value: Option<Scalar> = .None,
@@ -21,7 +21,7 @@ pub struct bloodcord.CommandOptionValue {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Resolved {
+pub struct Resolved {
     pub users: Map<str, User> = Map.new<str, User>(),
     pub members: Map<str, GuildMember> = Map.new<str, GuildMember>(),
     pub roles: Map<str, Role> = Map.new<str, Role>(),
@@ -31,7 +31,7 @@ pub struct bloodcord.Resolved {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageComponentData {
+pub struct MessageComponentData {
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
     pub component_type: ComponentType,
@@ -40,14 +40,14 @@ pub struct bloodcord.MessageComponentData {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ModalSubmitData {
+pub struct ModalSubmitData {
     pub custom_id: str,
     pub components: Vec<SubmittedComponent> = [],
     pub resolved: Resolved = Resolved {},
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SubmittedComponent {
+pub struct SubmittedComponent {
     pub type: ComponentType,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     @std.Json(omit_empty) pub component: Option<SubmittedField> = .None,
@@ -55,7 +55,7 @@ pub struct bloodcord.SubmittedComponent {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SubmittedField {
+pub struct SubmittedField {
     pub type: ComponentType,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -64,7 +64,7 @@ pub struct bloodcord.SubmittedField {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.InteractionData {
+pub enum InteractionData {
     None,
     ApplicationCommand(ApplicationCommandData),
     MessageComponent(MessageComponentData),
@@ -73,7 +73,7 @@ pub enum bloodcord.InteractionData {
     Unknown { json: str },
 }
 
-impl std.Json for bloodcord.InteractionData {
+impl std.Json for InteractionData {
     fn to_json(x: Self, mut out: [u8], mut at: u64) {
         match x {
             .None => std.json.put(mut out, mut at, "null"),
@@ -93,14 +93,14 @@ impl std.Json for bloodcord.InteractionData {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.InteractionGuild {
+pub struct InteractionGuild {
     pub id: GuildId,
     @std.Json(omit_empty) pub locale: Option<Locale> = .None,
     @std.Json(omit_empty) pub features: Vec<GuildFeature> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Interaction {
+pub struct Interaction {
     pub id: InteractionId,
     pub application_id: ApplicationId,
     pub type: InteractionType,
@@ -140,17 +140,17 @@ pub fn Interaction.sender(x: Interaction) -> Option<User> {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AutocompleteChoices {
+pub struct AutocompleteChoices {
     pub choices: Vec<Choice>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.DeferredMessage {
+pub struct DeferredMessage {
     @std.Json(omit_empty) pub flags: Option<Flags<MessageFlag>> = .None,
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.InteractionResponse {
+pub enum InteractionResponse {
     Pong,
     ChannelMessageWithSource(MessageCreate),
     DeferredChannelMessageWithSource(DeferredMessage),
@@ -183,7 +183,7 @@ pub fn InteractionResponse.to_json_str(x: InteractionResponse) -> str {
     std.json.encode(wire)
 }
 
-pub fn bloodcord.create_interaction_response(interaction_id: InteractionId, interaction_token: str, body: InteractionResponse, files: Vec<Upload> = [])
+pub fn create_interaction_response(interaction_id: InteractionId, interaction_token: str, body: InteractionResponse, files: Vec<Upload> = [])
     needs { Rest } fails { ApiError } {
     let path = "/interactions/$interaction_id/${url_part(interaction_token)}/callback"
     call_empty(Request { method: .Post, path, body: .Some(body.to_json_str()), parts: attached_files(files) })?

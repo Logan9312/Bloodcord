@@ -2,7 +2,7 @@ namespace bloodcord
 
 priv struct KnownGuild { guild: Guild, channels: Vec<Channel> }
 
-pub shareable service bloodcord.Cache {
+pub shareable service Cache {
     fn guild(id: GuildId) -> Option<Guild>;
     fn role(guild_id: GuildId, id: RoleId) -> Option<Role>;
     fn channel(guild_id: GuildId, id: ChannelId) -> Option<Channel>;
@@ -15,7 +15,7 @@ priv const CACHED_EVENTS: [str; 11] = [
     "GUILD_ROLE_CREATE", "GUILD_ROLE_UPDATE", "GUILD_ROLE_DELETE", "CHANNEL_CREATE", "CHANNEL_UPDATE", "CHANNEL_DELETE",
 ]
 
-pub layer bloodcord.Cached: Gateway, Cache needs { Gateway, std.sys.Clock, std.tasks.Tasks } {
+pub layer Cached: Gateway, Cache needs { Gateway, std.sys.Clock, std.tasks.Tasks } {
     let known: std.sync.Shared<std.sync.Mutex<Map<GuildId, KnownGuild>>> = std.sync.Shared.new_mutex<Map<GuildId, KnownGuild>>(Map.new<GuildId, KnownGuild>())
 
     fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError } {

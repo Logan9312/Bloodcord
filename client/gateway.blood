@@ -1,6 +1,6 @@
 namespace bloodcord
 
-pub shareable service bloodcord.Gateway {
+pub shareable service Gateway {
     fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError };
     fn send_command(command: GatewayCommand);
 }

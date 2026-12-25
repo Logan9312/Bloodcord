@@ -1,6 +1,6 @@
 namespace bloodcord
 
-pub struct bloodcord.Typing {
+pub struct Typing {
     pub option: str,
     pub text: str,
 }
@@ -18,14 +18,14 @@ priv enum Incoming {
     Modal(Interaction, ModalSubmitData),
 }
 
-pub struct bloodcord.Commands {
+pub struct Commands {
     incoming: Incoming = .Nothing,
     definitions: Vec<ApplicationCommandCreate> = [],
     problem: Option<BadCommand> = .None,
     handled: bool = false,
 }
 
-pub struct bloodcord.Events {
+pub struct Events {
     received: Option<Event> = .None,
     wanted: Vec<str> = [],
 }
@@ -35,7 +35,7 @@ pub fn Events.unknown(mut x: Events, run: |str, str| -> () from { run } fails E)
     if x.received is .Some(.Unknown { name, json }) { run(name, json)? }
 }
 
-pub shareable service bloodcord.Handler {
+pub shareable service Handler {
     fn commands(mut _bot: Commands) fails { ApiError, BadCommand } { () }
     fn events(mut _on: Events) fails { ApiError } { () }
 }
@@ -165,7 +165,7 @@ priv fn Commands.leave(mut x: Commands, group: Group, inner: Commands) {
     x.define(group_definition(group, inner.definitions))
 }
 
-pub fn bloodcord.command_definitions() -> Vec<ApplicationCommandCreate> needs { Handler } fails { ApiError, BadCommand } {
+pub fn command_definitions() -> Vec<ApplicationCommandCreate> needs { Handler } fails { ApiError, BadCommand } {
     let commands = Commands {}
     Handler.commands(mut commands)?
     if commands.problem is .Some(problem) { fail problem.clone() }
@@ -206,7 +206,7 @@ priv fn handled_events() -> Vec<str> needs { Handler, std.Log } {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.HandleError {
+pub enum HandleError {
     Command(BadCommand),
     Api(ApiError),
 }

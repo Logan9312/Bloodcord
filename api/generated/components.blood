@@ -1,7 +1,7 @@
 namespace bloodcord
 
 @derive(Eq, std.Show)
-pub enum bloodcord.Component {
+pub enum Component {
     ActionRow(ActionRow),
     Button(Button),
     StringSelect(StringSelect),
@@ -23,7 +23,7 @@ pub enum bloodcord.Component {
     Unrecognized { json: str },
 }
 
-impl std.Json for bloodcord.Component {
+impl std.Json for Component {
     fn to_json(x: Self, mut out: [u8], mut at: u64) {
         match x {
             .ActionRow(component) => std.Json.to_json(component, mut out, mut at),
@@ -76,7 +76,7 @@ impl std.Json for bloodcord.Component {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.LabelComponent {
+pub enum LabelComponent {
     StringSelect(StringSelect),
     TextInput(TextInput),
     UserSelect(UserSelect),
@@ -91,7 +91,7 @@ pub enum bloodcord.LabelComponent {
     Unrecognized { json: str },
 }
 
-impl std.Json for bloodcord.LabelComponent {
+impl std.Json for LabelComponent {
     fn to_json(x: Self, mut out: [u8], mut at: u64) {
         match x {
             .StringSelect(component) => std.Json.to_json(component, mut out, mut at),
@@ -130,14 +130,14 @@ impl std.Json for bloodcord.LabelComponent {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.SectionAccessory {
+pub enum SectionAccessory {
     Button(Button),
     Thumbnail(Thumbnail),
     OverflowMenu(OverflowMenu),
     Unrecognized { json: str },
 }
 
-impl std.Json for bloodcord.SectionAccessory {
+impl std.Json for SectionAccessory {
     fn to_json(x: Self, mut out: [u8], mut at: u64) {
         match x {
             .Button(component) => std.Json.to_json(component, mut out, mut at),

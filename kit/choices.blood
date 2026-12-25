@@ -1,22 +1,22 @@
 namespace bloodcord
 
 @budget(max_steps: 4000000)
-pub fn bloodcord.derive_choices(s: std.meta.Schema) -> std.meta.DerivePlan {
+pub fn derive_choices(s: std.meta.Schema) -> std.meta.DerivePlan {
     try { choices_plan(s)? } catch {
         std.meta.Refused { field, reason } => .Refuse { field, reason },
     }
 }
 
-pub struct bloodcord.ChoiceInfo {
+pub struct ChoiceInfo {
     pub name: str,
     pub name_localizations: Vec<(Locale, str)> = [],
 }
 
-pub struct bloodcord.ChoiceList<C> { pub items: Vec<Choice> = [] }
+pub struct ChoiceList<C> { pub items: Vec<Choice> = [] }
 
-pub fn bloodcord.choice_list<C>(items: Vec<Choice>) -> ChoiceList<C> { ChoiceList<C> { items: items.clone() } }
+pub fn choice_list<C>(items: Vec<Choice>) -> ChoiceList<C> { ChoiceList<C> { items: items.clone() } }
 
-pub fn bloodcord.describe_choice(info: ChoiceInfo, value: str) -> Choice {
+pub fn describe_choice(info: ChoiceInfo, value: str) -> Choice {
     Choice { name: info.name.clone(), value: .Text(value.clone()), name_localizations: localizations(info.name_localizations) }
 }
 

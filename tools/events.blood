@@ -226,7 +226,7 @@ priv fn render_event_struct(name: str, fields: Vec<EventField>) -> str {
             else if field.nullable { "    $start Option<${field.kind}>,\n" }
             else { "    $start ${field.kind},\n" })
     }
-    "@derive(std.Json, Eq, std.Show)\npub struct bloodcord.$name {\n$lines}\n"
+    "@derive(std.Json, Eq, std.Show)\npub struct $name {\n$lines}\n"
 }
 
 priv fn read_intents(page: str) -> Vec<Intent> fails { Unhandled } {
@@ -289,7 +289,7 @@ pub fn Generator.render_event_enum(mut g: Generator, payloads: Vec<Payload>) -> 
     }
     """
     @derive(Eq, std.Show)
-    pub enum bloodcord.Event {
+    pub enum Event {
     $shown    Unknown { name: str, json: str },
         Malformed { name: str, json: str, error: str },
     }
@@ -317,7 +317,7 @@ priv fn render_intents(payloads: Vec<Payload>, intents: Vec<Intent>) -> str {
     }
     """
     @derive(Copy, Eq, std.Show)
-    pub enum bloodcord.Intent {
+    pub enum Intent {
     $names}
 
     pub fn Intent.bit(x: Intent) -> u64 {

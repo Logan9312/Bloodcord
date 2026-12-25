@@ -1,13 +1,13 @@
 namespace bloodcord
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Account {
+pub struct Account {
     pub id: str,
     pub name: Option<str>,
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ActionGuildJoinRequest {
+pub struct ActionGuildJoinRequest {
     pub action: Option<GuildJoinRequestApplicationStatus> = .None,
     pub rejection_reason: std.FieldPatch<str> = .Unchanged,
 }
@@ -22,19 +22,19 @@ pub fn ActionGuildJoinRequest.to_json_str(x: ActionGuildJoinRequest) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ActionRow {
+pub struct ActionRow {
     pub type: ComponentType = .ActionRow,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub components: Vec<Component>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ActivitiesAttachment {
+pub struct ActivitiesAttachment {
     pub attachment: Attachment,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ActivityLocation {
+pub struct ActivityLocation {
     pub id: str,
     pub kind: EmbeddedActivityLocationKind,
     pub channel_id: ChannelId,
@@ -42,20 +42,20 @@ pub struct bloodcord.ActivityLocation {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AddGroupDmUser {
+pub struct AddGroupDmUser {
     @std.Json(omit_empty) pub access_token: str = "",
     @std.Json(omit_empty) pub nick: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AddLobbyMember {
+pub struct AddLobbyMember {
     @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
     @std.Json(omit_empty) pub flags: Option<Flags<LobbyMemberFlag>> = .None,
     @std.Json(omit_empty) pub additional_name: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AllowedMentions {
+pub struct AllowedMentions {
     pub parse: Vec<AllowedMentionType> = [],
     @std.Json(omit_empty) pub users: Vec<UserId> = [],
     @std.Json(omit_empty) pub roles: Vec<RoleId> = [],
@@ -63,7 +63,7 @@ pub struct bloodcord.AllowedMentions {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Application {
+pub struct Application {
     pub id: ApplicationId,
     pub name: str,
     pub icon: Option<str>,
@@ -104,7 +104,7 @@ pub struct bloodcord.Application {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationCommand {
+pub struct ApplicationCommand {
     pub id: ApplicationCommandId,
     pub application_id: ApplicationId,
     pub version: Snowflake,
@@ -126,7 +126,7 @@ pub struct bloodcord.ApplicationCommand {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationCommandCreate {
+pub struct ApplicationCommandCreate {
     pub name: str,
     @std.Json(omit_empty) pub name_localizations: Map<str, str> = Map.new<str, str>(),
     @std.Json(omit_empty) pub description: str = "",
@@ -143,7 +143,7 @@ pub struct bloodcord.ApplicationCommandCreate {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ApplicationCommandEdit {
+pub struct ApplicationCommandEdit {
     pub name: str = "",
     pub name_localizations: std.FieldPatch<Map<str, str>> = .Unchanged,
     pub description: std.FieldPatch<str> = .Unchanged,
@@ -176,7 +176,7 @@ pub fn ApplicationCommandEdit.to_json_str(x: ApplicationCommandEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationCommandOption {
+pub struct ApplicationCommandOption {
     pub type: ApplicationCommandOptionType,
     pub name: str,
     @std.Json(omit_empty) pub name_localized: str = "",
@@ -197,7 +197,7 @@ pub struct bloodcord.ApplicationCommandOption {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationCommandOptionChoice {
+pub struct ApplicationCommandOptionChoice {
     pub name: str,
     @std.Json(omit_empty) pub name_localized: str = "",
     @std.Json(omit_empty) pub name_localizations: Option<Map<str, str>> = .None,
@@ -205,14 +205,14 @@ pub struct bloodcord.ApplicationCommandOptionChoice {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationCommandPermission {
+pub struct ApplicationCommandPermission {
     pub id: Snowflake,
     pub type: ApplicationCommandPermissionType,
     pub permission: bool,
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ApplicationEdit {
+pub struct ApplicationEdit {
     pub description: std.FieldPatch<ApplicationEditDescription> = .Unchanged,
     pub icon: std.FieldPatch<str> = .Unchanged,
     pub cover_image: std.FieldPatch<str> = .Unchanged,
@@ -257,18 +257,18 @@ pub fn ApplicationEdit.to_json_str(x: ApplicationEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationEditDescription {
+pub struct ApplicationEditDescription {
     pub default: str,
     @std.Json(omit_empty) pub localizations: Map<str, str> = Map.new<str, str>(),
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationIdentities {
+pub struct ApplicationIdentities {
     pub identities: Vec<ApplicationIdentity>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationIdentity {
+pub struct ApplicationIdentity {
     pub user_id: UserId,
     pub provider_type: str,
     @std.Json(omit_empty) pub provider_id: Option<str> = .None,
@@ -276,25 +276,25 @@ pub struct bloodcord.ApplicationIdentity {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationIdentityProfile {
+pub struct ApplicationIdentityProfile {
     @std.Json(omit_empty) pub username: Option<str> = .None,
     @std.Json(omit_empty) pub metadata: Option<AnyJson> = .None,
     @std.Json(omit_empty) pub data: Option<ProfileData> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationIntegrationTypeConfiguration {
+pub struct ApplicationIntegrationTypeConfiguration {
     @std.Json(omit_empty) pub oauth2_install_params: Option<ApplicationOAuth2InstallParams> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationOAuth2InstallParams {
+pub struct ApplicationOAuth2InstallParams {
     @std.Json(omit_empty) pub scopes: Vec<OAuth2Scope> = [],
     @std.Json(omit_empty) pub permissions: Option<Flags<Permission>> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationRoleConnectionsMetadataItem {
+pub struct ApplicationRoleConnectionsMetadataItem {
     pub type: MetadataItemType,
     pub key: str,
     pub name: str,
@@ -304,14 +304,14 @@ pub struct bloodcord.ApplicationRoleConnectionsMetadataItem {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ApplicationUserRoleConnection {
+pub struct ApplicationUserRoleConnection {
     @std.Json(omit_empty) pub platform_name: Option<str> = .None,
     @std.Json(omit_empty) pub platform_username: Option<str> = .None,
     @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Attachment {
+pub struct Attachment {
     pub id: AttachmentId,
     pub filename: str,
     pub size: i64,
@@ -334,7 +334,7 @@ pub struct bloodcord.Attachment {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AttachmentEdit {
+pub struct AttachmentEdit {
     pub id: AttachmentId,
     @std.Json(omit_empty) pub filename: str = "",
     @std.Json(omit_empty) pub description: str = "",
@@ -345,7 +345,7 @@ pub struct bloodcord.AttachmentEdit {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AuditLogEntry {
+pub struct AuditLogEntry {
     pub id: AuditLogEntryId,
     pub action_type: AuditLogActionType,
     pub user_id: Option<UserId>,
@@ -356,27 +356,27 @@ pub struct bloodcord.AuditLogEntry {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AuditLogObjectChange {
+pub struct AuditLogObjectChange {
     pub key: Option<str>,
     @std.Json(omit_empty) pub new_value: Option<AnyJson> = .None,
     @std.Json(omit_empty) pub old_value: Option<AnyJson> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AutoModerationAction {
+pub struct AutoModerationAction {
     pub type: AutoModerationActionType,
     @std.Json(omit_empty) pub metadata: Option<AutoModerationActionMetadata> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AutoModerationActionMetadata {
+pub struct AutoModerationActionMetadata {
     @std.Json(omit_empty) pub custom_message: str = "",
     @std.Json(omit_empty) pub channel_id: Option<ChannelId> = .None,
     @std.Json(omit_empty) pub duration_seconds: Option<i64> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AutoModerationRule {
+pub struct AutoModerationRule {
     pub id: AutoModerationRuleId,
     pub guild_id: GuildId,
     pub creator_id: UserId,
@@ -391,7 +391,7 @@ pub struct bloodcord.AutoModerationRule {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AutoModerationRuleCreate {
+pub struct AutoModerationRuleCreate {
     pub name: str,
     pub event_type: AutoModerationEventType,
     @std.Json(omit_empty) pub actions: Vec<AutoModerationAction> = [],
@@ -403,7 +403,7 @@ pub struct bloodcord.AutoModerationRuleCreate {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.AutoModerationRuleEdit {
+pub struct AutoModerationRuleEdit {
     pub name: str = "",
     pub event_type: Option<AutoModerationEventType> = .None,
     pub actions: std.FieldPatch<Vec<AutoModerationAction>> = .Unchanged,
@@ -430,7 +430,7 @@ pub fn AutoModerationRuleEdit.to_json_str(x: AutoModerationRuleEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.AutoModerationTriggerMetadata {
+pub struct AutoModerationTriggerMetadata {
     @std.Json(omit_empty) pub allow_list: Vec<str> = [],
     @std.Json(omit_empty) pub presets: Vec<AutoModerationKeywordPreset> = [],
     @std.Json(omit_empty) pub keyword_filter: Vec<str> = [],
@@ -440,13 +440,13 @@ pub struct bloodcord.AutoModerationTriggerMetadata {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.BanUserFromGuild {
+pub struct BanUserFromGuild {
     @std.Json(omit_empty) pub delete_message_seconds: Option<i64> = .None,
     @std.Json(omit_empty) pub delete_message_days: Option<i64> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.BasicGuildMember {
+pub struct BasicGuildMember {
     pub avatar: Option<str>,
     @std.Json(omit_empty) pub avatar_decoration_data: Option<UserAvatarDecoration> = .None,
     pub banner: Option<str>,
@@ -461,7 +461,7 @@ pub struct bloodcord.BasicGuildMember {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.BotAddGuildMember {
+pub struct BotAddGuildMember {
     @std.Json(omit_empty) pub nick: str = "",
     @std.Json(omit_empty) pub roles: Vec<RoleId> = [],
     @std.Json(omit_empty) pub mute: Option<bool> = .None,
@@ -471,24 +471,24 @@ pub struct bloodcord.BotAddGuildMember {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.BotPartnerSdkToken {
+pub struct BotPartnerSdkToken {
     @std.Json(omit_empty) pub provisional_user_id: Option<UserId> = .None,
     pub external_user_id: str,
     @std.Json(omit_empty) pub preferred_global_name: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.BotPartnerSdkUnmergeProvisionalAccount {
+pub struct BotPartnerSdkUnmergeProvisionalAccount {
     pub external_user_id: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.BulkAddInviteTargetUsers {
+pub struct BulkAddInviteTargetUsers {
     pub user_ids: Vec<UserId>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.BulkBanUsers {
+pub struct BulkBanUsers {
     @std.Json(omit_empty) pub user_ids: Vec<UserId> = [],
     @std.Json(omit_empty) pub delete_message_seconds: Option<i64> = .None,
     @std.Json(omit_empty) pub banned_users: Vec<UserId> = [],
@@ -496,12 +496,12 @@ pub struct bloodcord.BulkBanUsers {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.BulkDeleteMessages {
+pub struct BulkDeleteMessages {
     pub messages: Vec<MessageId>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.BulkLobbyMember {
+pub struct BulkLobbyMember {
     pub id: UserId,
     @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
     @std.Json(omit_empty) pub flags: Option<Flags<LobbyMemberFlag>> = .None,
@@ -510,12 +510,12 @@ pub struct bloodcord.BulkLobbyMember {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.BulkRemoveInviteTargetUsers {
+pub struct BulkRemoveInviteTargetUsers {
     pub user_ids: Vec<UserId>,
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.BulkUpdateGuildChannelsBody {
+pub struct BulkUpdateGuildChannelsBody {
     pub id: std.FieldPatch<ChannelId> = .Unchanged,
     pub position: std.FieldPatch<i64> = .Unchanged,
     pub parent_id: std.FieldPatch<ChannelId> = .Unchanged,
@@ -534,7 +534,7 @@ pub fn BulkUpdateGuildChannelsBody.to_json_str(x: BulkUpdateGuildChannelsBody) -
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Button {
+pub struct Button {
     pub type: ComponentType = .Button,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     @std.Json(omit_empty) pub custom_id: str = "",
@@ -547,7 +547,7 @@ pub struct bloodcord.Button {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Channel {
+pub struct Channel {
     pub id: ChannelId,
     pub type: ChannelType,
     @std.Json(omit_empty) pub last_message_id: Option<MessageId> = .None,
@@ -588,7 +588,7 @@ pub struct bloodcord.Channel {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ChannelEdit {
+pub struct ChannelEdit {
     pub name: std.FieldPatch<str> = .Unchanged,
     pub icon: std.FieldPatch<str> = .Unchanged,
     pub type: std.FieldPatch<ChannelType> = .Unchanged,
@@ -651,13 +651,13 @@ pub fn ChannelEdit.to_json_str(x: ChannelEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ChannelFollower {
+pub struct ChannelFollower {
     pub channel_id: ChannelId,
     pub webhook_id: WebhookId,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ChannelSelect {
+pub struct ChannelSelect {
     pub type: ComponentType = .ChannelSelect,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -671,7 +671,7 @@ pub struct bloodcord.ChannelSelect {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Checkbox {
+pub struct Checkbox {
     pub type: ComponentType = .Checkbox,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -679,7 +679,7 @@ pub struct bloodcord.Checkbox {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CheckboxGroup {
+pub struct CheckboxGroup {
     pub type: ComponentType = .CheckboxGroup,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -690,7 +690,7 @@ pub struct bloodcord.CheckboxGroup {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CheckboxGroupOption {
+pub struct CheckboxGroupOption {
     pub label: str,
     pub value: str,
     @std.Json(omit_empty) pub description: str = "",
@@ -698,14 +698,14 @@ pub struct bloodcord.CheckboxGroupOption {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Collapsible {
+pub struct Collapsible {
     pub type: ComponentType = .Collapsible,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub items: Vec<CollapsibleItem>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CollapsibleItem {
+pub struct CollapsibleItem {
     pub label: str,
     @std.Json(omit_empty) pub description: str = "",
     @std.Json(omit_empty) pub expanded: Option<bool> = .None,
@@ -713,7 +713,7 @@ pub struct bloodcord.CollapsibleItem {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ColorPicker {
+pub struct ColorPicker {
     pub type: ComponentType = .ColorPicker,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -722,7 +722,7 @@ pub struct bloodcord.ColorPicker {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ConnectedAccount {
+pub struct ConnectedAccount {
     pub id: str,
     pub name: Option<str>,
     pub type: ConnectedAccountProvider,
@@ -736,14 +736,14 @@ pub struct bloodcord.ConnectedAccount {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ConnectedAccountGuild {
+pub struct ConnectedAccountGuild {
     pub id: GuildId,
     pub name: str,
     pub icon: Option<str>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ConnectedAccountIntegration {
+pub struct ConnectedAccountIntegration {
     pub id: str,
     pub type: IntegrationType,
     pub account: Account,
@@ -751,7 +751,7 @@ pub struct bloodcord.ConnectedAccountIntegration {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Container {
+pub struct Container {
     pub type: ComponentType = .Container,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     @std.Json(omit_empty) pub accent_color: Option<i64> = .None,
@@ -760,38 +760,38 @@ pub struct bloodcord.Container {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ContentScanMetadata {
+pub struct ContentScanMetadata {
     pub flags: Flags<ContentScanFlag>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CreateApplicationEmoji {
+pub struct CreateApplicationEmoji {
     pub name: str,
     pub image: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CreateGuildEmoji {
+pub struct CreateGuildEmoji {
     pub name: str,
     pub image: str,
     @std.Json(omit_empty) pub roles: Vec<RoleId> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CreateGuildSticker {
+pub struct CreateGuildSticker {
     pub name: str,
     pub tags: str,
     @std.Json(omit_empty) pub description: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CreateGuildTemplate {
+pub struct CreateGuildTemplate {
     pub name: str,
     @std.Json(omit_empty) pub description: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CreateLobby {
+pub struct CreateLobby {
     @std.Json(omit_empty) pub idle_timeout_seconds: Option<i64> = .None,
     @std.Json(omit_empty) pub members: Vec<LobbyMember> = [],
     @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
@@ -801,7 +801,7 @@ pub struct bloodcord.CreateLobby {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CreateOrJoinLobby {
+pub struct CreateOrJoinLobby {
     @std.Json(omit_empty) pub idle_timeout_seconds: Option<i64> = .None,
     @std.Json(omit_empty) pub lobby_metadata: Map<str, str> = Map.new<str, str>(),
     @std.Json(omit_empty) pub member_metadata: Map<str, str> = Map.new<str, str>(),
@@ -811,7 +811,7 @@ pub struct bloodcord.CreateOrJoinLobby {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CreateStageInstance {
+pub struct CreateStageInstance {
     pub topic: str,
     pub channel_id: ChannelId,
     @std.Json(omit_empty) pub privacy_level: Option<StageInstancePrivacyLevel> = .None,
@@ -820,13 +820,13 @@ pub struct bloodcord.CreateStageInstance {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CreateWebhook {
+pub struct CreateWebhook {
     pub name: str,
     @std.Json(omit_empty) pub avatar: str = "",
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.CurrentUserEdit {
+pub struct CurrentUserEdit {
     pub username: str,
     pub avatar: std.FieldPatch<str> = .Unchanged,
     pub banner: std.FieldPatch<str> = .Unchanged,
@@ -843,7 +843,7 @@ pub fn CurrentUserEdit.to_json_str(x: CurrentUserEdit) -> str {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.CurrentVoiceStateEdit {
+pub struct CurrentVoiceStateEdit {
     pub request_to_speak_timestamp: std.FieldPatch<Timestamp> = .Unchanged,
     pub suppress: std.FieldPatch<bool> = .Unchanged,
     pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
@@ -860,7 +860,7 @@ pub fn CurrentVoiceStateEdit.to_json_str(x: CurrentVoiceStateEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CustomClientTheme {
+pub struct CustomClientTheme {
     pub colors: Vec<str>,
     pub gradient_angle: i64,
     pub base_mix: i64,
@@ -868,7 +868,7 @@ pub struct bloodcord.CustomClientTheme {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.CustomClientThemeShare {
+pub struct CustomClientThemeShare {
     pub colors: Vec<str>,
     pub gradient_angle: i64,
     pub base_mix: i64,
@@ -876,25 +876,25 @@ pub struct bloodcord.CustomClientThemeShare {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.DefaultReactionEmoji {
+pub struct DefaultReactionEmoji {
     @std.Json(omit_empty) pub emoji_id: Option<EmojiId> = .None,
     @std.Json(omit_empty) pub emoji_name: Option<str> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.DeleteApplicationIdentity {
+pub struct DeleteApplicationIdentity {
     @std.Json(omit_empty) pub provider_id: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.DynamicProfileField {
+pub struct DynamicProfileField {
     pub type: DynamicProfileFieldType,
     pub name: str,
     pub value: AnyJson,
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.EditLobby {
+pub struct EditLobby {
     pub idle_timeout_seconds: std.FieldPatch<i64> = .Unchanged,
     pub metadata: std.FieldPatch<Map<str, str>> = .Unchanged,
     pub members: std.FieldPatch<Vec<LobbyMember>> = .Unchanged,
@@ -917,7 +917,7 @@ pub fn EditLobby.to_json_str(x: EditLobby) -> str {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.EditLobbyChannelLink {
+pub struct EditLobbyChannelLink {
     pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
 }
 
@@ -930,7 +930,7 @@ pub fn EditLobbyChannelLink.to_json_str(x: EditLobbyChannelLink) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Embed {
+pub struct Embed {
     @std.Json(omit_empty) pub type: Option<EmbedType> = .None,
     @std.Json(omit_empty) pub url: str = "",
     @std.Json(omit_empty) pub title: str = "",
@@ -950,7 +950,7 @@ pub struct bloodcord.Embed {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.EmbedAudio {
+pub struct EmbedAudio {
     @std.Json(omit_empty) pub url: str = "",
     @std.Json(omit_empty) pub proxy_url: str = "",
     @std.Json(omit_empty) pub content_type: str = "",
@@ -958,7 +958,7 @@ pub struct bloodcord.EmbedAudio {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.EmbedAuthor {
+pub struct EmbedAuthor {
     @std.Json(omit_empty) pub name: str = "",
     @std.Json(omit_empty) pub url: str = "",
     @std.Json(omit_empty) pub icon_url: str = "",
@@ -966,21 +966,21 @@ pub struct bloodcord.EmbedAuthor {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.EmbedField {
+pub struct EmbedField {
     pub name: str,
     pub value: str,
     @std.Json(omit_empty) pub inline: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.EmbedFooter {
+pub struct EmbedFooter {
     @std.Json(omit_empty) pub text: str = "",
     @std.Json(omit_empty) pub icon_url: str = "",
     @std.Json(omit_empty) pub proxy_icon_url: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.EmbedImage {
+pub struct EmbedImage {
     @std.Json(omit_empty) pub url: str = "",
     @std.Json(omit_empty) pub proxy_url: str = "",
     @std.Json(omit_empty) pub width: Option<i64> = .None,
@@ -994,13 +994,13 @@ pub struct bloodcord.EmbedImage {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.EmbedProvider {
+pub struct EmbedProvider {
     @std.Json(omit_empty) pub name: str = "",
     @std.Json(omit_empty) pub url: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.EmbedVideo {
+pub struct EmbedVideo {
     @std.Json(omit_empty) pub url: str = "",
     @std.Json(omit_empty) pub proxy_url: str = "",
     @std.Json(omit_empty) pub width: Option<i64> = .None,
@@ -1014,7 +1014,7 @@ pub struct bloodcord.EmbedVideo {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.EmbeddedActivityInstance {
+pub struct EmbeddedActivityInstance {
     pub application_id: ApplicationId,
     pub instance_id: str,
     pub launch_id: str,
@@ -1023,7 +1023,7 @@ pub struct bloodcord.EmbeddedActivityInstance {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Emoji {
+pub struct Emoji {
     pub id: EmojiId,
     pub name: str,
     @std.Json(omit_empty) pub user: Option<User> = .None,
@@ -1035,7 +1035,7 @@ pub struct bloodcord.Emoji {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Entitlement {
+pub struct Entitlement {
     pub id: EntitlementId,
     pub sku_id: SkuId,
     pub application_id: ApplicationId,
@@ -1053,14 +1053,14 @@ pub struct bloodcord.Entitlement {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.EntitlementCreate {
+pub struct EntitlementCreate {
     pub sku_id: SkuId,
     pub owner_id: UserId,
     pub owner_type: EntitlementOwnerType,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.FileComponent {
+pub struct FileComponent {
     pub type: ComponentType = .File,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub file: UnfurledMedia,
@@ -1070,7 +1070,7 @@ pub struct bloodcord.FileComponent {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.FileUpload {
+pub struct FileUpload {
     pub type: ComponentType = .FileUpload,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -1081,12 +1081,12 @@ pub struct bloodcord.FileUpload {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.FollowChannel {
+pub struct FollowChannel {
     pub webhook_channel_id: ChannelId,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.FormField {
+pub struct FormField {
     pub field_type: GuildMemberVerificationFormFieldType,
     @std.Json(omit_empty) pub label: Option<str> = .None,
     @std.Json(omit_empty) pub description: Option<str> = .None,
@@ -1098,7 +1098,7 @@ pub struct bloodcord.FormField {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ForumTag {
+pub struct ForumTag {
     @std.Json(omit_empty) pub id: Option<ForumTagId> = .None,
     pub name: str,
     @std.Json(omit_empty) pub moderated: Option<bool> = .None,
@@ -1107,35 +1107,35 @@ pub struct bloodcord.ForumTag {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GatewayBot {
+pub struct GatewayBot {
     pub url: str,
     pub session_start_limit: SessionStartLimit,
     pub shards: i64,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GatewayUrl {
+pub struct GatewayUrl {
     pub url: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubAuthor {
+pub struct GithubAuthor {
     @std.Json(omit_empty) pub username: str = "",
     pub name: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubCheckApp {
+pub struct GithubCheckApp {
     pub name: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubCheckPull {
+pub struct GithubCheckPull {
     pub number: i64,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubCheckRun {
+pub struct GithubCheckRun {
     @std.Json(omit_empty) pub conclusion: str = "",
     pub name: str,
     pub html_url: str,
@@ -1146,13 +1146,13 @@ pub struct bloodcord.GithubCheckRun {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubCheckRunOutput {
+pub struct GithubCheckRunOutput {
     @std.Json(omit_empty) pub title: str = "",
     @std.Json(omit_empty) pub summary: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubCheckSuite {
+pub struct GithubCheckSuite {
     @std.Json(omit_empty) pub conclusion: str = "",
     @std.Json(omit_empty) pub head_branch: str = "",
     pub head_sha: str,
@@ -1161,7 +1161,7 @@ pub struct bloodcord.GithubCheckSuite {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubComment {
+pub struct GithubComment {
     pub id: i64,
     pub html_url: str,
     pub user: GithubUser,
@@ -1170,7 +1170,7 @@ pub struct bloodcord.GithubComment {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubCommit {
+pub struct GithubCommit {
     pub id: str,
     pub url: str,
     pub message: str,
@@ -1178,7 +1178,7 @@ pub struct bloodcord.GithubCommit {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubDiscussion {
+pub struct GithubDiscussion {
     pub title: str,
     pub number: i64,
     pub html_url: str,
@@ -1188,7 +1188,7 @@ pub struct bloodcord.GithubDiscussion {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubIssue {
+pub struct GithubIssue {
     pub id: i64,
     pub number: i64,
     pub html_url: str,
@@ -1199,7 +1199,7 @@ pub struct bloodcord.GithubIssue {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubRelease {
+pub struct GithubRelease {
     pub id: i64,
     pub tag_name: str,
     pub html_url: str,
@@ -1207,7 +1207,7 @@ pub struct bloodcord.GithubRelease {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubRepository {
+pub struct GithubRepository {
     pub id: i64,
     pub html_url: str,
     pub name: str,
@@ -1215,7 +1215,7 @@ pub struct bloodcord.GithubRepository {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubReview {
+pub struct GithubReview {
     pub user: GithubUser,
     @std.Json(omit_empty) pub body: str = "",
     pub html_url: str,
@@ -1223,7 +1223,7 @@ pub struct bloodcord.GithubReview {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubUser {
+pub struct GithubUser {
     pub id: i64,
     pub login: str,
     pub html_url: str,
@@ -1231,7 +1231,7 @@ pub struct bloodcord.GithubUser {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GithubWebhook {
+pub struct GithubWebhook {
     @std.Json(omit_empty) pub action: str = "",
     @std.Json(omit_empty) pub ref: str = "",
     @std.Json(omit_empty) pub ref_type: str = "",
@@ -1255,7 +1255,7 @@ pub struct bloodcord.GithubWebhook {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Guild {
+pub struct Guild {
     pub id: GuildId,
     pub name: str,
     pub icon: Option<str>,
@@ -1300,7 +1300,7 @@ pub struct bloodcord.Guild {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildApplicationCommandPermissions {
+pub struct GuildApplicationCommandPermissions {
     pub id: Snowflake,
     pub application_id: ApplicationId,
     pub guild_id: GuildId,
@@ -1308,7 +1308,7 @@ pub struct bloodcord.GuildApplicationCommandPermissions {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildAuditLog {
+pub struct GuildAuditLog {
     pub audit_log_entries: Vec<AuditLogEntry>,
     pub users: Vec<User>,
     pub integrations: Vec<PartialIntegration>,
@@ -1320,13 +1320,13 @@ pub struct bloodcord.GuildAuditLog {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildBan {
+pub struct GuildBan {
     pub user: User,
     pub reason: Option<str>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildChannelCreate {
+pub struct GuildChannelCreate {
     @std.Json(omit_empty) pub type: Option<ChannelType> = .None,
     pub name: str,
     @std.Json(omit_empty) pub position: Option<i64> = .None,
@@ -1349,7 +1349,7 @@ pub struct bloodcord.GuildChannelCreate {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GuildEdit {
+pub struct GuildEdit {
     pub name: str = "",
     pub description: std.FieldPatch<str> = .Unchanged,
     pub r#region: std.FieldPatch<str> = .Unchanged,
@@ -1402,7 +1402,7 @@ pub fn GuildEdit.to_json_str(x: GuildEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildHomeSettings {
+pub struct GuildHomeSettings {
     pub guild_id: GuildId,
     pub enabled: bool,
     @std.Json(omit_empty) pub welcome_message: Option<WelcomeMessage> = .None,
@@ -1411,7 +1411,7 @@ pub struct bloodcord.GuildHomeSettings {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GuildIncidentActions {
+pub struct GuildIncidentActions {
     pub invites_disabled_until: std.FieldPatch<Timestamp> = .Unchanged,
     pub dms_disabled_until: std.FieldPatch<Timestamp> = .Unchanged,
 }
@@ -1426,13 +1426,13 @@ pub fn GuildIncidentActions.to_json_str(x: GuildIncidentActions) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildIncidentsData {
+pub struct GuildIncidentsData {
     pub invites_disabled_until: Option<Timestamp>,
     pub dms_disabled_until: Option<Timestamp>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildJoinRequest {
+pub struct GuildJoinRequest {
     pub id: GuildJoinRequestId,
     pub created_at: Timestamp,
     pub reviewed_at: Option<Timestamp>,
@@ -1446,13 +1446,13 @@ pub struct bloodcord.GuildJoinRequest {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildJoinRequestsList {
+pub struct GuildJoinRequestsList {
     @std.Json(omit_empty) pub total: Option<i64> = .None,
     @std.Json(omit_empty) pub guild_join_requests: Vec<GuildJoinRequest> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildMember {
+pub struct GuildMember {
     pub avatar: Option<str>,
     @std.Json(omit_empty) pub avatar_decoration_data: Option<UserAvatarDecoration> = .None,
     pub banner: Option<str>,
@@ -1471,7 +1471,7 @@ pub struct bloodcord.GuildMember {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildOnboarding {
+pub struct GuildOnboarding {
     pub guild_id: GuildId,
     pub prompts: Vec<OnboardingPrompt>,
     pub default_channel_ids: Vec<ChannelId>,
@@ -1480,7 +1480,7 @@ pub struct bloodcord.GuildOnboarding {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GuildOnboardingEdit {
+pub struct GuildOnboardingEdit {
     pub prompts: std.FieldPatch<Vec<OnboardingPromptEdit>> = .Unchanged,
     pub enabled: std.FieldPatch<bool> = .Unchanged,
     pub default_channel_ids: std.FieldPatch<Vec<ChannelId>> = .Unchanged,
@@ -1499,7 +1499,7 @@ pub fn GuildOnboardingEdit.to_json_str(x: GuildOnboardingEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildPreview {
+pub struct GuildPreview {
     pub id: GuildId,
     pub name: str,
     pub icon: Option<str>,
@@ -1515,18 +1515,18 @@ pub struct bloodcord.GuildPreview {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildProductPurchase {
+pub struct GuildProductPurchase {
     pub listing_id: Snowflake,
     pub product_name: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildPrune {
+pub struct GuildPrune {
     pub pruned: Option<i64>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildScheduledEvent {
+pub struct GuildScheduledEvent {
     pub id: GuildScheduledEventId,
     pub guild_id: GuildId,
     pub name: str,
@@ -1549,7 +1549,7 @@ pub struct bloodcord.GuildScheduledEvent {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildScheduledEventCreate {
+pub struct GuildScheduledEventCreate {
     pub name: str,
     @std.Json(omit_empty) pub description: str = "",
     @std.Json(omit_empty) pub image: str = "",
@@ -1563,7 +1563,7 @@ pub struct bloodcord.GuildScheduledEventCreate {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GuildScheduledEventEdit {
+pub struct GuildScheduledEventEdit {
     pub status: std.FieldPatch<GuildScheduledEventStatus> = .Unchanged,
     pub name: str = "",
     pub description: std.FieldPatch<str> = .Unchanged,
@@ -1596,12 +1596,12 @@ pub fn GuildScheduledEventEdit.to_json_str(x: GuildScheduledEventEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildScheduledEventEntityMetadata {
+pub struct GuildScheduledEventEntityMetadata {
     @std.Json(omit_empty) pub location: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildScheduledEventException {
+pub struct GuildScheduledEventException {
     pub event_id: GuildScheduledEventId,
     pub event_exception_id: GuildScheduledEventExceptionId,
     pub scheduled_start_time: Option<Timestamp>,
@@ -1610,7 +1610,7 @@ pub struct bloodcord.GuildScheduledEventException {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildScheduledEventExceptionCreate {
+pub struct GuildScheduledEventExceptionCreate {
     @std.Json(omit_empty) pub scheduled_start_time: Option<Timestamp> = .None,
     @std.Json(omit_empty) pub scheduled_end_time: Option<Timestamp> = .None,
     pub original_scheduled_start_time: Timestamp,
@@ -1618,7 +1618,7 @@ pub struct bloodcord.GuildScheduledEventExceptionCreate {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GuildScheduledEventExceptionEdit {
+pub struct GuildScheduledEventExceptionEdit {
     pub scheduled_start_time: std.FieldPatch<Timestamp> = .Unchanged,
     pub scheduled_end_time: std.FieldPatch<Timestamp> = .Unchanged,
     pub is_canceled: std.FieldPatch<bool> = .Unchanged,
@@ -1635,7 +1635,7 @@ pub fn GuildScheduledEventExceptionEdit.to_json_str(x: GuildScheduledEventExcept
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildSearchResult {
+pub struct GuildSearchResult {
     pub messages: Vec<Vec<Message>>,
     pub doing_deep_historical_index: bool,
     pub total_results: i64,
@@ -1645,7 +1645,7 @@ pub struct bloodcord.GuildSearchResult {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildTemplate {
+pub struct GuildTemplate {
     pub code: str,
     pub name: str,
     pub description: Option<str>,
@@ -1660,7 +1660,7 @@ pub struct bloodcord.GuildTemplate {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildTemplateChannel {
+pub struct GuildTemplateChannel {
     pub id: Option<i64>,
     pub type: ChannelType,
     pub name: Option<str>,
@@ -1684,7 +1684,7 @@ pub struct bloodcord.GuildTemplateChannel {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildTemplateChannelTags {
+pub struct GuildTemplateChannelTags {
     pub id: Option<i64>,
     pub name: str,
     pub emoji_id: Option<EmojiId>,
@@ -1693,7 +1693,7 @@ pub struct bloodcord.GuildTemplateChannelTags {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildTemplateRole {
+pub struct GuildTemplateRole {
     pub id: i64,
     pub name: str,
     pub permissions: Flags<Permission>,
@@ -1706,7 +1706,7 @@ pub struct bloodcord.GuildTemplateRole {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildTemplateSnapshot {
+pub struct GuildTemplateSnapshot {
     pub name: str,
     pub description: Option<str>,
     pub r#region: Option<str>,
@@ -1723,7 +1723,7 @@ pub struct bloodcord.GuildTemplateSnapshot {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildWithCounts {
+pub struct GuildWithCounts {
     pub id: GuildId,
     pub name: str,
     pub icon: Option<str>,
@@ -1770,7 +1770,7 @@ pub struct bloodcord.GuildWithCounts {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Integration {
+pub struct Integration {
     pub type: IntegrationType,
     pub name: Option<str>,
     pub account: Account,
@@ -1790,7 +1790,7 @@ pub struct bloodcord.Integration {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.IntegrationApplication {
+pub struct IntegrationApplication {
     pub id: ApplicationId,
     pub name: str,
     pub icon: Option<str>,
@@ -1805,7 +1805,7 @@ pub struct bloodcord.IntegrationApplication {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Invite {
+pub struct Invite {
     pub type: InviteType,
     pub code: str,
     @std.Json(omit_empty) pub inviter: Option<User> = .None,
@@ -1834,7 +1834,7 @@ pub struct bloodcord.Invite {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.InviteApplication {
+pub struct InviteApplication {
     pub id: ApplicationId,
     pub name: str,
     pub icon: Option<str>,
@@ -1862,7 +1862,7 @@ pub struct bloodcord.InviteApplication {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.InviteChannel {
+pub struct InviteChannel {
     pub id: ChannelId,
     pub type: ChannelType,
     pub name: Option<str>,
@@ -1872,14 +1872,14 @@ pub struct bloodcord.InviteChannel {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.InviteChannelRecipient {
+pub struct InviteChannelRecipient {
     pub id: UserId,
     pub username: str,
     pub avatar: Option<str>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.InviteCreate {
+pub struct InviteCreate {
     @std.Json(omit_empty) pub max_age: Option<i64> = .None,
     @std.Json(omit_empty) pub temporary: Option<bool> = .None,
     @std.Json(omit_empty) pub max_uses: Option<i64> = .None,
@@ -1892,7 +1892,7 @@ pub struct bloodcord.InviteCreate {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.InviteGuild {
+pub struct InviteGuild {
     pub id: GuildId,
     pub name: str,
     pub splash: Option<str>,
@@ -1908,7 +1908,7 @@ pub struct bloodcord.InviteGuild {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.InviteGuildRole {
+pub struct InviteGuildRole {
     pub id: RoleId,
     pub name: str,
     pub position: i64,
@@ -1920,7 +1920,7 @@ pub struct bloodcord.InviteGuildRole {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Label {
+pub struct Label {
     pub type: ComponentType = .Label,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub label: str,
@@ -1929,17 +1929,17 @@ pub struct bloodcord.Label {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ListApplicationEmojis {
+pub struct ListApplicationEmojis {
     pub items: Vec<Emoji>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ListGuildSoundboardSounds {
+pub struct ListGuildSoundboardSounds {
     pub items: Vec<SoundboardSound>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Lobby {
+pub struct Lobby {
     pub id: LobbyId,
     pub application_id: ApplicationId,
     pub metadata: Option<Map<str, str>>,
@@ -1950,12 +1950,12 @@ pub struct bloodcord.Lobby {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.LobbyGuildInvite {
+pub struct LobbyGuildInvite {
     pub code: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.LobbyMember {
+pub struct LobbyMember {
     pub id: UserId,
     @std.Json(omit_empty) pub metadata: Option<Map<str, str>> = .None,
     @std.Json(omit_empty) pub flags: Option<Flags<LobbyMemberFlag>> = .None,
@@ -1963,7 +1963,7 @@ pub struct bloodcord.LobbyMember {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.LobbyMessage {
+pub struct LobbyMessage {
     pub id: MessageId,
     pub type: MessageType,
     pub content: str,
@@ -1978,7 +1978,7 @@ pub struct bloodcord.LobbyMessage {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.LobbyMessageCreate {
+pub struct LobbyMessageCreate {
     @std.Json(omit_empty) pub content: str = "",
     @std.Json(omit_empty) pub embeds: Vec<Embed> = [],
     @std.Json(omit_empty) pub allowed_mentions: Option<AllowedMentions> = .None,
@@ -1995,21 +1995,21 @@ pub struct bloodcord.LobbyMessageCreate {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MediaGallery {
+pub struct MediaGallery {
     pub type: ComponentType = .MediaGallery,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub items: Vec<MediaGalleryItem>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MediaGalleryItem {
+pub struct MediaGalleryItem {
     pub media: UnfurledMedia,
     @std.Json(omit_empty) pub description: Option<str> = .None,
     @std.Json(omit_empty) pub spoiler: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MentionableSelect {
+pub struct MentionableSelect {
     pub type: ComponentType = .MentionableSelect,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -2022,7 +2022,7 @@ pub struct bloodcord.MentionableSelect {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MenuActionItem {
+pub struct MenuActionItem {
     pub type: ComponentType = .MenuActionItem,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub label: str,
@@ -2035,7 +2035,7 @@ pub struct bloodcord.MenuActionItem {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Message {
+pub struct Message {
     pub type: MessageType,
     pub content: str,
     pub mentions: Vec<User>,
@@ -2084,19 +2084,19 @@ pub struct bloodcord.Message {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageActivity {
+pub struct MessageActivity {
     pub type: ActivityActionType,
     @std.Json(omit_empty) pub party_id: Option<str> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageCall {
+pub struct MessageCall {
     @std.Json(omit_empty) pub ended_timestamp: Option<Timestamp> = .None,
     pub participants: Vec<UserId>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageCreate {
+pub struct MessageCreate {
     @std.Json(omit_empty) pub content: str = "",
     @std.Json(omit_empty) pub embeds: Vec<Embed> = [],
     @std.Json(omit_empty) pub allowed_mentions: Option<AllowedMentions> = .None,
@@ -2113,7 +2113,7 @@ pub struct bloodcord.MessageCreate {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.MessageEdit {
+pub struct MessageEdit {
     pub content: std.FieldPatch<str> = .Unchanged,
     pub embeds: std.FieldPatch<Vec<Embed>> = .Unchanged,
     pub flags: std.FieldPatch<Flags<MessageFlag>> = .Unchanged,
@@ -2140,7 +2140,7 @@ pub fn MessageEdit.to_json_str(x: MessageEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageInteraction {
+pub struct MessageInteraction {
     pub id: InteractionId,
     pub type: InteractionType,
     pub name: str,
@@ -2149,7 +2149,7 @@ pub struct bloodcord.MessageInteraction {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageInteractionMetadata {
+pub struct MessageInteractionMetadata {
     pub id: InteractionId,
     pub type: InteractionType,
     @std.Json(omit_empty) pub user: Option<User> = .None,
@@ -2162,12 +2162,12 @@ pub struct bloodcord.MessageInteractionMetadata {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageLobbyMember {
+pub struct MessageLobbyMember {
     pub additional_name: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageMentionChannel {
+pub struct MessageMentionChannel {
     pub id: ChannelId,
     pub name: str,
     pub type: ChannelType,
@@ -2175,7 +2175,7 @@ pub struct bloodcord.MessageMentionChannel {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageReaction {
+pub struct MessageReaction {
     pub emoji: PartialEmoji,
     pub count: i64,
     pub count_details: MessageReactionCountDetails,
@@ -2185,13 +2185,13 @@ pub struct bloodcord.MessageReaction {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageReactionCountDetails {
+pub struct MessageReactionCountDetails {
     pub burst: i64,
     pub normal: i64,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageReference {
+pub struct MessageReference {
     @std.Json(omit_empty) pub type: Option<MessageReferenceType> = .None,
     @std.Json(omit_empty) pub channel_id: Option<ChannelId> = .None,
     @std.Json(omit_empty) pub message_id: Option<MessageId> = .None,
@@ -2200,7 +2200,7 @@ pub struct bloodcord.MessageReference {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageRoleSubscriptionData {
+pub struct MessageRoleSubscriptionData {
     pub role_subscription_listing_id: Snowflake,
     pub tier_name: str,
     pub total_months_subscribed: i64,
@@ -2208,12 +2208,12 @@ pub struct bloodcord.MessageRoleSubscriptionData {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MessageSnapshot {
+pub struct MessageSnapshot {
     pub message: MinimalContentMessage,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MinimalContentMessage {
+pub struct MinimalContentMessage {
     pub type: MessageType,
     pub content: str,
     pub mentions: Vec<User>,
@@ -2229,14 +2229,14 @@ pub struct bloodcord.MinimalContentMessage {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Modal {
+pub struct Modal {
     pub custom_id: str,
     pub title: str,
     pub components: Vec<Component>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.MyGuild {
+pub struct MyGuild {
     pub id: GuildId,
     pub name: str,
     pub icon: Option<str>,
@@ -2249,7 +2249,7 @@ pub struct bloodcord.MyGuild {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.NewMemberAction {
+pub struct NewMemberAction {
     pub channel_id: ChannelId,
     pub action_type: NewMemberActionType,
     pub title: str,
@@ -2259,7 +2259,7 @@ pub struct bloodcord.NewMemberAction {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.OAuth2GetAuthorization {
+pub struct OAuth2GetAuthorization {
     pub application: Application,
     pub expires: Timestamp,
     pub scopes: Vec<OAuth2Scope>,
@@ -2267,12 +2267,12 @@ pub struct bloodcord.OAuth2GetAuthorization {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.OAuth2GetKeys {
+pub struct OAuth2GetKeys {
     pub keys: Vec<OAuth2Key>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.OAuth2GetOpenIDConnectUserInfo {
+pub struct OAuth2GetOpenIDConnectUserInfo {
     pub sub: str,
     @std.Json(omit_empty) pub email: Option<str> = .None,
     @std.Json(omit_empty) pub email_verified: Option<bool> = .None,
@@ -2283,7 +2283,7 @@ pub struct bloodcord.OAuth2GetOpenIDConnectUserInfo {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.OAuth2Key {
+pub struct OAuth2Key {
     pub kty: str,
     pub use: str,
     pub kid: str,
@@ -2293,7 +2293,7 @@ pub struct bloodcord.OAuth2Key {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.OnboardingPrompt {
+pub struct OnboardingPrompt {
     pub id: OnboardingPromptId,
     pub title: str,
     pub options: Vec<OnboardingPromptOption>,
@@ -2304,7 +2304,7 @@ pub struct bloodcord.OnboardingPrompt {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.OnboardingPromptEdit {
+pub struct OnboardingPromptEdit {
     pub title: str,
     pub options: Vec<OnboardingPromptOptionEdit>,
     @std.Json(omit_empty) pub single_select: Option<bool> = .None,
@@ -2315,7 +2315,7 @@ pub struct bloodcord.OnboardingPromptEdit {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.OnboardingPromptOption {
+pub struct OnboardingPromptOption {
     pub id: OnboardingPromptOptionId,
     pub title: str,
     pub description: str,
@@ -2325,7 +2325,7 @@ pub struct bloodcord.OnboardingPromptOption {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.OnboardingPromptOptionEdit {
+pub struct OnboardingPromptOptionEdit {
     @std.Json(omit_empty) pub id: Option<OnboardingPromptOptionId> = .None,
     pub title: str,
     @std.Json(omit_empty) pub description: str = "",
@@ -2337,20 +2337,20 @@ pub struct bloodcord.OnboardingPromptOptionEdit {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.OverflowMenu {
+pub struct OverflowMenu {
     pub type: ComponentType = .OverflowMenu,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub groups: Vec<OverflowMenuGroup>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.OverflowMenuGroup {
+pub struct OverflowMenuGroup {
     @std.Json(omit_empty) pub label: str = "",
     pub components: Vec<Component>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PartialApplication {
+pub struct PartialApplication {
     pub id: ApplicationId,
     pub name: str,
     pub icon: Option<str>,
@@ -2365,14 +2365,14 @@ pub struct bloodcord.PartialApplication {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PartialEmoji {
+pub struct PartialEmoji {
     @std.Json(omit_empty) pub id: Option<EmojiId> = .None,
     @std.Json(omit_empty) pub name: Option<str> = .None,
     @std.Json(omit_empty) pub animated: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PartialIntegration {
+pub struct PartialIntegration {
     pub id: IntegrationId,
     pub type: IntegrationType,
     pub name: Option<str>,
@@ -2381,7 +2381,7 @@ pub struct bloodcord.PartialIntegration {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PartnerSdkToken {
+pub struct PartnerSdkToken {
     pub client_id: ApplicationId,
     @std.Json(omit_empty) pub client_secret: str = "",
     pub external_auth_token: str,
@@ -2389,7 +2389,7 @@ pub struct bloodcord.PartnerSdkToken {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PartnerSdkUnmergeProvisionalAccount {
+pub struct PartnerSdkUnmergeProvisionalAccount {
     pub client_id: ApplicationId,
     @std.Json(omit_empty) pub client_secret: str = "",
     pub external_auth_token: str,
@@ -2397,7 +2397,7 @@ pub struct bloodcord.PartnerSdkUnmergeProvisionalAccount {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PermissionOverwrite {
+pub struct PermissionOverwrite {
     pub id: Snowflake,
     @std.Json(omit_empty) pub type: Option<PermissionOverwriteType> = .None,
     pub allow: Flags<Permission> = Flags<Permission> {},
@@ -2405,24 +2405,24 @@ pub struct bloodcord.PermissionOverwrite {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Permissions {
+pub struct Permissions {
     pub permissions: Flags<Permission>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PinnedMessage {
+pub struct PinnedMessage {
     pub pinned_at: Timestamp,
     pub message: Message,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PinnedMessages {
+pub struct PinnedMessages {
     pub items: Vec<PinnedMessage>,
     pub has_more: bool,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Poll {
+pub struct Poll {
     pub question: PollMedia,
     pub answers: Vec<PollAnswer>,
     @std.Json(omit_empty) pub expiry: Option<Timestamp> = .None,
@@ -2432,18 +2432,18 @@ pub struct bloodcord.Poll {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PollAnswer {
+pub struct PollAnswer {
     @std.Json(omit_empty) pub answer_id: Option<i64> = .None,
     pub poll_media: PollMedia,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PollAnswerDetails {
+pub struct PollAnswerDetails {
     pub users: Vec<User>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PollCreate {
+pub struct PollCreate {
     pub question: PollMedia,
     pub answers: Vec<PollAnswer>,
     @std.Json(omit_empty) pub allow_multiselect: Option<bool> = .None,
@@ -2452,26 +2452,26 @@ pub struct bloodcord.PollCreate {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PollMedia {
+pub struct PollMedia {
     @std.Json(omit_empty) pub text: str = "",
     @std.Json(omit_empty) pub emoji: Option<PartialEmoji> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PollResults {
+pub struct PollResults {
     pub answer_counts: Vec<PollResultsEntry>,
     pub is_finalized: bool,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PollResultsEntry {
+pub struct PollResultsEntry {
     pub id: i64,
     pub count: i64,
     pub me_voted: bool,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PrimaryProfileData {
+pub struct PrimaryProfileData {
     @std.Json(omit_empty) pub season: str = "",
     @std.Json(omit_empty) pub rank_name: str = "",
     @std.Json(omit_empty) pub rank_image: Option<ProfileMedia> = .None,
@@ -2493,25 +2493,25 @@ pub struct bloodcord.PrimaryProfileData {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PrivateChannelCreate {
+pub struct PrivateChannelCreate {
     @std.Json(omit_empty) pub recipient_id: Option<UserId> = .None,
     @std.Json(omit_empty) pub access_tokens: Vec<str> = [],
     @std.Json(omit_empty) pub nicks: Map<str, Option<str>> = Map.new<str, Option<str>>(),
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ProfileData {
+pub struct ProfileData {
     @std.Json(omit_empty) pub primary: Option<PrimaryProfileData> = .None,
     @std.Json(omit_empty) pub dynamic: Vec<DynamicProfileField> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ProfileMedia {
+pub struct ProfileMedia {
     pub url: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ProvisionalToken {
+pub struct ProvisionalToken {
     pub token_type: str,
     pub access_token: str,
     pub expires_in: i64,
@@ -2523,20 +2523,20 @@ pub struct bloodcord.ProvisionalToken {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PruneGuild {
+pub struct PruneGuild {
     @std.Json(omit_empty) pub days: Option<i64> = .None,
     @std.Json(omit_empty) pub compute_prune_count: Option<bool> = .None,
     @std.Json(omit_empty) pub include_roles: Vec<RoleId> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PurchaseNotification {
+pub struct PurchaseNotification {
     pub type: PurchaseType,
     @std.Json(omit_empty) pub guild_product_purchase: Option<GuildProductPurchase> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.RadioGroup {
+pub struct RadioGroup {
     pub type: ComponentType = .RadioGroup,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -2545,7 +2545,7 @@ pub struct bloodcord.RadioGroup {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.RadioGroupOption {
+pub struct RadioGroupOption {
     pub label: str,
     pub value: str,
     @std.Json(omit_empty) pub description: str = "",
@@ -2553,7 +2553,7 @@ pub struct bloodcord.RadioGroupOption {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.RecurrenceRule {
+pub struct RecurrenceRule {
     pub start: Timestamp,
     @std.Json(omit_empty) pub end: Option<Timestamp> = .None,
     pub frequency: RecurrenceRuleFrequency,
@@ -2567,13 +2567,13 @@ pub struct bloodcord.RecurrenceRule {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.RecurrenceRuleNWeekday {
+pub struct RecurrenceRuleNWeekday {
     pub n: i64,
     pub day: RecurrenceRuleWeekday,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ResolvedObjects {
+pub struct ResolvedObjects {
     @std.Json(omit_empty) pub users: Option<Map<str, User>> = .None,
     @std.Json(omit_empty) pub members: Option<Map<str, BasicGuildMember>> = .None,
     @std.Json(omit_empty) pub channels: Option<Map<str, Channel>> = .None,
@@ -2581,7 +2581,7 @@ pub struct bloodcord.ResolvedObjects {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ResourceChannel {
+pub struct ResourceChannel {
     pub channel_id: ChannelId,
     pub title: str,
     @std.Json(omit_empty) pub emoji: Option<PartialEmoji> = .None,
@@ -2590,7 +2590,7 @@ pub struct bloodcord.ResourceChannel {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Role {
+pub struct Role {
     pub id: RoleId,
     pub name: str,
     pub permissions: Flags<Permission>,
@@ -2607,14 +2607,14 @@ pub struct bloodcord.Role {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.RoleColors {
+pub struct RoleColors {
     @std.Json(omit_empty) pub primary_color: Option<i64> = .None,
     @std.Json(omit_empty) pub secondary_color: Option<i64> = .None,
     @std.Json(omit_empty) pub tertiary_color: Option<i64> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.RoleCreate {
+pub struct RoleCreate {
     @std.Json(omit_empty) pub name: str = "",
     @std.Json(omit_empty) pub permissions: Option<Flags<Permission>> = .None,
     @std.Json(omit_empty) pub color: Option<i64> = .None,
@@ -2626,7 +2626,7 @@ pub struct bloodcord.RoleCreate {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.RoleEdit {
+pub struct RoleEdit {
     pub name: std.FieldPatch<str> = .Unchanged,
     pub permissions: std.FieldPatch<Flags<Permission>> = .Unchanged,
     pub color: std.FieldPatch<i64> = .Unchanged,
@@ -2653,7 +2653,7 @@ pub fn RoleEdit.to_json_str(x: RoleEdit) -> str {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.RolePosition {
+pub struct RolePosition {
     pub id: std.FieldPatch<RoleId> = .Unchanged,
     pub position: std.FieldPatch<i64> = .Unchanged,
 }
@@ -2668,7 +2668,7 @@ pub fn RolePosition.to_json_str(x: RolePosition) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.RoleSelect {
+pub struct RoleSelect {
     pub type: ComponentType = .RoleSelect,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -2681,7 +2681,7 @@ pub struct bloodcord.RoleSelect {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.RoleTags {
+pub struct RoleTags {
     pub premium_subscriber: NullFlag = NullFlag { is_set: false },
     @std.Json(omit_empty) pub bot_id: Option<ApplicationId> = .None,
     @std.Json(omit_empty) pub integration_id: Option<IntegrationId> = .None,
@@ -2691,7 +2691,7 @@ pub struct bloodcord.RoleTags {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ScheduledEventUser {
+pub struct ScheduledEventUser {
     pub guild_scheduled_event_id: GuildScheduledEventId,
     @std.Json(omit_empty) pub guild_scheduled_event_exception_id: Option<GuildScheduledEventExceptionId> = .None,
     pub user_id: UserId,
@@ -2701,13 +2701,13 @@ pub struct bloodcord.ScheduledEventUser {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ScheduledEventUserCount {
+pub struct ScheduledEventUserCount {
     pub guild_scheduled_event_count: i64,
     pub guild_scheduled_event_exception_counts: Map<str, i64>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Section {
+pub struct Section {
     pub type: ComponentType = .Section,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub components: Vec<Component>,
@@ -2715,13 +2715,13 @@ pub struct bloodcord.Section {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SelectDefaultValue {
+pub struct SelectDefaultValue {
     pub type: SelectDefaultValueType,
     pub id: Snowflake,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SelectOption {
+pub struct SelectOption {
     pub label: str,
     pub value: str,
     @std.Json(omit_empty) pub description: str = "",
@@ -2730,7 +2730,7 @@ pub struct bloodcord.SelectOption {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Separator {
+pub struct Separator {
     pub type: ComponentType = .Separator,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     @std.Json(omit_empty) pub spacing: Option<SeparatorSpacing> = .None,
@@ -2738,7 +2738,7 @@ pub struct bloodcord.Separator {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SessionStartLimit {
+pub struct SessionStartLimit {
     pub max_concurrency: i64,
     pub remaining: i64,
     pub reset_after: i64,
@@ -2746,14 +2746,14 @@ pub struct bloodcord.SessionStartLimit {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SetChannelPermissionOverwrite {
+pub struct SetChannelPermissionOverwrite {
     @std.Json(omit_empty) pub type: Option<PermissionOverwriteType> = .None,
     @std.Json(omit_empty) pub allow: Option<Flags<Permission>> = .None,
     @std.Json(omit_empty) pub deny: Option<Flags<Permission>> = .None,
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.SetGuildApplicationCommandPermissions {
+pub struct SetGuildApplicationCommandPermissions {
     pub permissions: std.FieldPatch<Vec<ApplicationCommandPermission>> = .Unchanged,
 }
 
@@ -2766,7 +2766,7 @@ pub fn SetGuildApplicationCommandPermissions.to_json_str(x: SetGuildApplicationC
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Sku {
+pub struct Sku {
     pub id: SkuId,
     pub type: SkuType,
     pub application_id: ApplicationId,
@@ -2776,14 +2776,14 @@ pub struct bloodcord.Sku {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SkuPurchaseEligibility {
+pub struct SkuPurchaseEligibility {
     pub eligible: bool,
     @std.Json(omit_empty) pub ineligible_reason: Option<SKUIneligibilityReason> = .None,
     @std.Json(omit_empty) pub ineligible_reason_description: str = "",
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SlackWebhook {
+pub struct SlackWebhook {
     @std.Json(omit_empty) pub text: str = "",
     @std.Json(omit_empty) pub username: str = "",
     @std.Json(omit_empty) pub icon_url: str = "",
@@ -2791,7 +2791,7 @@ pub struct bloodcord.SlackWebhook {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SoundboardSound {
+pub struct SoundboardSound {
     pub name: str,
     pub sound_id: SoundboardSoundId,
     pub volume: f64,
@@ -2803,7 +2803,7 @@ pub struct bloodcord.SoundboardSound {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SoundboardSoundCreate {
+pub struct SoundboardSoundCreate {
     pub name: str,
     @std.Json(omit_empty) pub volume: Option<f64> = .None,
     @std.Json(omit_empty) pub emoji_id: Option<EmojiId> = .None,
@@ -2812,7 +2812,7 @@ pub struct bloodcord.SoundboardSoundCreate {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.SoundboardSoundEdit {
+pub struct SoundboardSoundEdit {
     pub name: str = "",
     pub volume: std.FieldPatch<f64> = .Unchanged,
     pub emoji_id: std.FieldPatch<EmojiId> = .Unchanged,
@@ -2831,13 +2831,13 @@ pub fn SoundboardSoundEdit.to_json_str(x: SoundboardSoundEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SoundboardSoundSend {
+pub struct SoundboardSoundSend {
     pub sound_id: SoundboardSoundId,
     @std.Json(omit_empty) pub source_guild_id: Option<GuildId> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.StageInstance {
+pub struct StageInstance {
     pub guild_id: GuildId,
     pub channel_id: ChannelId,
     pub topic: str,
@@ -2848,7 +2848,7 @@ pub struct bloodcord.StageInstance {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Sticker {
+pub struct Sticker {
     pub id: StickerId,
     pub name: str,
     pub tags: str,
@@ -2863,14 +2863,14 @@ pub struct bloodcord.Sticker {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.StickerItem {
+pub struct StickerItem {
     pub id: StickerId,
     pub name: str,
     pub format_type: StickerFormatType,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.StickerPack {
+pub struct StickerPack {
     pub id: StickerPackId,
     pub sku_id: SkuId,
     pub name: str,
@@ -2881,12 +2881,12 @@ pub struct bloodcord.StickerPack {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.StickerPackCollection {
+pub struct StickerPackCollection {
     pub sticker_packs: Vec<StickerPack>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.StringSelect {
+pub struct StringSelect {
     pub type: ComponentType = .StringSelect,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -2899,7 +2899,7 @@ pub struct bloodcord.StringSelect {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Subscription {
+pub struct Subscription {
     pub id: SubscriptionId,
     pub user_id: UserId,
     pub sku_ids: Vec<SkuId>,
@@ -2913,7 +2913,7 @@ pub struct bloodcord.Subscription {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.TargetUsersJobStatus {
+pub struct TargetUsersJobStatus {
     pub status: TargetUsersJobState,
     pub total_users: i64,
     pub processed_users: i64,
@@ -2923,7 +2923,7 @@ pub struct bloodcord.TargetUsersJobStatus {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Team {
+pub struct Team {
     pub id: TeamId,
     pub icon: Option<str>,
     pub name: str,
@@ -2932,7 +2932,7 @@ pub struct bloodcord.Team {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.TeamMember {
+pub struct TeamMember {
     pub user: User,
     pub team_id: TeamId,
     pub membership_state: TeamMembershipState,
@@ -2941,14 +2941,14 @@ pub struct bloodcord.TeamMember {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.TextDisplay {
+pub struct TextDisplay {
     pub type: ComponentType = .TextDisplay,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub content: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.TextInput {
+pub struct TextInput {
     pub type: ComponentType = .TextInput,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -2962,7 +2962,7 @@ pub struct bloodcord.TextInput {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ThreadCreate {
+pub struct ThreadCreate {
     pub name: str,
     @std.Json(omit_empty) pub auto_archive_duration: Option<ThreadAutoArchiveDuration> = .None,
     @std.Json(omit_empty) pub rate_limit_per_user: Option<i64> = .None,
@@ -2973,14 +2973,14 @@ pub struct bloodcord.ThreadCreate {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ThreadFromMessageCreate {
+pub struct ThreadFromMessageCreate {
     pub name: str,
     @std.Json(omit_empty) pub auto_archive_duration: Option<ThreadAutoArchiveDuration> = .None,
     @std.Json(omit_empty) pub rate_limit_per_user: Option<i64> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ThreadMember {
+pub struct ThreadMember {
     @std.Json(omit_empty) pub id: Option<ChannelId> = .None,
     @std.Json(omit_empty) pub user_id: Option<UserId> = .None,
     pub join_timestamp: Timestamp,
@@ -2990,7 +2990,7 @@ pub struct bloodcord.ThreadMember {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ThreadMetadata {
+pub struct ThreadMetadata {
     pub archived: bool,
     pub archive_timestamp: Option<Timestamp>,
     pub auto_archive_duration: ThreadAutoArchiveDuration,
@@ -3000,7 +3000,7 @@ pub struct bloodcord.ThreadMetadata {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ThreadSearchResult {
+pub struct ThreadSearchResult {
     pub threads: Vec<Channel>,
     pub members: Vec<ThreadMember>,
     pub has_more: bool,
@@ -3009,7 +3009,7 @@ pub struct bloodcord.ThreadSearchResult {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Threads {
+pub struct Threads {
     pub threads: Vec<Channel>,
     pub members: Vec<ThreadMember>,
     pub has_more: bool,
@@ -3017,7 +3017,7 @@ pub struct bloodcord.Threads {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Thumbnail {
+pub struct Thumbnail {
     pub type: ComponentType = .Thumbnail,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub media: UnfurledMedia,
@@ -3027,15 +3027,15 @@ pub struct bloodcord.Thumbnail {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.TypingIndicator {
+pub struct TypingIndicator {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.UnbanUserFromGuild {
+pub struct UnbanUserFromGuild {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.UnfurledMedia {
+pub struct UnfurledMedia {
     @std.Json(omit_empty) pub id: Option<AttachmentId> = .None,
     pub url: str,
     @std.Json(omit_empty) pub proxy_url: str = "",
@@ -3050,7 +3050,7 @@ pub struct bloodcord.UnfurledMedia {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateApplicationEmoji {
+pub struct UpdateApplicationEmoji {
     pub name: str = "",
 }
 
@@ -3063,7 +3063,7 @@ pub fn UpdateApplicationEmoji.to_json_str(x: UpdateApplicationEmoji) -> str {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateApplicationIdentityProfile {
+pub struct UpdateApplicationIdentityProfile {
     pub username: str = "",
     pub data: Option<ProfileData> = .None,
 }
@@ -3078,14 +3078,14 @@ pub fn UpdateApplicationIdentityProfile.to_json_str(x: UpdateApplicationIdentity
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.UpdateApplicationUserRoleConnection {
+pub struct UpdateApplicationUserRoleConnection {
     @std.Json(omit_empty) pub platform_name: str = "",
     @std.Json(omit_empty) pub platform_username: str = "",
     @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateGuildEmoji {
+pub struct UpdateGuildEmoji {
     pub name: str = "",
     pub roles: std.FieldPatch<Vec<RoleId>> = .Unchanged,
 }
@@ -3100,7 +3100,7 @@ pub fn UpdateGuildEmoji.to_json_str(x: UpdateGuildEmoji) -> str {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateGuildMember {
+pub struct UpdateGuildMember {
     pub nick: std.FieldPatch<str> = .Unchanged,
     pub roles: std.FieldPatch<Vec<RoleId>> = .Unchanged,
     pub mute: std.FieldPatch<bool> = .Unchanged,
@@ -3125,7 +3125,7 @@ pub fn UpdateGuildMember.to_json_str(x: UpdateGuildMember) -> str {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateGuildSticker {
+pub struct UpdateGuildSticker {
     pub name: str = "",
     pub tags: str = "",
     pub description: std.FieldPatch<str> = .Unchanged,
@@ -3142,7 +3142,7 @@ pub fn UpdateGuildSticker.to_json_str(x: UpdateGuildSticker) -> str {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateGuildTemplate {
+pub struct UpdateGuildTemplate {
     pub name: str = "",
     pub description: std.FieldPatch<str> = .Unchanged,
 }
@@ -3157,7 +3157,7 @@ pub fn UpdateGuildTemplate.to_json_str(x: UpdateGuildTemplate) -> str {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateGuildWidgetSettings {
+pub struct UpdateGuildWidgetSettings {
     pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
     pub enabled: std.FieldPatch<bool> = .Unchanged,
 }
@@ -3172,7 +3172,7 @@ pub fn UpdateGuildWidgetSettings.to_json_str(x: UpdateGuildWidgetSettings) -> st
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateMyGuildMember {
+pub struct UpdateMyGuildMember {
     pub nick: std.FieldPatch<str> = .Unchanged,
     pub avatar: std.FieldPatch<str> = .Unchanged,
     pub bio: std.FieldPatch<str> = .Unchanged,
@@ -3191,7 +3191,7 @@ pub fn UpdateMyGuildMember.to_json_str(x: UpdateMyGuildMember) -> str {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateStageInstance {
+pub struct UpdateStageInstance {
     pub topic: str = "",
     pub privacy_level: Option<StageInstancePrivacyLevel> = .None,
 }
@@ -3206,7 +3206,7 @@ pub fn UpdateStageInstance.to_json_str(x: UpdateStageInstance) -> str {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateVoiceChannelStatus {
+pub struct UpdateVoiceChannelStatus {
     pub status: std.FieldPatch<str> = .Unchanged,
 }
 
@@ -3219,7 +3219,7 @@ pub fn UpdateVoiceChannelStatus.to_json_str(x: UpdateVoiceChannelStatus) -> str 
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateWebhook {
+pub struct UpdateWebhook {
     pub name: str = "",
     pub avatar: std.FieldPatch<str> = .Unchanged,
     pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
@@ -3236,7 +3236,7 @@ pub fn UpdateWebhook.to_json_str(x: UpdateWebhook) -> str {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateWebhookByToken {
+pub struct UpdateWebhookByToken {
     pub name: str = "",
     pub avatar: std.FieldPatch<str> = .Unchanged,
 }
@@ -3251,7 +3251,7 @@ pub fn UpdateWebhookByToken.to_json_str(x: UpdateWebhookByToken) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.User {
+pub struct User {
     pub id: UserId,
     pub username: str,
     pub avatar: Option<str>,
@@ -3274,18 +3274,18 @@ pub struct bloodcord.User {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.UserAvatarDecoration {
+pub struct UserAvatarDecoration {
     pub asset: str,
     pub sku_id: Option<SkuId>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.UserCollectibles {
+pub struct UserCollectibles {
     pub nameplate: Option<UserNameplate>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.UserGuildOnboarding {
+pub struct UserGuildOnboarding {
     pub guild_id: GuildId,
     pub prompts: Vec<OnboardingPrompt>,
     pub default_channel_ids: Vec<ChannelId>,
@@ -3294,7 +3294,7 @@ pub struct bloodcord.UserGuildOnboarding {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.UserNameplate {
+pub struct UserNameplate {
     pub sku_id: Option<SkuId>,
     pub asset: str,
     pub label: str,
@@ -3302,7 +3302,7 @@ pub struct bloodcord.UserNameplate {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.UserPrimaryGuild {
+pub struct UserPrimaryGuild {
     pub identity_guild_id: Option<GuildId>,
     pub identity_enabled: Option<bool>,
     pub tag: Option<str>,
@@ -3310,7 +3310,7 @@ pub struct bloodcord.UserPrimaryGuild {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.UserSelect {
+pub struct UserSelect {
     pub type: ComponentType = .UserSelect,
     @std.Json(omit_empty) pub id: Option<i64> = .None,
     pub custom_id: str,
@@ -3323,20 +3323,20 @@ pub struct bloodcord.UserSelect {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.VanityURL {
+pub struct VanityURL {
     pub code: Option<str>,
     pub uses: i64,
     @std.Json(omit_empty) pub error: Option<VanityURLError> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.VanityURLError {
+pub struct VanityURLError {
     pub message: str,
     pub code: i64,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.VoiceRegion {
+pub struct VoiceRegion {
     pub id: str,
     pub name: str,
     pub custom: bool,
@@ -3345,7 +3345,7 @@ pub struct bloodcord.VoiceRegion {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.VoiceState {
+pub struct VoiceState {
     pub channel_id: Option<ChannelId>,
     pub deaf: bool,
     pub guild_id: Option<GuildId>,
@@ -3362,7 +3362,7 @@ pub struct bloodcord.VoiceState {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.VoiceStateEdit {
+pub struct VoiceStateEdit {
     pub suppress: std.FieldPatch<bool> = .Unchanged,
     pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
 }
@@ -3377,7 +3377,7 @@ pub fn VoiceStateEdit.to_json_str(x: VoiceStateEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Webhook {
+pub struct Webhook {
     pub application_id: Option<ApplicationId>,
     pub avatar: Option<str>,
     pub channel_id: Option<ChannelId>,
@@ -3393,7 +3393,7 @@ pub struct bloodcord.Webhook {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WebhookMessageCreate {
+pub struct WebhookMessageCreate {
     @std.Json(omit_empty) pub content: str = "",
     @std.Json(omit_empty) pub embeds: Vec<Embed> = [],
     @std.Json(omit_empty) pub allowed_mentions: Option<AllowedMentions> = .None,
@@ -3409,7 +3409,7 @@ pub struct bloodcord.WebhookMessageCreate {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WebhookSlackEmbed {
+pub struct WebhookSlackEmbed {
     @std.Json(omit_empty) pub title: str = "",
     @std.Json(omit_empty) pub title_link: str = "",
     @std.Json(omit_empty) pub text: str = "",
@@ -3427,39 +3427,39 @@ pub struct bloodcord.WebhookSlackEmbed {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WebhookSlackEmbedField {
+pub struct WebhookSlackEmbedField {
     @std.Json(omit_empty) pub name: str = "",
     @std.Json(omit_empty) pub value: str = "",
     @std.Json(omit_empty) pub inline: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WebhookSourceChannel {
+pub struct WebhookSourceChannel {
     pub id: ChannelId,
     pub name: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WebhookSourceGuild {
+pub struct WebhookSourceGuild {
     pub id: GuildId,
     pub icon: Option<str>,
     pub name: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WelcomeMessage {
+pub struct WelcomeMessage {
     pub author_ids: Vec<UserId>,
     pub message: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WelcomeScreen {
+pub struct WelcomeScreen {
     pub description: Option<str>,
     pub welcome_channels: Vec<WelcomeScreenChannel>,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WelcomeScreenChannel {
+pub struct WelcomeScreenChannel {
     pub channel_id: ChannelId,
     pub description: str,
     @std.Json(omit_empty) pub emoji_id: Option<EmojiId> = .None,
@@ -3467,7 +3467,7 @@ pub struct bloodcord.WelcomeScreenChannel {
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.WelcomeScreenEdit {
+pub struct WelcomeScreenEdit {
     pub description: std.FieldPatch<str> = .Unchanged,
     pub welcome_channels: std.FieldPatch<Vec<WelcomeScreenChannel>> = .Unchanged,
     pub enabled: std.FieldPatch<bool> = .Unchanged,
@@ -3484,7 +3484,7 @@ pub fn WelcomeScreenEdit.to_json_str(x: WelcomeScreenEdit) -> str {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Widget {
+pub struct Widget {
     pub id: GuildId,
     pub name: str,
     pub instant_invite: Option<str>,
@@ -3494,19 +3494,19 @@ pub struct bloodcord.Widget {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WidgetActivity {
+pub struct WidgetActivity {
     pub name: str,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WidgetChannel {
+pub struct WidgetChannel {
     pub id: ChannelId,
     pub name: str,
     pub position: i64,
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WidgetMember {
+pub struct WidgetMember {
     pub id: str,
     pub username: str,
     pub discriminator: WidgetUserDiscriminator,
@@ -3522,7 +3522,7 @@ pub struct bloodcord.WidgetMember {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.WidgetSettings {
+pub struct WidgetSettings {
     pub enabled: bool,
     pub channel_id: Option<ChannelId>,
 }

@@ -4,13 +4,13 @@ pub const LOWEST_INTEGER: i64 = -9007199254740991
 pub const HIGHEST_INTEGER: i64 = 9007199254740991
 pub const LONGEST_TEXT: i64 = 6000
 
-pub struct bloodcord.OptionInfo {
+pub struct OptionInfo {
     pub description: str,
     pub name_localizations: Vec<(Locale, str)> = [],
     pub description_localizations: Vec<(Locale, str)> = [],
 }
 
-pub struct bloodcord.TextOption {
+pub struct TextOption {
     pub description: str,
     pub name_localizations: Vec<(Locale, str)> = [],
     pub description_localizations: Vec<(Locale, str)> = [],
@@ -19,7 +19,7 @@ pub struct bloodcord.TextOption {
     pub autocomplete: bool = false,
 }
 
-pub struct bloodcord.IntegerOption {
+pub struct IntegerOption {
     pub description: str,
     pub name_localizations: Vec<(Locale, str)> = [],
     pub description_localizations: Vec<(Locale, str)> = [],
@@ -28,7 +28,7 @@ pub struct bloodcord.IntegerOption {
     pub autocomplete: bool = false,
 }
 
-pub struct bloodcord.NumberOption {
+pub struct NumberOption {
     pub description: str,
     pub name_localizations: Vec<(Locale, str)> = [],
     pub description_localizations: Vec<(Locale, str)> = [],
@@ -37,28 +37,28 @@ pub struct bloodcord.NumberOption {
     pub autocomplete: bool = false,
 }
 
-pub struct bloodcord.ChannelOption {
+pub struct ChannelOption {
     pub description: str,
     pub name_localizations: Vec<(Locale, str)> = [],
     pub description_localizations: Vec<(Locale, str)> = [],
     pub channel_types: Vec<ChannelType> = [],
 }
 
-pub struct bloodcord.AttachmentOption {
+pub struct AttachmentOption {
     pub description: str,
     pub name_localizations: Vec<(Locale, str)> = [],
     pub description_localizations: Vec<(Locale, str)> = [],
     pub file_types: Vec<str> = [],
 }
 
-pub struct bloodcord.ChoiceOption<C> {
+pub struct ChoiceOption<C> {
     pub description: str,
     pub name_localizations: Vec<(Locale, str)> = [],
     pub description_localizations: Vec<(Locale, str)> = [],
     pub choices: ChoiceList<C> = ChoiceList<C> {},
 }
 
-pub trait bloodcord.OptionDetails {
+pub trait OptionDetails {
     fn definition(x: Self, name: str, type: ApplicationCommandOptionType) -> ApplicationCommandOption;
 }
 
@@ -72,13 +72,13 @@ priv fn basic_option(name: str, type: ApplicationCommandOptionType, description:
     }
 }
 
-impl bloodcord.OptionDetails for OptionInfo {
+impl OptionDetails for OptionInfo {
     fn definition(x: Self, name: str, type: ApplicationCommandOptionType) -> ApplicationCommandOption {
         basic_option(name, type, x.description, x.name_localizations, x.description_localizations)
     }
 }
 
-impl bloodcord.OptionDetails for TextOption {
+impl OptionDetails for TextOption {
     fn definition(x: Self, name: str, type: ApplicationCommandOptionType) -> ApplicationCommandOption {
         ApplicationCommandOption {
             min_length: if x.min_length == 0 { .None } else { .Some(x.min_length) },
@@ -89,7 +89,7 @@ impl bloodcord.OptionDetails for TextOption {
     }
 }
 
-impl bloodcord.OptionDetails for IntegerOption {
+impl OptionDetails for IntegerOption {
     fn definition(x: Self, name: str, type: ApplicationCommandOptionType) -> ApplicationCommandOption {
         ApplicationCommandOption {
             min_value: if x.min_value == LOWEST_INTEGER { .None } else { .Some(.Integer(x.min_value)) },
@@ -100,7 +100,7 @@ impl bloodcord.OptionDetails for IntegerOption {
     }
 }
 
-impl bloodcord.OptionDetails for NumberOption {
+impl OptionDetails for NumberOption {
     fn definition(x: Self, name: str, type: ApplicationCommandOptionType) -> ApplicationCommandOption {
         ApplicationCommandOption {
             min_value: if x.min_value == LOWEST_INTEGER.to_f64() { .None } else { .Some(.Number(x.min_value)) },
@@ -111,7 +111,7 @@ impl bloodcord.OptionDetails for NumberOption {
     }
 }
 
-impl bloodcord.OptionDetails for ChannelOption {
+impl OptionDetails for ChannelOption {
     fn definition(x: Self, name: str, type: ApplicationCommandOptionType) -> ApplicationCommandOption {
         ApplicationCommandOption {
             channel_types: x.channel_types.clone(),
@@ -120,7 +120,7 @@ impl bloodcord.OptionDetails for ChannelOption {
     }
 }
 
-impl bloodcord.OptionDetails for AttachmentOption {
+impl OptionDetails for AttachmentOption {
     fn definition(x: Self, name: str, type: ApplicationCommandOptionType) -> ApplicationCommandOption {
         ApplicationCommandOption {
             file_types: x.file_types.clone(),
@@ -129,7 +129,7 @@ impl bloodcord.OptionDetails for AttachmentOption {
     }
 }
 
-impl<C> bloodcord.OptionDetails for ChoiceOption<C> {
+impl<C> OptionDetails for ChoiceOption<C> {
     fn definition(x: Self, name: str, type: ApplicationCommandOptionType) -> ApplicationCommandOption {
         ApplicationCommandOption {
             choices: [command_choice(choice) for choice in x.choices.items],
@@ -138,7 +138,7 @@ impl<C> bloodcord.OptionDetails for ChoiceOption<C> {
     }
 }
 
-pub fn bloodcord.describe_option<T: OptionType, D: OptionDetails>(details: D, name: str) -> ApplicationCommandOption {
+pub fn describe_option<T: OptionType, D: OptionDetails>(details: D, name: str) -> ApplicationCommandOption {
     let option = OptionDetails.definition(details, name, OptionType.discord_type<T>())
     option.required = only_true(OptionType.required<T>())
     if option.choices.len() == 0 { option.choices = [command_choice(choice) for choice in OptionType.automatic_choices<T>()] }

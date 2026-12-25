@@ -1,7 +1,7 @@
 namespace bloodcord
 
 @derive(Eq, std.Show)
-pub enum bloodcord.BadCommand {
+pub enum BadCommand {
     UnknownCommand { name: str },
     DuplicateCommand { name: str },
     SettingsOnSubcommand { name: str },
@@ -15,7 +15,7 @@ pub enum bloodcord.BadCommand {
     outputs: ["default", "struct {T}.Details", "fn {T}.choices"],
     uses: [bloodcord.Choice, bloodcord.ChoiceInfo, bloodcord.ChoiceList, bloodcord.choice_list, bloodcord.describe_choice, bloodcord.Scalar, bloodcord.chosen_text, bloodcord.BadCommand, bloodcord.ApplicationCommandOptionType],
 )
-pub trait bloodcord.OptionType {
+pub trait OptionType {
     fn discord_type() -> ApplicationCommandOptionType;
     fn automatic_choices() -> Vec<Choice> { [] }
     fn required() -> bool { true }
@@ -23,9 +23,9 @@ pub trait bloodcord.OptionType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.Mentionable { User(User), Role(Role) }
+pub enum Mentionable { User(User), Role(Role) }
 
-pub fn bloodcord.chosen_text(data: ApplicationCommandData, name: str) -> str fails { BadCommand } {
+pub fn chosen_text(data: ApplicationCommandData, name: str) -> str fails { BadCommand } {
     OptionType.read<str>(data, name)?
 }
 
@@ -53,7 +53,7 @@ priv fn read_resolved<T: std.Clone>(data: ApplicationCommandData, name: str, typ
     value
 }
 
-impl<T: OptionType> bloodcord.OptionType for Option<T> {
+impl<T: OptionType> OptionType for Option<T> {
     fn discord_type() -> ApplicationCommandOptionType { OptionType.discord_type<T>() }
     fn automatic_choices() -> Vec<Choice> { OptionType.automatic_choices<T>() }
     fn required() -> bool { false }
@@ -63,12 +63,12 @@ impl<T: OptionType> bloodcord.OptionType for Option<T> {
     }
 }
 
-impl bloodcord.OptionType for str {
+impl OptionType for str {
     fn discord_type() -> ApplicationCommandOptionType { .String }
     fn read(data: ApplicationCommandData, name: str) -> str fails { BadCommand } { given_text(data, name, .String)? }
 }
 
-impl bloodcord.OptionType for i64 {
+impl OptionType for i64 {
     fn discord_type() -> ApplicationCommandOptionType { .Integer }
     fn read(data: ApplicationCommandData, name: str) -> i64 fails { BadCommand } {
         let .Integer(number) = given_value(data, name, .Integer)? else { fail BadCommand.WrongOptionType { name: name.clone() } }
@@ -76,7 +76,7 @@ impl bloodcord.OptionType for i64 {
     }
 }
 
-impl bloodcord.OptionType for bool {
+impl OptionType for bool {
     fn discord_type() -> ApplicationCommandOptionType { .Boolean }
     fn read(data: ApplicationCommandData, name: str) -> bool fails { BadCommand } {
         let .Boolean(chosen) = given_value(data, name, .Boolean)? else { fail BadCommand.WrongOptionType { name: name.clone() } }
@@ -84,28 +84,28 @@ impl bloodcord.OptionType for bool {
     }
 }
 
-impl bloodcord.OptionType for User {
+impl OptionType for User {
     fn discord_type() -> ApplicationCommandOptionType { .User }
     fn read(data: ApplicationCommandData, name: str) -> User fails { BadCommand } {
         read_resolved<User>(data, name, .User, data.resolved.users)?
     }
 }
 
-impl bloodcord.OptionType for Channel {
+impl OptionType for Channel {
     fn discord_type() -> ApplicationCommandOptionType { .Channel }
     fn read(data: ApplicationCommandData, name: str) -> Channel fails { BadCommand } {
         read_resolved<Channel>(data, name, .Channel, data.resolved.channels)?
     }
 }
 
-impl bloodcord.OptionType for Role {
+impl OptionType for Role {
     fn discord_type() -> ApplicationCommandOptionType { .Role }
     fn read(data: ApplicationCommandData, name: str) -> Role fails { BadCommand } {
         read_resolved<Role>(data, name, .Role, data.resolved.roles)?
     }
 }
 
-impl bloodcord.OptionType for Mentionable {
+impl OptionType for Mentionable {
     fn discord_type() -> ApplicationCommandOptionType { .Mentionable }
     fn read(data: ApplicationCommandData, name: str) -> Mentionable fails { BadCommand } {
         let id = given_text(data, name, .Mentionable)?
@@ -114,7 +114,7 @@ impl bloodcord.OptionType for Mentionable {
     }
 }
 
-impl bloodcord.OptionType for f64 {
+impl OptionType for f64 {
     fn discord_type() -> ApplicationCommandOptionType { .Number }
     fn read(data: ApplicationCommandData, name: str) -> f64 fails { BadCommand } {
         match given_value(data, name, .Number)? {
@@ -125,7 +125,7 @@ impl bloodcord.OptionType for f64 {
     }
 }
 
-impl bloodcord.OptionType for Attachment {
+impl OptionType for Attachment {
     fn discord_type() -> ApplicationCommandOptionType { .Attachment }
     fn read(data: ApplicationCommandData, name: str) -> Attachment fails { BadCommand } {
         read_resolved<Attachment>(data, name, .Attachment, data.resolved.attachments)?
