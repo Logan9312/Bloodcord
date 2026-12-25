@@ -57,10 +57,10 @@ priv fn render_flag_enum(name: str, flags: Vec<Flag>, is_text: bool) -> str {
     let text = if is_text { "    fn is_text() -> bool { true }\n" } else { "" }
     """
     @derive(Copy, Eq, std.Show)
-    pub enum bloodcord.$name {
+    pub enum $name {
     $shown}
 
-    impl bloodcord.Flag for $name {
+    impl Flag for $name {
         fn bit(x: Self) -> u64 {
             match x {
     $bits        }

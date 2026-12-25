@@ -43,14 +43,14 @@ priv fn without_unexpected_nulls<T>(json: str, read: |str| -> Result<T, std.json
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.Scalar {
+pub enum Scalar {
     Text { value: str },
     Integer { value: i64 },
     Number { value: f64 },
     Boolean { value: bool },
 }
 
-impl std.Json for bloodcord.Scalar {
+impl std.Json for Scalar {
     fn to_json(x: Self, mut out: [u8], mut at: u64) {
         match x {
             .Text(value) => std.Json.to_json(value, mut out, mut at),
@@ -79,15 +79,15 @@ impl std.Json for bloodcord.Scalar {
 priv fn continues_number(bytes: [u8], at: u64) -> bool { at < bytes.len && (bytes[at] == '.' || bytes[at] == 'e' || bytes[at] == 'E') }
 
 @derive(Eq)
-pub struct bloodcord.AnyJson { pub value: std.json.Value }
+pub struct AnyJson { pub value: std.json.Value }
 
 pub fn AnyJson.read<T: std.Json>(x: AnyJson) -> T fails { std.json.Bad } { std.json.decode<T>("$x")? }
 
-impl std.Show for bloodcord.AnyJson {
+impl std.Show for AnyJson {
     fn show(x: Self, mut s: str) { s.push(std.json.encode(x.value)) }
 }
 
-impl std.Json for bloodcord.AnyJson {
+impl std.Json for AnyJson {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.value, mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
@@ -97,9 +97,9 @@ impl std.Json for bloodcord.AnyJson {
 }
 
 @derive(Copy, Eq, std.Show)
-pub struct bloodcord.NullFlag { pub is_set: bool }
+pub struct NullFlag { pub is_set: bool }
 
-impl std.Json for bloodcord.NullFlag {
+impl std.Json for NullFlag {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { if x.is_set { std.json.put_raw_or_null(mut out, mut at, "null") } else { std.Json.to_json(false, mut out, mut at) } }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
     fn from_json_at(bytes: [u8], mut at: u64, _depth: u64) -> Self fails { std.json.Bad } {

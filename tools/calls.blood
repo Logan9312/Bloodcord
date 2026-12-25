@@ -154,7 +154,7 @@ pub fn Generator.render_call(mut g: Generator, call: Call) -> str fails { Unhand
     let query = g.render_query(call)
     let request = listed(g.request_fields(call, takes_files))
     """
-    ${query_struct}pub fn bloodcord.${call.name}($parameters)$reply needs { Rest } fails { ApiError } {
+    ${query_struct}pub fn ${call.name}($parameters)$reply needs { Rest } fails { ApiError } {
         let path = "${path_template(call)}"
     $query    $sender(Request { $request })?
     }
@@ -179,7 +179,7 @@ priv fn render_query_struct(name: str, query: Vec<QueryField>) -> str {
             else if field.kind.starts_with("Vec<") { "    pub ${field.name}: ${field.kind} = [],\n" }
             else { "    pub ${field.name}: Option<${field.kind}> = .None,\n" })
     }
-    "@derive(Eq, std.Show)\npub struct bloodcord.$name {\n$fields}\n\n"
+    "@derive(Eq, std.Show)\npub struct $name {\n$fields}\n\n"
 }
 
 pub fn Generator.call_parameters(mut g: Generator, call: Call, query_type: str, takes_files: bool) -> Vec<str> fails { Unhandled } {

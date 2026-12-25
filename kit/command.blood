@@ -1,6 +1,6 @@
 namespace bloodcord
 
-pub struct bloodcord.Command<C> {
+pub struct Command<C> {
     pub name: str,
     pub name_localizations: Vec<(Locale, str)> = [],
     pub description: str,
@@ -12,7 +12,7 @@ pub struct bloodcord.Command<C> {
     pub nsfw: bool = false,
 }
 
-pub struct bloodcord.Group {
+pub struct Group {
     pub name: str,
     pub name_localizations: Vec<(Locale, str)> = [],
     pub description: str,
@@ -23,13 +23,13 @@ pub struct bloodcord.Group {
     pub nsfw: bool = false,
 }
 
-pub struct bloodcord.OptionList<C> {
+pub struct OptionList<C> {
     pub items: Vec<ApplicationCommandOption>,
 }
 
-pub fn bloodcord.option_list<C>(items: Vec<ApplicationCommandOption>) -> OptionList<C> { OptionList<C> { items: items.clone() } }
+pub fn option_list<C>(items: Vec<ApplicationCommandOption>) -> OptionList<C> { OptionList<C> { items: items.clone() } }
 
-pub fn bloodcord.no_options() -> OptionList<()> { OptionList<()> { items: [] } }
+pub fn no_options() -> OptionList<()> { OptionList<()> { items: [] } }
 
 priv fn command_choice(choice: Choice) -> ApplicationCommandOptionChoice {
     ApplicationCommandOptionChoice { name: choice.name.clone(), name_localizations: unless_empty(choice.name_localizations), value: choice.value.clone() }

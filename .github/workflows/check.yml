@@ -13,6 +13,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - run: tools/check-names.sh
       - name: Install Blood
         run: |
           curl -fsSLO --retry 5 --output-dir "$RUNNER_TEMP" https://raw.githubusercontent.com/anomalyco/blood/0d07ddcf89721ce27cff19f8a346029fc0f28937/tools/install/install.sh

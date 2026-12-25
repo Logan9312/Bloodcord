@@ -1,7 +1,7 @@
 namespace bloodcord
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ActivityFlag {
+pub enum ActivityFlag {
     Instance,
     Join,
     Spectate,
@@ -13,7 +13,7 @@ pub enum bloodcord.ActivityFlag {
     Embedded,
 }
 
-impl bloodcord.Flag for ActivityFlag {
+impl Flag for ActivityFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .Instance => 1 << 0,
@@ -31,7 +31,7 @@ impl bloodcord.Flag for ActivityFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ApplicationFlag {
+pub enum ApplicationFlag {
     ApplicationAutoModerationRuleCreateBadge,
     GatewayPresence,
     GatewayPresenceLimited,
@@ -44,7 +44,7 @@ pub enum bloodcord.ApplicationFlag {
     ApplicationCommandBadge,
 }
 
-impl bloodcord.Flag for ApplicationFlag {
+impl Flag for ApplicationFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .ApplicationAutoModerationRuleCreateBadge => 1 << 6,
@@ -63,7 +63,7 @@ impl bloodcord.Flag for ApplicationFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.AttachmentFlag {
+pub enum AttachmentFlag {
     IsClip,
     IsThumbnail,
     IsRemix,
@@ -74,7 +74,7 @@ pub enum bloodcord.AttachmentFlag {
     ContainsSelfHarmContent,
 }
 
-impl bloodcord.Flag for AttachmentFlag {
+impl Flag for AttachmentFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .IsClip => 1 << 0,
@@ -91,7 +91,7 @@ impl bloodcord.Flag for AttachmentFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ChannelFlag {
+pub enum ChannelFlag {
     Pinned,
     RequireTag,
     HideMediaDownloadOptions,
@@ -99,7 +99,7 @@ pub enum bloodcord.ChannelFlag {
     IsSpoilerChannel,
 }
 
-impl bloodcord.Flag for ChannelFlag {
+impl Flag for ChannelFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .Pinned => 1 << 1,
@@ -113,13 +113,13 @@ impl bloodcord.Flag for ChannelFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ContentScanFlag {
+pub enum ContentScanFlag {
     IsExplicitContent,
     IsGoreContent,
     IsSelfHarmContent,
 }
 
-impl bloodcord.Flag for ContentScanFlag {
+impl Flag for ContentScanFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .IsExplicitContent => 1 << 0,
@@ -131,14 +131,14 @@ impl bloodcord.Flag for ContentScanFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.EmbedFlag {
+pub enum EmbedFlag {
     ContainsExplicitContent,
     IsContentInventoryEntry,
     ContainsGoreContent,
     ContainsSelfHarmContent,
 }
 
-impl bloodcord.Flag for EmbedFlag {
+impl Flag for EmbedFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .ContainsExplicitContent => 1 << 4,
@@ -151,11 +151,11 @@ impl bloodcord.Flag for EmbedFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.EmbedMediaFlag {
+pub enum EmbedMediaFlag {
     IsAnimated,
 }
 
-impl bloodcord.Flag for EmbedMediaFlag {
+impl Flag for EmbedMediaFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .IsAnimated => 1 << 5,
@@ -165,11 +165,11 @@ impl bloodcord.Flag for EmbedMediaFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.GuildInviteFlag {
+pub enum GuildInviteFlag {
     IsGuestInvite,
 }
 
-impl bloodcord.Flag for GuildInviteFlag {
+impl Flag for GuildInviteFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .IsGuestInvite => 1 << 0,
@@ -179,7 +179,7 @@ impl bloodcord.Flag for GuildInviteFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.GuildMemberFlag {
+pub enum GuildMemberFlag {
     DidRejoin,
     CompletedOnboarding,
     BypassesVerification,
@@ -192,7 +192,7 @@ pub enum bloodcord.GuildMemberFlag {
     AutomodQuarantinedGuildTag,
 }
 
-impl bloodcord.Flag for GuildMemberFlag {
+impl Flag for GuildMemberFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .DidRejoin => 1 << 0,
@@ -211,11 +211,11 @@ impl bloodcord.Flag for GuildMemberFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.LobbyMemberFlag {
+pub enum LobbyMemberFlag {
     CanLinkLobby,
 }
 
-impl bloodcord.Flag for LobbyMemberFlag {
+impl Flag for LobbyMemberFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .CanLinkLobby => 1 << 0,
@@ -225,7 +225,7 @@ impl bloodcord.Flag for LobbyMemberFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.MessageFlag {
+pub enum MessageFlag {
     Crossposted,
     IsCrosspost,
     SuppressEmbeds,
@@ -241,7 +241,7 @@ pub enum bloodcord.MessageFlag {
     IsComponentsV2,
 }
 
-impl bloodcord.Flag for MessageFlag {
+impl Flag for MessageFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .Crossposted => 1 << 0,
@@ -263,7 +263,7 @@ impl bloodcord.Flag for MessageFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.Permission {
+pub enum Permission {
     CreateInstantInvite,
     KickMembers,
     BanMembers,
@@ -318,7 +318,7 @@ pub enum bloodcord.Permission {
     BypassSlowmode,
 }
 
-impl bloodcord.Flag for Permission {
+impl Flag for Permission {
     fn bit(x: Self) -> u64 {
         match x {
         .CreateInstantInvite => 1 << 0,
@@ -380,11 +380,11 @@ impl bloodcord.Flag for Permission {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.RoleFlag {
+pub enum RoleFlag {
     InPrompt,
 }
 
-impl bloodcord.Flag for RoleFlag {
+impl Flag for RoleFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .InPrompt => 1 << 0,
@@ -394,13 +394,13 @@ impl bloodcord.Flag for RoleFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.SkuFlag {
+pub enum SkuFlag {
     Available,
     GuildSubscription,
     UserSubscription,
 }
 
-impl bloodcord.Flag for SkuFlag {
+impl Flag for SkuFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .Available => 1 << 2,
@@ -412,7 +412,7 @@ impl bloodcord.Flag for SkuFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.SystemChannelFlag {
+pub enum SystemChannelFlag {
     SuppressJoinNotifications,
     SuppressPremiumSubscriptions,
     SuppressGuildReminderNotifications,
@@ -421,7 +421,7 @@ pub enum bloodcord.SystemChannelFlag {
     SuppressRoleSubscriptionPurchaseNotificationReplies,
 }
 
-impl bloodcord.Flag for SystemChannelFlag {
+impl Flag for SystemChannelFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .SuppressJoinNotifications => 1 << 0,
@@ -436,11 +436,11 @@ impl bloodcord.Flag for SystemChannelFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.UnfurledMediaFlag {
+pub enum UnfurledMediaFlag {
     IsAnimated,
 }
 
-impl bloodcord.Flag for UnfurledMediaFlag {
+impl Flag for UnfurledMediaFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .IsAnimated => 1 << 0,
@@ -450,7 +450,7 @@ impl bloodcord.Flag for UnfurledMediaFlag {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.UserFlag {
+pub enum UserFlag {
     Staff,
     Partner,
     Hypesquad,
@@ -467,7 +467,7 @@ pub enum bloodcord.UserFlag {
     BotHttpInteractions,
 }
 
-impl bloodcord.Flag for UserFlag {
+impl Flag for UserFlag {
     fn bit(x: Self) -> u64 {
         match x {
         .Staff => 1 << 0,

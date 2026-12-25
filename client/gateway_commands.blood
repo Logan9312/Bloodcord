@@ -1,6 +1,6 @@
 namespace bloodcord
 
-pub enum bloodcord.GatewayCommand {
+pub enum GatewayCommand {
     UpdatePresence(PresenceEdit),
     UpdateVoiceState(GatewayVoiceState),
     RequestGuildMembers(GuildMembersRequest),
@@ -9,7 +9,7 @@ pub enum bloodcord.GatewayCommand {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PresenceEdit {
+pub struct PresenceEdit {
     pub since: Option<UnixMillis> = .None,
     pub activities: Vec<PresenceActivity> = [],
     pub status: PresenceStatus = .Online,
@@ -17,7 +17,7 @@ pub struct bloodcord.PresenceEdit {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.PresenceActivity {
+pub struct PresenceActivity {
     pub name: str,
     pub type: ActivityType = .Playing,
     @std.Json(omit_empty) pub state: str = "",
@@ -25,7 +25,7 @@ pub struct bloodcord.PresenceActivity {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GatewayVoiceState {
+pub struct GatewayVoiceState {
     pub guild_id: GuildId,
     pub channel_id: Option<ChannelId>,
     pub self_mute: bool = false,
@@ -33,7 +33,7 @@ pub struct bloodcord.GatewayVoiceState {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.GuildMembersRequest {
+pub struct GuildMembersRequest {
     pub guild_id: GuildId,
     @std.Json(omit_empty) pub query: Option<str> = .None,
     pub limit: i64 = 0,
@@ -43,14 +43,14 @@ pub struct bloodcord.GuildMembersRequest {
 }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.SoundboardSoundsRequest { pub guild_ids: Vec<GuildId> }
+pub struct SoundboardSoundsRequest { pub guild_ids: Vec<GuildId> }
 
 @derive(Copy, std.Json, Eq, std.Show)
 @std.Json(rename_all: "snake_case")
-pub enum bloodcord.ChannelInfoField { Status, VoiceStartTime }
+pub enum ChannelInfoField { Status, VoiceStartTime }
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.ChannelInfoRequest {
+pub struct ChannelInfoRequest {
     pub guild_id: GuildId,
     pub fields: Vec<ChannelInfoField> = [.Status, .VoiceStartTime],
 }

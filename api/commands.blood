@@ -1,11 +1,11 @@
 namespace bloodcord
 
 @derive(std.Json, Eq, std.Show)
-pub struct bloodcord.Choice {
+pub struct Choice {
     pub name: str,
     pub value: Scalar,
     @std.Json(omit_empty) pub name_localizations: Map<str, str> = Map.new<str, str>(),
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.CommandScope { Global, Guild(GuildId) }
+pub enum CommandScope { Global, Guild(GuildId) }

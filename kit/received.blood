@@ -1,29 +1,29 @@
 namespace bloodcord
 
-pub struct bloodcord.SlashCommand<C> {
+pub struct SlashCommand<C> {
     pub interaction: Interaction,
     pub options: C,
 }
 
-pub struct bloodcord.UserCommand {
+pub struct UserCommand {
     pub interaction: Interaction,
     pub user: User,
     pub member: Option<GuildMember>,
 }
 
-pub struct bloodcord.MessageCommand {
+pub struct MessageCommand {
     pub interaction: Interaction,
     pub message: Message,
 }
 
-pub struct bloodcord.ComponentUse {
+pub struct ComponentUse {
     pub interaction: Interaction,
     pub argument: str,
     pub values: Vec<str>,
     pub resolved: Resolved,
 }
 
-pub struct bloodcord.ModalSubmit {
+pub struct ModalSubmit {
     pub interaction: Interaction,
     pub argument: str,
     pub fields: Vec<SubmittedField>,

@@ -1,7 +1,7 @@
 namespace bloodcord
 
 @derive(Eq, std.Show)
-pub enum bloodcord.GatewayError {
+pub enum GatewayError {
     InvalidToken,
     InvalidIntents,
     DisallowedIntents,

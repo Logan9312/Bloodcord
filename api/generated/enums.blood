@@ -1,7 +1,7 @@
 namespace bloodcord
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ActivityActionType {
+pub enum ActivityActionType {
     Join,
     Spectate,
     Listen,
@@ -32,7 +32,7 @@ pub fn ActivityActionType.from_code(value: i64) -> ActivityActionType {
     }
 }
 
-impl std.Json for bloodcord.ActivityActionType {
+impl std.Json for ActivityActionType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ActivityActionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ActivityActionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -40,7 +40,7 @@ impl std.Json for bloodcord.ActivityActionType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ActivityType {
+pub enum ActivityType {
     Playing,
     Streaming,
     Listening,
@@ -74,7 +74,7 @@ pub fn ActivityType.from_code(value: i64) -> ActivityType {
     }
 }
 
-impl std.Json for bloodcord.ActivityType {
+impl std.Json for ActivityType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ActivityType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ActivityType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -82,7 +82,7 @@ impl std.Json for bloodcord.ActivityType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.AfkTimeout {
+pub enum AfkTimeout {
     OneMinute,
     FiveMinutes,
     FifteenMinutes,
@@ -113,7 +113,7 @@ pub fn AfkTimeout.from_code(value: i64) -> AfkTimeout {
     }
 }
 
-impl std.Json for bloodcord.AfkTimeout {
+impl std.Json for AfkTimeout {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AfkTimeout.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AfkTimeout.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -121,7 +121,7 @@ impl std.Json for bloodcord.AfkTimeout {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.AllowedMentionType {
+pub enum AllowedMentionType {
     Users,
     Roles,
     Everyone,
@@ -146,7 +146,7 @@ pub fn AllowedMentionType.from_code(value: str) -> AllowedMentionType {
     }
 }
 
-impl std.Json for bloodcord.AllowedMentionType {
+impl std.Json for AllowedMentionType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AllowedMentionType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AllowedMentionType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -154,7 +154,7 @@ impl std.Json for bloodcord.AllowedMentionType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ApplicationCommandHandler {
+pub enum ApplicationCommandHandler {
     AppHandler,
     DiscordLaunchActivity,
     Unrecognized { value: i64 },
@@ -176,7 +176,7 @@ pub fn ApplicationCommandHandler.from_code(value: i64) -> ApplicationCommandHand
     }
 }
 
-impl std.Json for bloodcord.ApplicationCommandHandler {
+impl std.Json for ApplicationCommandHandler {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationCommandHandler.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationCommandHandler.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -184,7 +184,7 @@ impl std.Json for bloodcord.ApplicationCommandHandler {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ApplicationCommandOptionType {
+pub enum ApplicationCommandOptionType {
     SubCommand,
     SubCommandGroup,
     String,
@@ -233,7 +233,7 @@ pub fn ApplicationCommandOptionType.from_code(value: i64) -> ApplicationCommandO
     }
 }
 
-impl std.Json for bloodcord.ApplicationCommandOptionType {
+impl std.Json for ApplicationCommandOptionType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationCommandOptionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationCommandOptionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -241,7 +241,7 @@ impl std.Json for bloodcord.ApplicationCommandOptionType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ApplicationCommandPermissionType {
+pub enum ApplicationCommandPermissionType {
     Role,
     User,
     Channel,
@@ -266,7 +266,7 @@ pub fn ApplicationCommandPermissionType.from_code(value: i64) -> ApplicationComm
     }
 }
 
-impl std.Json for bloodcord.ApplicationCommandPermissionType {
+impl std.Json for ApplicationCommandPermissionType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationCommandPermissionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationCommandPermissionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -274,7 +274,7 @@ impl std.Json for bloodcord.ApplicationCommandPermissionType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ApplicationCommandType {
+pub enum ApplicationCommandType {
     Chat,
     User,
     Message,
@@ -302,7 +302,7 @@ pub fn ApplicationCommandType.from_code(value: i64) -> ApplicationCommandType {
     }
 }
 
-impl std.Json for bloodcord.ApplicationCommandType {
+impl std.Json for ApplicationCommandType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationCommandType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationCommandType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -310,7 +310,7 @@ impl std.Json for bloodcord.ApplicationCommandType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ApplicationEventWebhooksStatus {
+pub enum ApplicationEventWebhooksStatus {
     Disabled,
     Enabled,
     DisabledByDiscord,
@@ -335,7 +335,7 @@ pub fn ApplicationEventWebhooksStatus.from_code(value: i64) -> ApplicationEventW
     }
 }
 
-impl std.Json for bloodcord.ApplicationEventWebhooksStatus {
+impl std.Json for ApplicationEventWebhooksStatus {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationEventWebhooksStatus.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationEventWebhooksStatus.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -343,7 +343,7 @@ impl std.Json for bloodcord.ApplicationEventWebhooksStatus {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ApplicationExplicitContentFilterType {
+pub enum ApplicationExplicitContentFilterType {
     Inherit,
     Always,
     Unrecognized { value: i64 },
@@ -365,7 +365,7 @@ pub fn ApplicationExplicitContentFilterType.from_code(value: i64) -> Application
     }
 }
 
-impl std.Json for bloodcord.ApplicationExplicitContentFilterType {
+impl std.Json for ApplicationExplicitContentFilterType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationExplicitContentFilterType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationExplicitContentFilterType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -373,7 +373,7 @@ impl std.Json for bloodcord.ApplicationExplicitContentFilterType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.ApplicationIdentityProviderAuthType {
+pub enum ApplicationIdentityProviderAuthType {
     Oidc,
     EpicOnlineServicesAccessToken,
     EpicOnlineServicesIdToken,
@@ -413,7 +413,7 @@ pub fn ApplicationIdentityProviderAuthType.from_code(value: str) -> ApplicationI
     }
 }
 
-impl std.Json for bloodcord.ApplicationIdentityProviderAuthType {
+impl std.Json for ApplicationIdentityProviderAuthType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationIdentityProviderAuthType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationIdentityProviderAuthType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -421,7 +421,7 @@ impl std.Json for bloodcord.ApplicationIdentityProviderAuthType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ApplicationType {
+pub enum ApplicationType {
     GuildRoleSubscriptions,
     Unrecognized { value: i64 },
 }
@@ -440,7 +440,7 @@ pub fn ApplicationType.from_code(value: i64) -> ApplicationType {
     }
 }
 
-impl std.Json for bloodcord.ApplicationType {
+impl std.Json for ApplicationType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -448,7 +448,7 @@ impl std.Json for bloodcord.ApplicationType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.ApplicationWebhookEventType {
+pub enum ApplicationWebhookEventType {
     TypingStart,
     InviteCreate,
     InviteDelete,
@@ -701,7 +701,7 @@ pub fn ApplicationWebhookEventType.from_code(value: str) -> ApplicationWebhookEv
     }
 }
 
-impl std.Json for bloodcord.ApplicationWebhookEventType {
+impl std.Json for ApplicationWebhookEventType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationWebhookEventType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationWebhookEventType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -709,7 +709,7 @@ impl std.Json for bloodcord.ApplicationWebhookEventType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.AuditLogActionType {
+pub enum AuditLogActionType {
     GuildUpdate,
     ChannelCreate,
     ChannelUpdate,
@@ -959,7 +959,7 @@ pub fn AuditLogActionType.from_code(value: i64) -> AuditLogActionType {
     }
 }
 
-impl std.Json for bloodcord.AuditLogActionType {
+impl std.Json for AuditLogActionType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AuditLogActionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AuditLogActionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -967,7 +967,7 @@ impl std.Json for bloodcord.AuditLogActionType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.AuthorType {
+pub enum AuthorType {
     User,
     Bot,
     Webhook,
@@ -1001,7 +1001,7 @@ pub fn AuthorType.from_code(value: str) -> AuthorType {
     }
 }
 
-impl std.Json for bloodcord.AuthorType {
+impl std.Json for AuthorType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AuthorType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AuthorType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -1009,7 +1009,7 @@ impl std.Json for bloodcord.AuthorType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.AutoModerationActionType {
+pub enum AutoModerationActionType {
     BlockMessage,
     FlagToChannel,
     UserCommunicationDisabled,
@@ -1037,7 +1037,7 @@ pub fn AutoModerationActionType.from_code(value: i64) -> AutoModerationActionTyp
     }
 }
 
-impl std.Json for bloodcord.AutoModerationActionType {
+impl std.Json for AutoModerationActionType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AutoModerationActionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AutoModerationActionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1045,7 +1045,7 @@ impl std.Json for bloodcord.AutoModerationActionType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.AutoModerationEventType {
+pub enum AutoModerationEventType {
     MessageSend,
     GuildMemberJoinOrUpdate,
     Unrecognized { value: i64 },
@@ -1067,7 +1067,7 @@ pub fn AutoModerationEventType.from_code(value: i64) -> AutoModerationEventType 
     }
 }
 
-impl std.Json for bloodcord.AutoModerationEventType {
+impl std.Json for AutoModerationEventType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AutoModerationEventType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AutoModerationEventType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1075,7 +1075,7 @@ impl std.Json for bloodcord.AutoModerationEventType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.AutoModerationKeywordPreset {
+pub enum AutoModerationKeywordPreset {
     Profanity,
     SexualContent,
     Slurs,
@@ -1100,7 +1100,7 @@ pub fn AutoModerationKeywordPreset.from_code(value: i64) -> AutoModerationKeywor
     }
 }
 
-impl std.Json for bloodcord.AutoModerationKeywordPreset {
+impl std.Json for AutoModerationKeywordPreset {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AutoModerationKeywordPreset.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AutoModerationKeywordPreset.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1108,7 +1108,7 @@ impl std.Json for bloodcord.AutoModerationKeywordPreset {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.AutoModerationTriggerType {
+pub enum AutoModerationTriggerType {
     Keyword,
     MlSpam,
     DefaultKeywordList,
@@ -1139,7 +1139,7 @@ pub fn AutoModerationTriggerType.from_code(value: i64) -> AutoModerationTriggerT
     }
 }
 
-impl std.Json for bloodcord.AutoModerationTriggerType {
+impl std.Json for AutoModerationTriggerType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AutoModerationTriggerType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AutoModerationTriggerType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1147,7 +1147,7 @@ impl std.Json for bloodcord.AutoModerationTriggerType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ButtonStyle {
+pub enum ButtonStyle {
     Primary,
     Secondary,
     Success,
@@ -1181,7 +1181,7 @@ pub fn ButtonStyle.from_code(value: i64) -> ButtonStyle {
     }
 }
 
-impl std.Json for bloodcord.ButtonStyle {
+impl std.Json for ButtonStyle {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ButtonStyle.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ButtonStyle.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1189,7 +1189,7 @@ impl std.Json for bloodcord.ButtonStyle {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ChannelType {
+pub enum ChannelType {
     Dm,
     GroupDm,
     GuildText,
@@ -1244,7 +1244,7 @@ pub fn ChannelType.from_code(value: i64) -> ChannelType {
     }
 }
 
-impl std.Json for bloodcord.ChannelType {
+impl std.Json for ChannelType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ChannelType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ChannelType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1252,7 +1252,7 @@ impl std.Json for bloodcord.ChannelType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ComponentType {
+pub enum ComponentType {
     ActionRow,
     Button,
     StringSelect,
@@ -1340,7 +1340,7 @@ pub fn ComponentType.from_code(value: i64) -> ComponentType {
     }
 }
 
-impl std.Json for bloodcord.ComponentType {
+impl std.Json for ComponentType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ComponentType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ComponentType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1348,7 +1348,7 @@ impl std.Json for bloodcord.ComponentType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.ConnectedAccountProvider {
+pub enum ConnectedAccountProvider {
     Battlenet,
     Bluesky,
     Bungie,
@@ -1439,7 +1439,7 @@ pub fn ConnectedAccountProvider.from_code(value: str) -> ConnectedAccountProvide
     }
 }
 
-impl std.Json for bloodcord.ConnectedAccountProvider {
+impl std.Json for ConnectedAccountProvider {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ConnectedAccountProvider.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ConnectedAccountProvider.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -1447,7 +1447,7 @@ impl std.Json for bloodcord.ConnectedAccountProvider {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ConnectedAccountVisibility {
+pub enum ConnectedAccountVisibility {
     None,
     Everyone,
     Unrecognized { value: i64 },
@@ -1469,7 +1469,7 @@ pub fn ConnectedAccountVisibility.from_code(value: i64) -> ConnectedAccountVisib
     }
 }
 
-impl std.Json for bloodcord.ConnectedAccountVisibility {
+impl std.Json for ConnectedAccountVisibility {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ConnectedAccountVisibility.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ConnectedAccountVisibility.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1477,7 +1477,7 @@ impl std.Json for bloodcord.ConnectedAccountVisibility {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.DynamicProfileFieldType {
+pub enum DynamicProfileFieldType {
     String,
     Number,
     Media,
@@ -1502,7 +1502,7 @@ pub fn DynamicProfileFieldType.from_code(value: i64) -> DynamicProfileFieldType 
     }
 }
 
-impl std.Json for bloodcord.DynamicProfileFieldType {
+impl std.Json for DynamicProfileFieldType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { DynamicProfileFieldType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { DynamicProfileFieldType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1510,7 +1510,7 @@ impl std.Json for bloodcord.DynamicProfileFieldType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.EmbedType {
+pub enum EmbedType {
     Rich,
     Image,
     Video,
@@ -1553,7 +1553,7 @@ pub fn EmbedType.from_code(value: str) -> EmbedType {
     }
 }
 
-impl std.Json for bloodcord.EmbedType {
+impl std.Json for EmbedType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EmbedType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EmbedType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -1561,7 +1561,7 @@ impl std.Json for bloodcord.EmbedType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.EmbeddedActivityLocationKind {
+pub enum EmbeddedActivityLocationKind {
     GuildChannel,
     PrivateChannel,
     Party,
@@ -1586,7 +1586,7 @@ pub fn EmbeddedActivityLocationKind.from_code(value: str) -> EmbeddedActivityLoc
     }
 }
 
-impl std.Json for bloodcord.EmbeddedActivityLocationKind {
+impl std.Json for EmbeddedActivityLocationKind {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EmbeddedActivityLocationKind.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EmbeddedActivityLocationKind.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -1594,7 +1594,7 @@ impl std.Json for bloodcord.EmbeddedActivityLocationKind {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.EntitlementFulfillmentStatus {
+pub enum EntitlementFulfillmentStatus {
     Unknown,
     FulfillmentNotNeeded,
     FulfillmentNeeded,
@@ -1634,7 +1634,7 @@ pub fn EntitlementFulfillmentStatus.from_code(value: i64) -> EntitlementFulfillm
     }
 }
 
-impl std.Json for bloodcord.EntitlementFulfillmentStatus {
+impl std.Json for EntitlementFulfillmentStatus {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EntitlementFulfillmentStatus.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EntitlementFulfillmentStatus.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1642,7 +1642,7 @@ impl std.Json for bloodcord.EntitlementFulfillmentStatus {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.EntitlementOwnerType {
+pub enum EntitlementOwnerType {
     Guild,
     User,
     Unrecognized { value: i64 },
@@ -1664,7 +1664,7 @@ pub fn EntitlementOwnerType.from_code(value: i64) -> EntitlementOwnerType {
     }
 }
 
-impl std.Json for bloodcord.EntitlementOwnerType {
+impl std.Json for EntitlementOwnerType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EntitlementOwnerType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EntitlementOwnerType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1672,7 +1672,7 @@ impl std.Json for bloodcord.EntitlementOwnerType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.EntitlementType {
+pub enum EntitlementType {
     ApplicationSubscription,
     QuestReward,
     Unrecognized { value: i64 },
@@ -1694,7 +1694,7 @@ pub fn EntitlementType.from_code(value: i64) -> EntitlementType {
     }
 }
 
-impl std.Json for bloodcord.EntitlementType {
+impl std.Json for EntitlementType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EntitlementType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EntitlementType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1702,7 +1702,7 @@ impl std.Json for bloodcord.EntitlementType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ForumLayout {
+pub enum ForumLayout {
     Default,
     List,
     Grid,
@@ -1727,7 +1727,7 @@ pub fn ForumLayout.from_code(value: i64) -> ForumLayout {
     }
 }
 
-impl std.Json for bloodcord.ForumLayout {
+impl std.Json for ForumLayout {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ForumLayout.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ForumLayout.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1735,7 +1735,7 @@ impl std.Json for bloodcord.ForumLayout {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.GuildExplicitContentFilter {
+pub enum GuildExplicitContentFilter {
     Disabled,
     MembersWithoutRoles,
     AllMembers,
@@ -1760,7 +1760,7 @@ pub fn GuildExplicitContentFilter.from_code(value: i64) -> GuildExplicitContentF
     }
 }
 
-impl std.Json for bloodcord.GuildExplicitContentFilter {
+impl std.Json for GuildExplicitContentFilter {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildExplicitContentFilter.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildExplicitContentFilter.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1768,7 +1768,7 @@ impl std.Json for bloodcord.GuildExplicitContentFilter {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.GuildFeature {
+pub enum GuildFeature {
     AnimatedBanner,
     AnimatedIcon,
     ApplicationCommandPermissionsV2,
@@ -1871,7 +1871,7 @@ pub fn GuildFeature.from_code(value: str) -> GuildFeature {
     }
 }
 
-impl std.Json for bloodcord.GuildFeature {
+impl std.Json for GuildFeature {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildFeature.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildFeature.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -1879,7 +1879,7 @@ impl std.Json for bloodcord.GuildFeature {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.GuildJoinRequestApplicationStatus {
+pub enum GuildJoinRequestApplicationStatus {
     Started,
     Submitted,
     Rejected,
@@ -1907,7 +1907,7 @@ pub fn GuildJoinRequestApplicationStatus.from_code(value: str) -> GuildJoinReque
     }
 }
 
-impl std.Json for bloodcord.GuildJoinRequestApplicationStatus {
+impl std.Json for GuildJoinRequestApplicationStatus {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildJoinRequestApplicationStatus.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildJoinRequestApplicationStatus.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -1915,7 +1915,7 @@ impl std.Json for bloodcord.GuildJoinRequestApplicationStatus {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.GuildMFALevel {
+pub enum GuildMFALevel {
     None,
     Elevated,
     Unrecognized { value: i64 },
@@ -1937,7 +1937,7 @@ pub fn GuildMFALevel.from_code(value: i64) -> GuildMFALevel {
     }
 }
 
-impl std.Json for bloodcord.GuildMFALevel {
+impl std.Json for GuildMFALevel {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildMFALevel.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildMFALevel.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -1945,7 +1945,7 @@ impl std.Json for bloodcord.GuildMFALevel {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.GuildMemberVerificationFormFieldType {
+pub enum GuildMemberVerificationFormFieldType {
     Terms,
     TextInput,
     Paragraph,
@@ -1973,7 +1973,7 @@ pub fn GuildMemberVerificationFormFieldType.from_code(value: str) -> GuildMember
     }
 }
 
-impl std.Json for bloodcord.GuildMemberVerificationFormFieldType {
+impl std.Json for GuildMemberVerificationFormFieldType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildMemberVerificationFormFieldType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildMemberVerificationFormFieldType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -1981,7 +1981,7 @@ impl std.Json for bloodcord.GuildMemberVerificationFormFieldType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.GuildNSFWContentLevel {
+pub enum GuildNSFWContentLevel {
     Default,
     Explicit,
     Safe,
@@ -2009,7 +2009,7 @@ pub fn GuildNSFWContentLevel.from_code(value: i64) -> GuildNSFWContentLevel {
     }
 }
 
-impl std.Json for bloodcord.GuildNSFWContentLevel {
+impl std.Json for GuildNSFWContentLevel {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildNSFWContentLevel.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildNSFWContentLevel.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2017,7 +2017,7 @@ impl std.Json for bloodcord.GuildNSFWContentLevel {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.GuildOnboardingMode {
+pub enum GuildOnboardingMode {
     OnboardingDefault,
     OnboardingAdvanced,
     Unrecognized { value: i64 },
@@ -2039,7 +2039,7 @@ pub fn GuildOnboardingMode.from_code(value: i64) -> GuildOnboardingMode {
     }
 }
 
-impl std.Json for bloodcord.GuildOnboardingMode {
+impl std.Json for GuildOnboardingMode {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildOnboardingMode.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildOnboardingMode.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2047,7 +2047,7 @@ impl std.Json for bloodcord.GuildOnboardingMode {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.GuildScheduledEventEntityType {
+pub enum GuildScheduledEventEntityType {
     None,
     StageInstance,
     Voice,
@@ -2075,7 +2075,7 @@ pub fn GuildScheduledEventEntityType.from_code(value: i64) -> GuildScheduledEven
     }
 }
 
-impl std.Json for bloodcord.GuildScheduledEventEntityType {
+impl std.Json for GuildScheduledEventEntityType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildScheduledEventEntityType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildScheduledEventEntityType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2083,7 +2083,7 @@ impl std.Json for bloodcord.GuildScheduledEventEntityType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.GuildScheduledEventPrivacyLevel {
+pub enum GuildScheduledEventPrivacyLevel {
     GuildOnly,
     Unrecognized { value: i64 },
 }
@@ -2102,7 +2102,7 @@ pub fn GuildScheduledEventPrivacyLevel.from_code(value: i64) -> GuildScheduledEv
     }
 }
 
-impl std.Json for bloodcord.GuildScheduledEventPrivacyLevel {
+impl std.Json for GuildScheduledEventPrivacyLevel {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildScheduledEventPrivacyLevel.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildScheduledEventPrivacyLevel.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2110,7 +2110,7 @@ impl std.Json for bloodcord.GuildScheduledEventPrivacyLevel {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.GuildScheduledEventStatus {
+pub enum GuildScheduledEventStatus {
     Scheduled,
     Active,
     Completed,
@@ -2138,7 +2138,7 @@ pub fn GuildScheduledEventStatus.from_code(value: i64) -> GuildScheduledEventSta
     }
 }
 
-impl std.Json for bloodcord.GuildScheduledEventStatus {
+impl std.Json for GuildScheduledEventStatus {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildScheduledEventStatus.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildScheduledEventStatus.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2146,7 +2146,7 @@ impl std.Json for bloodcord.GuildScheduledEventStatus {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.GuildScheduledEventUserResponse {
+pub enum GuildScheduledEventUserResponse {
     Uninterested,
     Interested,
     Unrecognized { value: i64 },
@@ -2168,7 +2168,7 @@ pub fn GuildScheduledEventUserResponse.from_code(value: i64) -> GuildScheduledEv
     }
 }
 
-impl std.Json for bloodcord.GuildScheduledEventUserResponse {
+impl std.Json for GuildScheduledEventUserResponse {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildScheduledEventUserResponse.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildScheduledEventUserResponse.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2176,7 +2176,7 @@ impl std.Json for bloodcord.GuildScheduledEventUserResponse {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.HasOption {
+pub enum HasOption {
     Link,
     Embed,
     File,
@@ -2246,7 +2246,7 @@ pub fn HasOption.from_code(value: str) -> HasOption {
     }
 }
 
-impl std.Json for bloodcord.HasOption {
+impl std.Json for HasOption {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { HasOption.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { HasOption.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -2254,7 +2254,7 @@ impl std.Json for bloodcord.HasOption {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.InstallType {
+pub enum InstallType {
     GuildInstall,
     UserInstall,
     Unrecognized { value: i64 },
@@ -2276,7 +2276,7 @@ pub fn InstallType.from_code(value: i64) -> InstallType {
     }
 }
 
-impl std.Json for bloodcord.InstallType {
+impl std.Json for InstallType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InstallType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InstallType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2284,7 +2284,7 @@ impl std.Json for bloodcord.InstallType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.IntegrationExpireBehavior {
+pub enum IntegrationExpireBehavior {
     RemoveRole,
     Kick,
     Unrecognized { value: i64 },
@@ -2306,7 +2306,7 @@ pub fn IntegrationExpireBehavior.from_code(value: i64) -> IntegrationExpireBehav
     }
 }
 
-impl std.Json for bloodcord.IntegrationExpireBehavior {
+impl std.Json for IntegrationExpireBehavior {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { IntegrationExpireBehavior.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { IntegrationExpireBehavior.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2314,7 +2314,7 @@ impl std.Json for bloodcord.IntegrationExpireBehavior {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.IntegrationExpireGracePeriod {
+pub enum IntegrationExpireGracePeriod {
     OneDay,
     ThreeDays,
     SevenDays,
@@ -2345,7 +2345,7 @@ pub fn IntegrationExpireGracePeriod.from_code(value: i64) -> IntegrationExpireGr
     }
 }
 
-impl std.Json for bloodcord.IntegrationExpireGracePeriod {
+impl std.Json for IntegrationExpireGracePeriod {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { IntegrationExpireGracePeriod.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { IntegrationExpireGracePeriod.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2353,7 +2353,7 @@ impl std.Json for bloodcord.IntegrationExpireGracePeriod {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.IntegrationType {
+pub enum IntegrationType {
     Discord,
     Twitch,
     Youtube,
@@ -2381,7 +2381,7 @@ pub fn IntegrationType.from_code(value: str) -> IntegrationType {
     }
 }
 
-impl std.Json for bloodcord.IntegrationType {
+impl std.Json for IntegrationType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { IntegrationType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { IntegrationType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -2389,7 +2389,7 @@ impl std.Json for bloodcord.IntegrationType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.InteractionCallbackType {
+pub enum InteractionCallbackType {
     Pong,
     ChannelMessageWithSource,
     DeferredChannelMessageWithSource,
@@ -2432,7 +2432,7 @@ pub fn InteractionCallbackType.from_code(value: i64) -> InteractionCallbackType 
     }
 }
 
-impl std.Json for bloodcord.InteractionCallbackType {
+impl std.Json for InteractionCallbackType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InteractionCallbackType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InteractionCallbackType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2440,7 +2440,7 @@ impl std.Json for bloodcord.InteractionCallbackType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.InteractionContextType {
+pub enum InteractionContextType {
     Guild,
     BotDm,
     PrivateChannel,
@@ -2465,7 +2465,7 @@ pub fn InteractionContextType.from_code(value: i64) -> InteractionContextType {
     }
 }
 
-impl std.Json for bloodcord.InteractionContextType {
+impl std.Json for InteractionContextType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InteractionContextType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InteractionContextType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2473,7 +2473,7 @@ impl std.Json for bloodcord.InteractionContextType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.InteractionType {
+pub enum InteractionType {
     Ping,
     ApplicationCommand,
     MessageComponent,
@@ -2507,7 +2507,7 @@ pub fn InteractionType.from_code(value: i64) -> InteractionType {
     }
 }
 
-impl std.Json for bloodcord.InteractionType {
+impl std.Json for InteractionType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InteractionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InteractionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2515,7 +2515,7 @@ impl std.Json for bloodcord.InteractionType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.InviteTargetType {
+pub enum InviteTargetType {
     Stream,
     EmbeddedApplication,
     RoleSubscriptionsPurchase,
@@ -2540,7 +2540,7 @@ pub fn InviteTargetType.from_code(value: i64) -> InviteTargetType {
     }
 }
 
-impl std.Json for bloodcord.InviteTargetType {
+impl std.Json for InviteTargetType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InviteTargetType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InviteTargetType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2548,7 +2548,7 @@ impl std.Json for bloodcord.InviteTargetType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.InviteType {
+pub enum InviteType {
     Guild,
     GroupDm,
     Friend,
@@ -2573,7 +2573,7 @@ pub fn InviteType.from_code(value: i64) -> InviteType {
     }
 }
 
-impl std.Json for bloodcord.InviteType {
+impl std.Json for InviteType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InviteType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InviteType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2581,7 +2581,7 @@ impl std.Json for bloodcord.InviteType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.Locale {
+pub enum Locale {
     Arabic,
     Bulgarian,
     ChineseChina,
@@ -2699,7 +2699,7 @@ pub fn Locale.from_code(value: str) -> Locale {
     }
 }
 
-impl std.Json for bloodcord.Locale {
+impl std.Json for Locale {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { Locale.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { Locale.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -2707,7 +2707,7 @@ impl std.Json for bloodcord.Locale {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.MenuActionItemStyle {
+pub enum MenuActionItemStyle {
     Default,
     Danger,
     Link,
@@ -2732,7 +2732,7 @@ pub fn MenuActionItemStyle.from_code(value: i64) -> MenuActionItemStyle {
     }
 }
 
-impl std.Json for bloodcord.MenuActionItemStyle {
+impl std.Json for MenuActionItemStyle {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { MenuActionItemStyle.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { MenuActionItemStyle.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2740,7 +2740,7 @@ impl std.Json for bloodcord.MenuActionItemStyle {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.MessageReferenceType {
+pub enum MessageReferenceType {
     Default,
     Forward,
     Unrecognized { value: i64 },
@@ -2762,7 +2762,7 @@ pub fn MessageReferenceType.from_code(value: i64) -> MessageReferenceType {
     }
 }
 
-impl std.Json for bloodcord.MessageReferenceType {
+impl std.Json for MessageReferenceType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { MessageReferenceType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { MessageReferenceType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2770,7 +2770,7 @@ impl std.Json for bloodcord.MessageReferenceType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.MessageShareCustomUserThemeBaseTheme {
+pub enum MessageShareCustomUserThemeBaseTheme {
     Unset,
     Dark,
     Light,
@@ -2801,7 +2801,7 @@ pub fn MessageShareCustomUserThemeBaseTheme.from_code(value: i64) -> MessageShar
     }
 }
 
-impl std.Json for bloodcord.MessageShareCustomUserThemeBaseTheme {
+impl std.Json for MessageShareCustomUserThemeBaseTheme {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { MessageShareCustomUserThemeBaseTheme.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { MessageShareCustomUserThemeBaseTheme.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2809,7 +2809,7 @@ impl std.Json for bloodcord.MessageShareCustomUserThemeBaseTheme {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.MessageType {
+pub enum MessageType {
     Default,
     RecipientAdd,
     RecipientRemove,
@@ -2936,7 +2936,7 @@ pub fn MessageType.from_code(value: i64) -> MessageType {
     }
 }
 
-impl std.Json for bloodcord.MessageType {
+impl std.Json for MessageType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { MessageType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { MessageType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2944,7 +2944,7 @@ impl std.Json for bloodcord.MessageType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.MetadataItemType {
+pub enum MetadataItemType {
     IntegerLessThanEqual,
     IntegerGreaterThanEqual,
     IntegerEqual,
@@ -2984,7 +2984,7 @@ pub fn MetadataItemType.from_code(value: i64) -> MetadataItemType {
     }
 }
 
-impl std.Json for bloodcord.MetadataItemType {
+impl std.Json for MetadataItemType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { MetadataItemType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { MetadataItemType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -2992,7 +2992,7 @@ impl std.Json for bloodcord.MetadataItemType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.NameplatePalette {
+pub enum NameplatePalette {
     Crimson,
     Berry,
     Sky,
@@ -3044,7 +3044,7 @@ pub fn NameplatePalette.from_code(value: str) -> NameplatePalette {
     }
 }
 
-impl std.Json for bloodcord.NameplatePalette {
+impl std.Json for NameplatePalette {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { NameplatePalette.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { NameplatePalette.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -3052,7 +3052,7 @@ impl std.Json for bloodcord.NameplatePalette {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.NewMemberActionType {
+pub enum NewMemberActionType {
     View,
     Talk,
     Unrecognized { value: i64 },
@@ -3074,7 +3074,7 @@ pub fn NewMemberActionType.from_code(value: i64) -> NewMemberActionType {
     }
 }
 
-impl std.Json for bloodcord.NewMemberActionType {
+impl std.Json for NewMemberActionType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { NewMemberActionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { NewMemberActionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3082,7 +3082,7 @@ impl std.Json for bloodcord.NewMemberActionType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.OAuth2Scope {
+pub enum OAuth2Scope {
     Identify,
     Email,
     Connections,
@@ -3200,7 +3200,7 @@ pub fn OAuth2Scope.from_code(value: str) -> OAuth2Scope {
     }
 }
 
-impl std.Json for bloodcord.OAuth2Scope {
+impl std.Json for OAuth2Scope {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { OAuth2Scope.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { OAuth2Scope.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -3208,7 +3208,7 @@ impl std.Json for bloodcord.OAuth2Scope {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.OnboardingPromptType {
+pub enum OnboardingPromptType {
     MultipleChoice,
     Dropdown,
     Unrecognized { value: i64 },
@@ -3230,7 +3230,7 @@ pub fn OnboardingPromptType.from_code(value: i64) -> OnboardingPromptType {
     }
 }
 
-impl std.Json for bloodcord.OnboardingPromptType {
+impl std.Json for OnboardingPromptType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { OnboardingPromptType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { OnboardingPromptType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3238,7 +3238,7 @@ impl std.Json for bloodcord.OnboardingPromptType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.PermissionOverwriteType {
+pub enum PermissionOverwriteType {
     Role,
     Member,
     Unrecognized { value: i64 },
@@ -3260,7 +3260,7 @@ pub fn PermissionOverwriteType.from_code(value: i64) -> PermissionOverwriteType 
     }
 }
 
-impl std.Json for bloodcord.PermissionOverwriteType {
+impl std.Json for PermissionOverwriteType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PermissionOverwriteType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PermissionOverwriteType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3268,7 +3268,7 @@ impl std.Json for bloodcord.PermissionOverwriteType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.PollLayoutType {
+pub enum PollLayoutType {
     Default,
     Unrecognized { value: i64 },
 }
@@ -3287,7 +3287,7 @@ pub fn PollLayoutType.from_code(value: i64) -> PollLayoutType {
     }
 }
 
-impl std.Json for bloodcord.PollLayoutType {
+impl std.Json for PollLayoutType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PollLayoutType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PollLayoutType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3295,7 +3295,7 @@ impl std.Json for bloodcord.PollLayoutType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.PremiumGuildTier {
+pub enum PremiumGuildTier {
     None,
     Tier1,
     Tier2,
@@ -3323,7 +3323,7 @@ pub fn PremiumGuildTier.from_code(value: i64) -> PremiumGuildTier {
     }
 }
 
-impl std.Json for bloodcord.PremiumGuildTier {
+impl std.Json for PremiumGuildTier {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PremiumGuildTier.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PremiumGuildTier.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3331,7 +3331,7 @@ impl std.Json for bloodcord.PremiumGuildTier {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.PremiumType {
+pub enum PremiumType {
     None,
     Tier1,
     Tier2,
@@ -3359,7 +3359,7 @@ pub fn PremiumType.from_code(value: i64) -> PremiumType {
     }
 }
 
-impl std.Json for bloodcord.PremiumType {
+impl std.Json for PremiumType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PremiumType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PremiumType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3367,7 +3367,7 @@ impl std.Json for bloodcord.PremiumType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.PresenceStatus {
+pub enum PresenceStatus {
     Online,
     Idle,
     Dnd,
@@ -3398,7 +3398,7 @@ pub fn PresenceStatus.from_code(value: str) -> PresenceStatus {
     }
 }
 
-impl std.Json for bloodcord.PresenceStatus {
+impl std.Json for PresenceStatus {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PresenceStatus.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PresenceStatus.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -3406,7 +3406,7 @@ impl std.Json for bloodcord.PresenceStatus {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.PurchaseType {
+pub enum PurchaseType {
     GuildProduct,
     Unrecognized { value: i64 },
 }
@@ -3425,7 +3425,7 @@ pub fn PurchaseType.from_code(value: i64) -> PurchaseType {
     }
 }
 
-impl std.Json for bloodcord.PurchaseType {
+impl std.Json for PurchaseType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { PurchaseType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { PurchaseType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3433,7 +3433,7 @@ impl std.Json for bloodcord.PurchaseType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ReactionType {
+pub enum ReactionType {
     Normal,
     Burst,
     Unrecognized { value: i64 },
@@ -3455,7 +3455,7 @@ pub fn ReactionType.from_code(value: i64) -> ReactionType {
     }
 }
 
-impl std.Json for bloodcord.ReactionType {
+impl std.Json for ReactionType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ReactionType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ReactionType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3463,7 +3463,7 @@ impl std.Json for bloodcord.ReactionType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.RecurrenceRuleFrequency {
+pub enum RecurrenceRuleFrequency {
     Daily,
     Weekly,
     Monthly,
@@ -3491,7 +3491,7 @@ pub fn RecurrenceRuleFrequency.from_code(value: i64) -> RecurrenceRuleFrequency 
     }
 }
 
-impl std.Json for bloodcord.RecurrenceRuleFrequency {
+impl std.Json for RecurrenceRuleFrequency {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { RecurrenceRuleFrequency.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { RecurrenceRuleFrequency.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3499,7 +3499,7 @@ impl std.Json for bloodcord.RecurrenceRuleFrequency {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.RecurrenceRuleMonth {
+pub enum RecurrenceRuleMonth {
     January,
     February,
     March,
@@ -3551,7 +3551,7 @@ pub fn RecurrenceRuleMonth.from_code(value: i64) -> RecurrenceRuleMonth {
     }
 }
 
-impl std.Json for bloodcord.RecurrenceRuleMonth {
+impl std.Json for RecurrenceRuleMonth {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { RecurrenceRuleMonth.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { RecurrenceRuleMonth.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3559,7 +3559,7 @@ impl std.Json for bloodcord.RecurrenceRuleMonth {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.RecurrenceRuleWeekday {
+pub enum RecurrenceRuleWeekday {
     Monday,
     Tuesday,
     Wednesday,
@@ -3596,7 +3596,7 @@ pub fn RecurrenceRuleWeekday.from_code(value: i64) -> RecurrenceRuleWeekday {
     }
 }
 
-impl std.Json for bloodcord.RecurrenceRuleWeekday {
+impl std.Json for RecurrenceRuleWeekday {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { RecurrenceRuleWeekday.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { RecurrenceRuleWeekday.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3604,7 +3604,7 @@ impl std.Json for bloodcord.RecurrenceRuleWeekday {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.SKUIneligibilityReason {
+pub enum SKUIneligibilityReason {
     Other,
     OwnsSkuOrBundleComponent,
     PlatformRestriction,
@@ -3629,7 +3629,7 @@ pub fn SKUIneligibilityReason.from_code(value: i64) -> SKUIneligibilityReason {
     }
 }
 
-impl std.Json for bloodcord.SKUIneligibilityReason {
+impl std.Json for SKUIneligibilityReason {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SKUIneligibilityReason.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SKUIneligibilityReason.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3637,7 +3637,7 @@ impl std.Json for bloodcord.SKUIneligibilityReason {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.SearchableEmbedType {
+pub enum SearchableEmbedType {
     Image,
     Video,
     Gifv,
@@ -3668,7 +3668,7 @@ pub fn SearchableEmbedType.from_code(value: str) -> SearchableEmbedType {
     }
 }
 
-impl std.Json for bloodcord.SearchableEmbedType {
+impl std.Json for SearchableEmbedType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SearchableEmbedType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SearchableEmbedType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -3676,7 +3676,7 @@ impl std.Json for bloodcord.SearchableEmbedType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.SelectDefaultValueType {
+pub enum SelectDefaultValueType {
     User,
     Role,
     Channel,
@@ -3701,7 +3701,7 @@ pub fn SelectDefaultValueType.from_code(value: str) -> SelectDefaultValueType {
     }
 }
 
-impl std.Json for bloodcord.SelectDefaultValueType {
+impl std.Json for SelectDefaultValueType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SelectDefaultValueType.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SelectDefaultValueType.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -3709,7 +3709,7 @@ impl std.Json for bloodcord.SelectDefaultValueType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.SeparatorSpacing {
+pub enum SeparatorSpacing {
     Small,
     Large,
     Unrecognized { value: i64 },
@@ -3731,7 +3731,7 @@ pub fn SeparatorSpacing.from_code(value: i64) -> SeparatorSpacing {
     }
 }
 
-impl std.Json for bloodcord.SeparatorSpacing {
+impl std.Json for SeparatorSpacing {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SeparatorSpacing.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SeparatorSpacing.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3739,7 +3739,7 @@ impl std.Json for bloodcord.SeparatorSpacing {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.SkuType {
+pub enum SkuType {
     Durable,
     Consumable,
     Subscription,
@@ -3767,7 +3767,7 @@ pub fn SkuType.from_code(value: i64) -> SkuType {
     }
 }
 
-impl std.Json for bloodcord.SkuType {
+impl std.Json for SkuType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SkuType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SkuType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3775,7 +3775,7 @@ impl std.Json for bloodcord.SkuType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.SortingMode {
+pub enum SortingMode {
     Relevance,
     Timestamp,
     Unrecognized { value: str },
@@ -3797,7 +3797,7 @@ pub fn SortingMode.from_code(value: str) -> SortingMode {
     }
 }
 
-impl std.Json for bloodcord.SortingMode {
+impl std.Json for SortingMode {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SortingMode.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SortingMode.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -3805,7 +3805,7 @@ impl std.Json for bloodcord.SortingMode {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.SortingOrder {
+pub enum SortingOrder {
     Asc,
     Desc,
     Unrecognized { value: str },
@@ -3827,7 +3827,7 @@ pub fn SortingOrder.from_code(value: str) -> SortingOrder {
     }
 }
 
-impl std.Json for bloodcord.SortingOrder {
+impl std.Json for SortingOrder {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SortingOrder.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SortingOrder.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -3835,7 +3835,7 @@ impl std.Json for bloodcord.SortingOrder {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.StageInstancePrivacyLevel {
+pub enum StageInstancePrivacyLevel {
     Public,
     GuildOnly,
     Unrecognized { value: i64 },
@@ -3857,7 +3857,7 @@ pub fn StageInstancePrivacyLevel.from_code(value: i64) -> StageInstancePrivacyLe
     }
 }
 
-impl std.Json for bloodcord.StageInstancePrivacyLevel {
+impl std.Json for StageInstancePrivacyLevel {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StageInstancePrivacyLevel.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StageInstancePrivacyLevel.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3865,7 +3865,7 @@ impl std.Json for bloodcord.StageInstancePrivacyLevel {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.StatusDisplayType {
+pub enum StatusDisplayType {
     Name,
     State,
     Details,
@@ -3890,7 +3890,7 @@ pub fn StatusDisplayType.from_code(value: i64) -> StatusDisplayType {
     }
 }
 
-impl std.Json for bloodcord.StatusDisplayType {
+impl std.Json for StatusDisplayType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StatusDisplayType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StatusDisplayType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3898,7 +3898,7 @@ impl std.Json for bloodcord.StatusDisplayType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.StickerFormatType {
+pub enum StickerFormatType {
     Png,
     Apng,
     Lottie,
@@ -3926,7 +3926,7 @@ pub fn StickerFormatType.from_code(value: i64) -> StickerFormatType {
     }
 }
 
-impl std.Json for bloodcord.StickerFormatType {
+impl std.Json for StickerFormatType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StickerFormatType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StickerFormatType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3934,7 +3934,7 @@ impl std.Json for bloodcord.StickerFormatType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.StickerType {
+pub enum StickerType {
     Standard,
     Guild,
     Unrecognized { value: i64 },
@@ -3956,7 +3956,7 @@ pub fn StickerType.from_code(value: i64) -> StickerType {
     }
 }
 
-impl std.Json for bloodcord.StickerType {
+impl std.Json for StickerType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StickerType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StickerType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3964,7 +3964,7 @@ impl std.Json for bloodcord.StickerType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.SubscriptionStatus {
+pub enum SubscriptionStatus {
     Active,
     Inactive,
     Ending,
@@ -3989,7 +3989,7 @@ pub fn SubscriptionStatus.from_code(value: i64) -> SubscriptionStatus {
     }
 }
 
-impl std.Json for bloodcord.SubscriptionStatus {
+impl std.Json for SubscriptionStatus {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SubscriptionStatus.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SubscriptionStatus.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -3997,7 +3997,7 @@ impl std.Json for bloodcord.SubscriptionStatus {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.TargetUsersJobState {
+pub enum TargetUsersJobState {
     Unspecified,
     Processing,
     Completed,
@@ -4025,7 +4025,7 @@ pub fn TargetUsersJobState.from_code(value: i64) -> TargetUsersJobState {
     }
 }
 
-impl std.Json for bloodcord.TargetUsersJobState {
+impl std.Json for TargetUsersJobState {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { TargetUsersJobState.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { TargetUsersJobState.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -4033,7 +4033,7 @@ impl std.Json for bloodcord.TargetUsersJobState {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.TeamMemberRole {
+pub enum TeamMemberRole {
     Admin,
     Developer,
     ReadOnly,
@@ -4058,7 +4058,7 @@ pub fn TeamMemberRole.from_code(value: str) -> TeamMemberRole {
     }
 }
 
-impl std.Json for bloodcord.TeamMemberRole {
+impl std.Json for TeamMemberRole {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { TeamMemberRole.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { TeamMemberRole.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -4066,7 +4066,7 @@ impl std.Json for bloodcord.TeamMemberRole {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.TeamMembershipState {
+pub enum TeamMembershipState {
     Invited,
     Accepted,
     Unrecognized { value: i64 },
@@ -4088,7 +4088,7 @@ pub fn TeamMembershipState.from_code(value: i64) -> TeamMembershipState {
     }
 }
 
-impl std.Json for bloodcord.TeamMembershipState {
+impl std.Json for TeamMembershipState {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { TeamMembershipState.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { TeamMembershipState.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -4096,7 +4096,7 @@ impl std.Json for bloodcord.TeamMembershipState {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.TextInputStyle {
+pub enum TextInputStyle {
     Short,
     Paragraph,
     Unrecognized { value: i64 },
@@ -4118,7 +4118,7 @@ pub fn TextInputStyle.from_code(value: i64) -> TextInputStyle {
     }
 }
 
-impl std.Json for bloodcord.TextInputStyle {
+impl std.Json for TextInputStyle {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { TextInputStyle.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { TextInputStyle.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -4126,7 +4126,7 @@ impl std.Json for bloodcord.TextInputStyle {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ThreadAutoArchiveDuration {
+pub enum ThreadAutoArchiveDuration {
     OneHour,
     OneDay,
     ThreeDay,
@@ -4154,7 +4154,7 @@ pub fn ThreadAutoArchiveDuration.from_code(value: i64) -> ThreadAutoArchiveDurat
     }
 }
 
-impl std.Json for bloodcord.ThreadAutoArchiveDuration {
+impl std.Json for ThreadAutoArchiveDuration {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ThreadAutoArchiveDuration.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ThreadAutoArchiveDuration.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -4162,7 +4162,7 @@ impl std.Json for bloodcord.ThreadAutoArchiveDuration {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.ThreadSearchTagSetting {
+pub enum ThreadSearchTagSetting {
     MatchAll,
     MatchSome,
     Unrecognized { value: str },
@@ -4184,7 +4184,7 @@ pub fn ThreadSearchTagSetting.from_code(value: str) -> ThreadSearchTagSetting {
     }
 }
 
-impl std.Json for bloodcord.ThreadSearchTagSetting {
+impl std.Json for ThreadSearchTagSetting {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ThreadSearchTagSetting.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ThreadSearchTagSetting.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -4192,7 +4192,7 @@ impl std.Json for bloodcord.ThreadSearchTagSetting {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ThreadSortOrder {
+pub enum ThreadSortOrder {
     LatestActivity,
     CreationDate,
     Unrecognized { value: i64 },
@@ -4214,7 +4214,7 @@ pub fn ThreadSortOrder.from_code(value: i64) -> ThreadSortOrder {
     }
 }
 
-impl std.Json for bloodcord.ThreadSortOrder {
+impl std.Json for ThreadSortOrder {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ThreadSortOrder.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ThreadSortOrder.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -4222,7 +4222,7 @@ impl std.Json for bloodcord.ThreadSortOrder {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.ThreadSortingMode {
+pub enum ThreadSortingMode {
     Relevance,
     CreationTime,
     LastMessageTime,
@@ -4250,7 +4250,7 @@ pub fn ThreadSortingMode.from_code(value: str) -> ThreadSortingMode {
     }
 }
 
-impl std.Json for bloodcord.ThreadSortingMode {
+impl std.Json for ThreadSortingMode {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ThreadSortingMode.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ThreadSortingMode.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }
@@ -4258,7 +4258,7 @@ impl std.Json for bloodcord.ThreadSortingMode {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.ThumbnailSize {
+pub enum ThumbnailSize {
     LargeResponsive,
     Large,
     MediumResponsive,
@@ -4289,7 +4289,7 @@ pub fn ThumbnailSize.from_code(value: i64) -> ThumbnailSize {
     }
 }
 
-impl std.Json for bloodcord.ThumbnailSize {
+impl std.Json for ThumbnailSize {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ThumbnailSize.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ThumbnailSize.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -4297,7 +4297,7 @@ impl std.Json for bloodcord.ThumbnailSize {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.UserNotificationSettings {
+pub enum UserNotificationSettings {
     AllMessages,
     OnlyMentions,
     Unrecognized { value: i64 },
@@ -4319,7 +4319,7 @@ pub fn UserNotificationSettings.from_code(value: i64) -> UserNotificationSetting
     }
 }
 
-impl std.Json for bloodcord.UserNotificationSettings {
+impl std.Json for UserNotificationSettings {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { UserNotificationSettings.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { UserNotificationSettings.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -4327,7 +4327,7 @@ impl std.Json for bloodcord.UserNotificationSettings {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.VerificationLevel {
+pub enum VerificationLevel {
     None,
     Low,
     Medium,
@@ -4358,7 +4358,7 @@ pub fn VerificationLevel.from_code(value: i64) -> VerificationLevel {
     }
 }
 
-impl std.Json for bloodcord.VerificationLevel {
+impl std.Json for VerificationLevel {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { VerificationLevel.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { VerificationLevel.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -4366,7 +4366,7 @@ impl std.Json for bloodcord.VerificationLevel {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.VideoQualityMode {
+pub enum VideoQualityMode {
     Auto,
     Full,
     Unrecognized { value: i64 },
@@ -4388,7 +4388,7 @@ pub fn VideoQualityMode.from_code(value: i64) -> VideoQualityMode {
     }
 }
 
-impl std.Json for bloodcord.VideoQualityMode {
+impl std.Json for VideoQualityMode {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { VideoQualityMode.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { VideoQualityMode.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -4396,7 +4396,7 @@ impl std.Json for bloodcord.VideoQualityMode {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.VoiceEffectAnimationType {
+pub enum VoiceEffectAnimationType {
     Premium,
     Basic,
     Unrecognized { value: i64 },
@@ -4418,7 +4418,7 @@ pub fn VoiceEffectAnimationType.from_code(value: i64) -> VoiceEffectAnimationTyp
     }
 }
 
-impl std.Json for bloodcord.VoiceEffectAnimationType {
+impl std.Json for VoiceEffectAnimationType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { VoiceEffectAnimationType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { VoiceEffectAnimationType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -4426,7 +4426,7 @@ impl std.Json for bloodcord.VoiceEffectAnimationType {
 }
 
 @derive(Copy, Eq, std.Show)
-pub enum bloodcord.WebhookType {
+pub enum WebhookType {
     GuildIncoming,
     ChannelFollower,
     ApplicationIncoming,
@@ -4451,7 +4451,7 @@ pub fn WebhookType.from_code(value: i64) -> WebhookType {
     }
 }
 
-impl std.Json for bloodcord.WebhookType {
+impl std.Json for WebhookType {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { WebhookType.from_code(std.Json.from_json<i64>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { WebhookType.from_code(std.Json.from_json_at<i64>(bytes, mut at, depth)?) }
@@ -4459,7 +4459,7 @@ impl std.Json for bloodcord.WebhookType {
 }
 
 @derive(Eq, std.Show)
-pub enum bloodcord.WidgetUserDiscriminator {
+pub enum WidgetUserDiscriminator {
     Zeroes,
     Unrecognized { value: str },
 }
@@ -4478,7 +4478,7 @@ pub fn WidgetUserDiscriminator.from_code(value: str) -> WidgetUserDiscriminator 
     }
 }
 
-impl std.Json for bloodcord.WidgetUserDiscriminator {
+impl std.Json for WidgetUserDiscriminator {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { WidgetUserDiscriminator.from_code(std.Json.from_json<str>(bytes, mut at)?) }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { WidgetUserDiscriminator.from_code(std.Json.from_json_at<str>(bytes, mut at, depth)?) }

@@ -5,16 +5,16 @@ namespace bloodcord
     outputs: ["default", "struct {T}.Details", "fn {T}.options"],
     uses: [bloodcord.OptionType, bloodcord.OptionInfo, bloodcord.TextOption, bloodcord.IntegerOption, bloodcord.NumberOption, bloodcord.ChannelOption, bloodcord.AttachmentOption, bloodcord.ChoiceOption, bloodcord.Channel, bloodcord.Attachment, bloodcord.User, bloodcord.Role, bloodcord.Mentionable, bloodcord.OptionList, bloodcord.option_list, bloodcord.describe_option, std.Option],
 )
-pub trait bloodcord.Options {
+pub trait Options {
     fn read(data: ApplicationCommandData) -> Self from {} fails { BadCommand };
 }
 
-impl bloodcord.Options for () {
+impl Options for () {
     fn read(_data: ApplicationCommandData) -> () fails { BadCommand } { () }
 }
 
 @budget(max_steps: 4000000)
-pub fn bloodcord.derive_options(s: std.meta.Schema) -> std.meta.DerivePlan {
+pub fn derive_options(s: std.meta.Schema) -> std.meta.DerivePlan {
     try { options_plan(s)? } catch {
         std.meta.Refused { field, reason } => .Refuse { field, reason },
     }

@@ -1,98 +1,98 @@
 namespace bloodcord
 
-pub fn bloodcord.get_my_application() -> Application needs { Rest } fails { ApiError } {
+pub fn get_my_application() -> Application needs { Rest } fails { ApiError } {
     let path = "/applications/@me"
     call<Application>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_my_application(body: ApplicationEdit = ApplicationEdit {}) -> Application needs { Rest } fails { ApiError } {
+pub fn update_my_application(body: ApplicationEdit = ApplicationEdit {}) -> Application needs { Rest } fails { ApiError } {
     let path = "/applications/@me"
     call<Application>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.get_application(application_id: ApplicationId) -> Application needs { Rest } fails { ApiError } {
+pub fn get_application(application_id: ApplicationId) -> Application needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}"
     call<Application>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_application(application_id: ApplicationId, body: ApplicationEdit = ApplicationEdit {}) -> Application needs { Rest } fails { ApiError } {
+pub fn update_application(application_id: ApplicationId, body: ApplicationEdit = ApplicationEdit {}) -> Application needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}"
     call<Application>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.applications_get_activity_instance(application_id: ApplicationId, instance_id: str) -> EmbeddedActivityInstance needs { Rest } fails { ApiError } {
+pub fn applications_get_activity_instance(application_id: ApplicationId, instance_id: str) -> EmbeddedActivityInstance needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/activity-instances/${url_part(instance_id)}"
     call<EmbeddedActivityInstance>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.upload_application_attachment(application_id: ApplicationId, file: Upload) -> ActivitiesAttachment needs { Rest } fails { ApiError } {
+pub fn upload_application_attachment(application_id: ApplicationId, file: Upload) -> ActivitiesAttachment needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/attachment"
     call<ActivitiesAttachment>(Request { method: .Post, path, parts: [file_part("file", file)] })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListApplicationCommandsQuery {
+pub struct ListApplicationCommandsQuery {
     pub with_localizations: Option<bool> = .None,
 }
 
-pub fn bloodcord.list_application_commands(application_id: ApplicationId, query: ListApplicationCommandsQuery = ListApplicationCommandsQuery {}) -> Vec<ApplicationCommand> needs { Rest } fails { ApiError } {
+pub fn list_application_commands(application_id: ApplicationId, query: ListApplicationCommandsQuery = ListApplicationCommandsQuery {}) -> Vec<ApplicationCommand> needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/commands"
     if query.with_localizations is .Some(value) { push_query(mut path, "with_localizations", "${value}") }
     call<Vec<ApplicationCommand>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_application_command(application_id: ApplicationId, body: ApplicationCommandCreate) -> ApplicationCommand needs { Rest } fails { ApiError } {
+pub fn create_application_command(application_id: ApplicationId, body: ApplicationCommandCreate) -> ApplicationCommand needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/commands"
     call<ApplicationCommand>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.bulk_set_application_commands(application_id: ApplicationId, body: Vec<ApplicationCommandCreate>) -> Vec<ApplicationCommand> needs { Rest } fails { ApiError } {
+pub fn bulk_set_application_commands(application_id: ApplicationId, body: Vec<ApplicationCommandCreate>) -> Vec<ApplicationCommand> needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/commands"
     call<Vec<ApplicationCommand>>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_application_command(application_id: ApplicationId, command_id: ApplicationCommandId) -> ApplicationCommand needs { Rest } fails { ApiError } {
+pub fn get_application_command(application_id: ApplicationId, command_id: ApplicationCommandId) -> ApplicationCommand needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/commands/${command_id}"
     call<ApplicationCommand>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_application_command(application_id: ApplicationId, command_id: ApplicationCommandId, body: ApplicationCommandEdit = ApplicationCommandEdit {}) -> ApplicationCommand needs { Rest } fails { ApiError } {
+pub fn update_application_command(application_id: ApplicationId, command_id: ApplicationCommandId, body: ApplicationCommandEdit = ApplicationCommandEdit {}) -> ApplicationCommand needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/commands/${command_id}"
     call<ApplicationCommand>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_application_command(application_id: ApplicationId, command_id: ApplicationCommandId) needs { Rest } fails { ApiError } {
+pub fn delete_application_command(application_id: ApplicationId, command_id: ApplicationCommandId) needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/commands/${command_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.list_application_emojis(application_id: ApplicationId) -> ListApplicationEmojis needs { Rest } fails { ApiError } {
+pub fn list_application_emojis(application_id: ApplicationId) -> ListApplicationEmojis needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/emojis"
     call<ListApplicationEmojis>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_application_emoji(application_id: ApplicationId, body: CreateApplicationEmoji) -> Emoji needs { Rest } fails { ApiError } {
+pub fn create_application_emoji(application_id: ApplicationId, body: CreateApplicationEmoji) -> Emoji needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/emojis"
     call<Emoji>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_application_emoji(application_id: ApplicationId, emoji_id: EmojiId) -> Emoji needs { Rest } fails { ApiError } {
+pub fn get_application_emoji(application_id: ApplicationId, emoji_id: EmojiId) -> Emoji needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/emojis/${emoji_id}"
     call<Emoji>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_application_emoji(application_id: ApplicationId, emoji_id: EmojiId, body: UpdateApplicationEmoji = UpdateApplicationEmoji {}) -> Emoji needs { Rest } fails { ApiError } {
+pub fn update_application_emoji(application_id: ApplicationId, emoji_id: EmojiId, body: UpdateApplicationEmoji = UpdateApplicationEmoji {}) -> Emoji needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/emojis/${emoji_id}"
     call<Emoji>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_application_emoji(application_id: ApplicationId, emoji_id: EmojiId) needs { Rest } fails { ApiError } {
+pub fn delete_application_emoji(application_id: ApplicationId, emoji_id: EmojiId) needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/emojis/${emoji_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetEntitlementsQuery {
+pub struct GetEntitlementsQuery {
     pub user_id: Option<UserId> = .None,
     pub sku_ids: Vec<SkuId> = [],
     pub guild_id: Option<GuildId> = .None,
@@ -104,7 +104,7 @@ pub struct bloodcord.GetEntitlementsQuery {
     pub only_active: Option<bool> = .None,
 }
 
-pub fn bloodcord.get_entitlements(application_id: ApplicationId, query: GetEntitlementsQuery = GetEntitlementsQuery {}) -> Vec<Entitlement> needs { Rest } fails { ApiError } {
+pub fn get_entitlements(application_id: ApplicationId, query: GetEntitlementsQuery = GetEntitlementsQuery {}) -> Vec<Entitlement> needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/entitlements"
     if query.user_id is .Some(value) { push_query(mut path, "user_id", "${value}") }
     push_query_joined(mut path, "sku_ids", ["$item" for item in query.sku_ids])
@@ -118,126 +118,126 @@ pub fn bloodcord.get_entitlements(application_id: ApplicationId, query: GetEntit
     call<Vec<Entitlement>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_entitlement(application_id: ApplicationId, body: EntitlementCreate) -> Entitlement needs { Rest } fails { ApiError } {
+pub fn create_entitlement(application_id: ApplicationId, body: EntitlementCreate) -> Entitlement needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/entitlements"
     call<Entitlement>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_entitlement(application_id: ApplicationId, entitlement_id: EntitlementId) -> Entitlement needs { Rest } fails { ApiError } {
+pub fn get_entitlement(application_id: ApplicationId, entitlement_id: EntitlementId) -> Entitlement needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/entitlements/${entitlement_id}"
     call<Entitlement>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.delete_entitlement(application_id: ApplicationId, entitlement_id: EntitlementId) needs { Rest } fails { ApiError } {
+pub fn delete_entitlement(application_id: ApplicationId, entitlement_id: EntitlementId) needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/entitlements/${entitlement_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.consume_entitlement(application_id: ApplicationId, entitlement_id: EntitlementId) needs { Rest } fails { ApiError } {
+pub fn consume_entitlement(application_id: ApplicationId, entitlement_id: EntitlementId) needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/entitlements/${entitlement_id}/consume"
     call_empty(Request { method: .Post, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListGuildApplicationCommandsQuery {
+pub struct ListGuildApplicationCommandsQuery {
     pub with_localizations: Option<bool> = .None,
 }
 
-pub fn bloodcord.list_guild_application_commands(application_id: ApplicationId, guild_id: GuildId, query: ListGuildApplicationCommandsQuery = ListGuildApplicationCommandsQuery {}) -> Vec<ApplicationCommand> needs { Rest } fails { ApiError } {
+pub fn list_guild_application_commands(application_id: ApplicationId, guild_id: GuildId, query: ListGuildApplicationCommandsQuery = ListGuildApplicationCommandsQuery {}) -> Vec<ApplicationCommand> needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands"
     if query.with_localizations is .Some(value) { push_query(mut path, "with_localizations", "${value}") }
     call<Vec<ApplicationCommand>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_guild_application_command(application_id: ApplicationId, guild_id: GuildId, body: ApplicationCommandCreate) -> ApplicationCommand needs { Rest } fails { ApiError } {
+pub fn create_guild_application_command(application_id: ApplicationId, guild_id: GuildId, body: ApplicationCommandCreate) -> ApplicationCommand needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands"
     call<ApplicationCommand>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.bulk_set_guild_application_commands(application_id: ApplicationId, guild_id: GuildId, body: Vec<ApplicationCommandCreate>) -> Vec<ApplicationCommand> needs { Rest } fails { ApiError } {
+pub fn bulk_set_guild_application_commands(application_id: ApplicationId, guild_id: GuildId, body: Vec<ApplicationCommandCreate>) -> Vec<ApplicationCommand> needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands"
     call<Vec<ApplicationCommand>>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.list_guild_application_command_permissions(application_id: ApplicationId, guild_id: GuildId) -> Vec<GuildApplicationCommandPermissions> needs { Rest } fails { ApiError } {
+pub fn list_guild_application_command_permissions(application_id: ApplicationId, guild_id: GuildId) -> Vec<GuildApplicationCommandPermissions> needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands/permissions"
     call<Vec<GuildApplicationCommandPermissions>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_guild_application_command(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId) -> ApplicationCommand needs { Rest } fails { ApiError } {
+pub fn get_guild_application_command(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId) -> ApplicationCommand needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands/${command_id}"
     call<ApplicationCommand>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_guild_application_command(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: ApplicationCommandEdit = ApplicationCommandEdit {}) -> ApplicationCommand needs { Rest } fails { ApiError } {
+pub fn update_guild_application_command(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: ApplicationCommandEdit = ApplicationCommandEdit {}) -> ApplicationCommand needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands/${command_id}"
     call<ApplicationCommand>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_guild_application_command(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId) needs { Rest } fails { ApiError } {
+pub fn delete_guild_application_command(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId) needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands/${command_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.get_guild_application_command_permissions(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId) -> GuildApplicationCommandPermissions needs { Rest } fails { ApiError } {
+pub fn get_guild_application_command_permissions(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId) -> GuildApplicationCommandPermissions needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands/${command_id}/permissions"
     call<GuildApplicationCommandPermissions>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.set_guild_application_command_permissions(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: SetGuildApplicationCommandPermissions = SetGuildApplicationCommandPermissions {}) -> GuildApplicationCommandPermissions needs { Rest } fails { ApiError } {
+pub fn set_guild_application_command_permissions(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: SetGuildApplicationCommandPermissions = SetGuildApplicationCommandPermissions {}) -> GuildApplicationCommandPermissions needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands/${command_id}/permissions"
     call<GuildApplicationCommandPermissions>(Request { method: .Put, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.get_application_role_connections_metadata(application_id: ApplicationId) -> Vec<ApplicationRoleConnectionsMetadataItem> needs { Rest } fails { ApiError } {
+pub fn get_application_role_connections_metadata(application_id: ApplicationId) -> Vec<ApplicationRoleConnectionsMetadataItem> needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/role-connections/metadata"
     call<Vec<ApplicationRoleConnectionsMetadataItem>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_application_role_connections_metadata(application_id: ApplicationId, body: Vec<ApplicationRoleConnectionsMetadataItem>) -> Vec<ApplicationRoleConnectionsMetadataItem> needs { Rest } fails { ApiError } {
+pub fn update_application_role_connections_metadata(application_id: ApplicationId, body: Vec<ApplicationRoleConnectionsMetadataItem>) -> Vec<ApplicationRoleConnectionsMetadataItem> needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/role-connections/metadata"
     call<Vec<ApplicationRoleConnectionsMetadataItem>>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_channel(channel_id: ChannelId) -> Channel needs { Rest } fails { ApiError } {
+pub fn get_channel(channel_id: ChannelId) -> Channel needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}"
     call<Channel>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_channel(channel_id: ChannelId, body: ChannelEdit = ChannelEdit {}) -> Channel needs { Rest } fails { ApiError } {
+pub fn update_channel(channel_id: ChannelId, body: ChannelEdit = ChannelEdit {}) -> Channel needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}"
     call<Channel>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_channel(channel_id: ChannelId) -> Channel needs { Rest } fails { ApiError } {
+pub fn delete_channel(channel_id: ChannelId) -> Channel needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}"
     call<Channel>(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.follow_channel(channel_id: ChannelId, body: FollowChannel) -> ChannelFollower needs { Rest } fails { ApiError } {
+pub fn follow_channel(channel_id: ChannelId, body: FollowChannel) -> ChannelFollower needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/followers"
     call<ChannelFollower>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.list_channel_invites(channel_id: ChannelId) -> Vec<Invite> needs { Rest } fails { ApiError } {
+pub fn list_channel_invites(channel_id: ChannelId) -> Vec<Invite> needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/invites"
     call<Vec<Invite>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_channel_invite(channel_id: ChannelId, body: InviteCreate = InviteCreate {}, target_users_file: Option<Upload> = .None) -> Invite needs { Rest } fails { ApiError } {
+pub fn create_channel_invite(channel_id: ChannelId, body: InviteCreate = InviteCreate {}, target_users_file: Option<Upload> = .None) -> Invite needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/invites"
     call<Invite>(Request { method: .Post, path, body: .Some(std.json.encode(body)), parts: optional_file("target_users_file", target_users_file) })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListMessagesQuery {
+pub struct ListMessagesQuery {
     pub around: Option<MessageId> = .None,
     pub before: Option<MessageId> = .None,
     pub after: Option<MessageId> = .None,
     pub limit: Option<i64> = .None,
 }
 
-pub fn bloodcord.list_messages(channel_id: ChannelId, query: ListMessagesQuery = ListMessagesQuery {}) -> Vec<Message> needs { Rest } fails { ApiError } {
+pub fn list_messages(channel_id: ChannelId, query: ListMessagesQuery = ListMessagesQuery {}) -> Vec<Message> needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages"
     if query.around is .Some(value) { push_query(mut path, "around", "${value}") }
     if query.before is .Some(value) { push_query(mut path, "before", "${value}") }
@@ -246,72 +246,72 @@ pub fn bloodcord.list_messages(channel_id: ChannelId, query: ListMessagesQuery =
     call<Vec<Message>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_message(channel_id: ChannelId, body: MessageCreate = MessageCreate {}, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
+pub fn create_message(channel_id: ChannelId, body: MessageCreate = MessageCreate {}, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages"
     call<Message>(Request { method: .Post, path, body: .Some(std.json.encode(body)), parts: attached_files(files) })?
 }
 
-pub fn bloodcord.bulk_delete_messages(channel_id: ChannelId, body: BulkDeleteMessages) needs { Rest } fails { ApiError } {
+pub fn bulk_delete_messages(channel_id: ChannelId, body: BulkDeleteMessages) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/bulk-delete"
     call_empty(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListPinsQuery {
+pub struct ListPinsQuery {
     pub before: Option<Timestamp> = .None,
     pub limit: Option<i64> = .None,
 }
 
-pub fn bloodcord.list_pins(channel_id: ChannelId, query: ListPinsQuery = ListPinsQuery {}) -> PinnedMessages needs { Rest } fails { ApiError } {
+pub fn list_pins(channel_id: ChannelId, query: ListPinsQuery = ListPinsQuery {}) -> PinnedMessages needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/pins"
     if query.before is .Some(value) { push_query(mut path, "before", "${value}") }
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
     call<PinnedMessages>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_pin(channel_id: ChannelId, message_id: MessageId) needs { Rest } fails { ApiError } {
+pub fn create_pin(channel_id: ChannelId, message_id: MessageId) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/pins/${message_id}"
     call_empty(Request { method: .Put, path })?
 }
 
-pub fn bloodcord.delete_pin(channel_id: ChannelId, message_id: MessageId) needs { Rest } fails { ApiError } {
+pub fn delete_pin(channel_id: ChannelId, message_id: MessageId) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/pins/${message_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.get_message(channel_id: ChannelId, message_id: MessageId) -> Message needs { Rest } fails { ApiError } {
+pub fn get_message(channel_id: ChannelId, message_id: MessageId) -> Message needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}"
     call<Message>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_message(channel_id: ChannelId, message_id: MessageId, body: MessageEdit = MessageEdit {}, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
+pub fn update_message(channel_id: ChannelId, message_id: MessageId, body: MessageEdit = MessageEdit {}, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}"
     call<Message>(Request { method: .Patch, path, body: .Some(body.to_json_str()), parts: attached_files(files) })?
 }
 
-pub fn bloodcord.delete_message(channel_id: ChannelId, message_id: MessageId) needs { Rest } fails { ApiError } {
+pub fn delete_message(channel_id: ChannelId, message_id: MessageId) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.crosspost_message(channel_id: ChannelId, message_id: MessageId) -> Message needs { Rest } fails { ApiError } {
+pub fn crosspost_message(channel_id: ChannelId, message_id: MessageId) -> Message needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}/crosspost"
     call<Message>(Request { method: .Post, path })?
 }
 
-pub fn bloodcord.delete_all_message_reactions(channel_id: ChannelId, message_id: MessageId) needs { Rest } fails { ApiError } {
+pub fn delete_all_message_reactions(channel_id: ChannelId, message_id: MessageId) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}/reactions"
     call_empty(Request { method: .Delete, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListMessageReactionsByEmojiQuery {
+pub struct ListMessageReactionsByEmojiQuery {
     pub after: Option<UserId> = .None,
     pub limit: Option<i64> = .None,
     pub type: Option<ReactionType> = .None,
 }
 
-pub fn bloodcord.list_message_reactions_by_emoji(channel_id: ChannelId, message_id: MessageId, emoji_name: str, query: ListMessageReactionsByEmojiQuery = ListMessageReactionsByEmojiQuery {}) -> Vec<User> needs { Rest } fails { ApiError } {
+pub fn list_message_reactions_by_emoji(channel_id: ChannelId, message_id: MessageId, emoji_name: str, query: ListMessageReactionsByEmojiQuery = ListMessageReactionsByEmojiQuery {}) -> Vec<User> needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}/reactions/${url_part(emoji_name)}"
     if query.after is .Some(value) { push_query(mut path, "after", "${value}") }
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
@@ -319,104 +319,104 @@ pub fn bloodcord.list_message_reactions_by_emoji(channel_id: ChannelId, message_
     call<Vec<User>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.delete_all_message_reactions_by_emoji(channel_id: ChannelId, message_id: MessageId, emoji_name: str) needs { Rest } fails { ApiError } {
+pub fn delete_all_message_reactions_by_emoji(channel_id: ChannelId, message_id: MessageId, emoji_name: str) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}/reactions/${url_part(emoji_name)}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.add_my_message_reaction(channel_id: ChannelId, message_id: MessageId, emoji_name: str) needs { Rest } fails { ApiError } {
+pub fn add_my_message_reaction(channel_id: ChannelId, message_id: MessageId, emoji_name: str) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}/reactions/${url_part(emoji_name)}/@me"
     call_empty(Request { method: .Put, path })?
 }
 
-pub fn bloodcord.delete_my_message_reaction(channel_id: ChannelId, message_id: MessageId, emoji_name: str) needs { Rest } fails { ApiError } {
+pub fn delete_my_message_reaction(channel_id: ChannelId, message_id: MessageId, emoji_name: str) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}/reactions/${url_part(emoji_name)}/@me"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.delete_user_message_reaction(channel_id: ChannelId, message_id: MessageId, emoji_name: str, user_id: UserId) needs { Rest } fails { ApiError } {
+pub fn delete_user_message_reaction(channel_id: ChannelId, message_id: MessageId, emoji_name: str, user_id: UserId) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}/reactions/${url_part(emoji_name)}/${user_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.create_thread_from_message(channel_id: ChannelId, message_id: MessageId, body: ThreadFromMessageCreate) -> Channel needs { Rest } fails { ApiError } {
+pub fn create_thread_from_message(channel_id: ChannelId, message_id: MessageId, body: ThreadFromMessageCreate) -> Channel needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}/threads"
     call<Channel>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetChannelMemberPermissionsQuery {
+pub struct GetChannelMemberPermissionsQuery {
     pub implicit: Option<bool> = .None,
 }
 
-pub fn bloodcord.get_channel_member_permissions(channel_id: ChannelId, user_id: UserId, query: GetChannelMemberPermissionsQuery = GetChannelMemberPermissionsQuery {}) -> Permissions needs { Rest } fails { ApiError } {
+pub fn get_channel_member_permissions(channel_id: ChannelId, user_id: UserId, query: GetChannelMemberPermissionsQuery = GetChannelMemberPermissionsQuery {}) -> Permissions needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/permissions/member/${user_id}"
     if query.implicit is .Some(value) { push_query(mut path, "implicit", "${value}") }
     call<Permissions>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetChannelRolePermissionsQuery {
+pub struct GetChannelRolePermissionsQuery {
     pub implicit: Option<bool> = .None,
 }
 
-pub fn bloodcord.get_channel_role_permissions(channel_id: ChannelId, role_id: RoleId, query: GetChannelRolePermissionsQuery = GetChannelRolePermissionsQuery {}) -> Permissions needs { Rest } fails { ApiError } {
+pub fn get_channel_role_permissions(channel_id: ChannelId, role_id: RoleId, query: GetChannelRolePermissionsQuery = GetChannelRolePermissionsQuery {}) -> Permissions needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/permissions/role/${role_id}"
     if query.implicit is .Some(value) { push_query(mut path, "implicit", "${value}") }
     call<Permissions>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.set_channel_permission_overwrite(channel_id: ChannelId, overwrite_id: Snowflake, body: SetChannelPermissionOverwrite = SetChannelPermissionOverwrite {}) needs { Rest } fails { ApiError } {
+pub fn set_channel_permission_overwrite(channel_id: ChannelId, overwrite_id: Snowflake, body: SetChannelPermissionOverwrite = SetChannelPermissionOverwrite {}) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/permissions/${overwrite_id}"
     call_empty(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.delete_channel_permission_overwrite(channel_id: ChannelId, overwrite_id: Snowflake) needs { Rest } fails { ApiError } {
+pub fn delete_channel_permission_overwrite(channel_id: ChannelId, overwrite_id: Snowflake) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/permissions/${overwrite_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetAnswerVotersQuery {
+pub struct GetAnswerVotersQuery {
     pub after: Option<UserId> = .None,
     pub limit: Option<i64> = .None,
 }
 
-pub fn bloodcord.get_answer_voters(channel_id: ChannelId, message_id: MessageId, answer_id: i64, query: GetAnswerVotersQuery = GetAnswerVotersQuery {}) -> PollAnswerDetails needs { Rest } fails { ApiError } {
+pub fn get_answer_voters(channel_id: ChannelId, message_id: MessageId, answer_id: i64, query: GetAnswerVotersQuery = GetAnswerVotersQuery {}) -> PollAnswerDetails needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/polls/${message_id}/answers/${answer_id}"
     if query.after is .Some(value) { push_query(mut path, "after", "${value}") }
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
     call<PollAnswerDetails>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.poll_expire(channel_id: ChannelId, message_id: MessageId) -> Message needs { Rest } fails { ApiError } {
+pub fn poll_expire(channel_id: ChannelId, message_id: MessageId) -> Message needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/polls/${message_id}/expire"
     call<Message>(Request { method: .Post, path })?
 }
 
-pub fn bloodcord.add_group_dm_user(channel_id: ChannelId, user_id: UserId, body: AddGroupDmUser = AddGroupDmUser {}) -> Option<Channel> needs { Rest } fails { ApiError } {
+pub fn add_group_dm_user(channel_id: ChannelId, user_id: UserId, body: AddGroupDmUser = AddGroupDmUser {}) -> Option<Channel> needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/recipients/${user_id}"
     call_maybe<Channel>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.delete_group_dm_user(channel_id: ChannelId, user_id: UserId) needs { Rest } fails { ApiError } {
+pub fn delete_group_dm_user(channel_id: ChannelId, user_id: UserId) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/recipients/${user_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.send_soundboard_sound(channel_id: ChannelId, body: SoundboardSoundSend) needs { Rest } fails { ApiError } {
+pub fn send_soundboard_sound(channel_id: ChannelId, body: SoundboardSoundSend) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/send-soundboard-sound"
     call_empty(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListThreadMembersQuery {
+pub struct ListThreadMembersQuery {
     pub with_member: Option<bool> = .None,
     pub limit: Option<i64> = .None,
     pub after: Option<UserId> = .None,
 }
 
-pub fn bloodcord.list_thread_members(channel_id: ChannelId, query: ListThreadMembersQuery = ListThreadMembersQuery {}) -> Vec<ThreadMember> needs { Rest } fails { ApiError } {
+pub fn list_thread_members(channel_id: ChannelId, query: ListThreadMembersQuery = ListThreadMembersQuery {}) -> Vec<ThreadMember> needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/thread-members"
     if query.with_member is .Some(value) { push_query(mut path, "with_member", "${value}") }
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
@@ -424,49 +424,49 @@ pub fn bloodcord.list_thread_members(channel_id: ChannelId, query: ListThreadMem
     call<Vec<ThreadMember>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.join_thread(channel_id: ChannelId) needs { Rest } fails { ApiError } {
+pub fn join_thread(channel_id: ChannelId) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/thread-members/@me"
     call_empty(Request { method: .Put, path })?
 }
 
-pub fn bloodcord.leave_thread(channel_id: ChannelId) needs { Rest } fails { ApiError } {
+pub fn leave_thread(channel_id: ChannelId) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/thread-members/@me"
     call_empty(Request { method: .Delete, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetThreadMemberQuery {
+pub struct GetThreadMemberQuery {
     pub with_member: Option<bool> = .None,
 }
 
-pub fn bloodcord.get_thread_member(channel_id: ChannelId, user_id: UserId, query: GetThreadMemberQuery = GetThreadMemberQuery {}) -> ThreadMember needs { Rest } fails { ApiError } {
+pub fn get_thread_member(channel_id: ChannelId, user_id: UserId, query: GetThreadMemberQuery = GetThreadMemberQuery {}) -> ThreadMember needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/thread-members/${user_id}"
     if query.with_member is .Some(value) { push_query(mut path, "with_member", "${value}") }
     call<ThreadMember>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.add_thread_member(channel_id: ChannelId, user_id: UserId) needs { Rest } fails { ApiError } {
+pub fn add_thread_member(channel_id: ChannelId, user_id: UserId) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/thread-members/${user_id}"
     call_empty(Request { method: .Put, path })?
 }
 
-pub fn bloodcord.delete_thread_member(channel_id: ChannelId, user_id: UserId) needs { Rest } fails { ApiError } {
+pub fn delete_thread_member(channel_id: ChannelId, user_id: UserId) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/thread-members/${user_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.create_thread(channel_id: ChannelId, body: ThreadCreate, files: Vec<Upload> = []) -> Channel needs { Rest } fails { ApiError } {
+pub fn create_thread(channel_id: ChannelId, body: ThreadCreate, files: Vec<Upload> = []) -> Channel needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/threads"
     call<Channel>(Request { method: .Post, path, body: .Some(std.json.encode(body)), parts: attached_files(files) })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListPrivateArchivedThreadsQuery {
+pub struct ListPrivateArchivedThreadsQuery {
     pub before: Option<Timestamp> = .None,
     pub limit: Option<i64> = .None,
 }
 
-pub fn bloodcord.list_private_archived_threads(channel_id: ChannelId, query: ListPrivateArchivedThreadsQuery = ListPrivateArchivedThreadsQuery {}) -> Threads needs { Rest } fails { ApiError } {
+pub fn list_private_archived_threads(channel_id: ChannelId, query: ListPrivateArchivedThreadsQuery = ListPrivateArchivedThreadsQuery {}) -> Threads needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/threads/archived/private"
     if query.before is .Some(value) { push_query(mut path, "before", "${value}") }
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
@@ -474,12 +474,12 @@ pub fn bloodcord.list_private_archived_threads(channel_id: ChannelId, query: Lis
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListPublicArchivedThreadsQuery {
+pub struct ListPublicArchivedThreadsQuery {
     pub before: Option<Timestamp> = .None,
     pub limit: Option<i64> = .None,
 }
 
-pub fn bloodcord.list_public_archived_threads(channel_id: ChannelId, query: ListPublicArchivedThreadsQuery = ListPublicArchivedThreadsQuery {}) -> Threads needs { Rest } fails { ApiError } {
+pub fn list_public_archived_threads(channel_id: ChannelId, query: ListPublicArchivedThreadsQuery = ListPublicArchivedThreadsQuery {}) -> Threads needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/threads/archived/public"
     if query.before is .Some(value) { push_query(mut path, "before", "${value}") }
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
@@ -487,7 +487,7 @@ pub fn bloodcord.list_public_archived_threads(channel_id: ChannelId, query: List
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ThreadSearchQuery {
+pub struct ThreadSearchQuery {
     pub name: Option<str> = .None,
     pub slop: Option<i64> = .None,
     pub min_id: Option<ChannelId> = .None,
@@ -501,7 +501,7 @@ pub struct bloodcord.ThreadSearchQuery {
     pub offset: Option<i64> = .None,
 }
 
-pub fn bloodcord.thread_search(channel_id: ChannelId, query: ThreadSearchQuery = ThreadSearchQuery {}) -> ThreadSearchResult needs { Rest } fails { ApiError } {
+pub fn thread_search(channel_id: ChannelId, query: ThreadSearchQuery = ThreadSearchQuery {}) -> ThreadSearchResult needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/threads/search"
     if query.name is .Some(value) { push_query(mut path, "name", "${value}") }
     if query.slop is .Some(value) { push_query(mut path, "slop", "${value}") }
@@ -517,72 +517,72 @@ pub fn bloodcord.thread_search(channel_id: ChannelId, query: ThreadSearchQuery =
     call<ThreadSearchResult>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.trigger_typing_indicator(channel_id: ChannelId) -> Option<TypingIndicator> needs { Rest } fails { ApiError } {
+pub fn trigger_typing_indicator(channel_id: ChannelId) -> Option<TypingIndicator> needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/typing"
     call_maybe<TypingIndicator>(Request { method: .Post, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListMyPrivateArchivedThreadsQuery {
+pub struct ListMyPrivateArchivedThreadsQuery {
     pub before: Option<ChannelId> = .None,
     pub limit: Option<i64> = .None,
 }
 
-pub fn bloodcord.list_my_private_archived_threads(channel_id: ChannelId, query: ListMyPrivateArchivedThreadsQuery = ListMyPrivateArchivedThreadsQuery {}) -> Threads needs { Rest } fails { ApiError } {
+pub fn list_my_private_archived_threads(channel_id: ChannelId, query: ListMyPrivateArchivedThreadsQuery = ListMyPrivateArchivedThreadsQuery {}) -> Threads needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/users/@me/threads/archived/private"
     if query.before is .Some(value) { push_query(mut path, "before", "${value}") }
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
     call<Threads>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_voice_channel_status(channel_id: ChannelId, body: UpdateVoiceChannelStatus = UpdateVoiceChannelStatus {}) needs { Rest } fails { ApiError } {
+pub fn update_voice_channel_status(channel_id: ChannelId, body: UpdateVoiceChannelStatus = UpdateVoiceChannelStatus {}) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/voice-status"
     call_empty(Request { method: .Put, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.list_channel_webhooks(channel_id: ChannelId) -> Vec<Webhook> needs { Rest } fails { ApiError } {
+pub fn list_channel_webhooks(channel_id: ChannelId) -> Vec<Webhook> needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/webhooks"
     call<Vec<Webhook>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_webhook(channel_id: ChannelId, body: CreateWebhook) -> Webhook needs { Rest } fails { ApiError } {
+pub fn create_webhook(channel_id: ChannelId, body: CreateWebhook) -> Webhook needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/webhooks"
     call<Webhook>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_gateway() -> GatewayUrl needs { Rest } fails { ApiError } {
+pub fn get_gateway() -> GatewayUrl needs { Rest } fails { ApiError } {
     let path = "/gateway"
     call<GatewayUrl>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_bot_gateway() -> GatewayBot needs { Rest } fails { ApiError } {
+pub fn get_bot_gateway() -> GatewayBot needs { Rest } fails { ApiError } {
     let path = "/gateway/bot"
     call<GatewayBot>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_guild_template(code: str) -> GuildTemplate needs { Rest } fails { ApiError } {
+pub fn get_guild_template(code: str) -> GuildTemplate needs { Rest } fails { ApiError } {
     let path = "/guilds/templates/${url_part(code)}"
     call<GuildTemplate>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetGuildQuery {
+pub struct GetGuildQuery {
     pub with_counts: Option<bool> = .None,
 }
 
-pub fn bloodcord.get_guild(guild_id: GuildId, query: GetGuildQuery = GetGuildQuery {}) -> GuildWithCounts needs { Rest } fails { ApiError } {
+pub fn get_guild(guild_id: GuildId, query: GetGuildQuery = GetGuildQuery {}) -> GuildWithCounts needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}"
     if query.with_counts is .Some(value) { push_query(mut path, "with_counts", "${value}") }
     call<GuildWithCounts>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_guild(guild_id: GuildId, body: GuildEdit = GuildEdit {}) -> Guild needs { Rest } fails { ApiError } {
+pub fn update_guild(guild_id: GuildId, body: GuildEdit = GuildEdit {}) -> Guild needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}"
     call<Guild>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListGuildAuditLogEntriesQuery {
+pub struct ListGuildAuditLogEntriesQuery {
     pub user_id: Option<UserId> = .None,
     pub target_id: Option<Snowflake> = .None,
     pub action_type: Option<AuditLogActionType> = .None,
@@ -591,7 +591,7 @@ pub struct bloodcord.ListGuildAuditLogEntriesQuery {
     pub limit: Option<i64> = .None,
 }
 
-pub fn bloodcord.list_guild_audit_log_entries(guild_id: GuildId, query: ListGuildAuditLogEntriesQuery = ListGuildAuditLogEntriesQuery {}) -> GuildAuditLog needs { Rest } fails { ApiError } {
+pub fn list_guild_audit_log_entries(guild_id: GuildId, query: ListGuildAuditLogEntriesQuery = ListGuildAuditLogEntriesQuery {}) -> GuildAuditLog needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/audit-logs"
     if query.user_id is .Some(value) { push_query(mut path, "user_id", "${value}") }
     if query.target_id is .Some(value) { push_query(mut path, "target_id", "${value}") }
@@ -602,39 +602,39 @@ pub fn bloodcord.list_guild_audit_log_entries(guild_id: GuildId, query: ListGuil
     call<GuildAuditLog>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.list_auto_moderation_rules(guild_id: GuildId) -> Vec<AutoModerationRule> needs { Rest } fails { ApiError } {
+pub fn list_auto_moderation_rules(guild_id: GuildId) -> Vec<AutoModerationRule> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/auto-moderation/rules"
     call<Vec<AutoModerationRule>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_auto_moderation_rule(guild_id: GuildId, body: AutoModerationRuleCreate) -> AutoModerationRule needs { Rest } fails { ApiError } {
+pub fn create_auto_moderation_rule(guild_id: GuildId, body: AutoModerationRuleCreate) -> AutoModerationRule needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/auto-moderation/rules"
     call<AutoModerationRule>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_auto_moderation_rule(guild_id: GuildId, rule_id: AutoModerationRuleId) -> AutoModerationRule needs { Rest } fails { ApiError } {
+pub fn get_auto_moderation_rule(guild_id: GuildId, rule_id: AutoModerationRuleId) -> AutoModerationRule needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/auto-moderation/rules/${rule_id}"
     call<AutoModerationRule>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_auto_moderation_rule(guild_id: GuildId, rule_id: AutoModerationRuleId, body: AutoModerationRuleEdit = AutoModerationRuleEdit {}) -> AutoModerationRule needs { Rest } fails { ApiError } {
+pub fn update_auto_moderation_rule(guild_id: GuildId, rule_id: AutoModerationRuleId, body: AutoModerationRuleEdit = AutoModerationRuleEdit {}) -> AutoModerationRule needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/auto-moderation/rules/${rule_id}"
     call<AutoModerationRule>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_auto_moderation_rule(guild_id: GuildId, rule_id: AutoModerationRuleId) needs { Rest } fails { ApiError } {
+pub fn delete_auto_moderation_rule(guild_id: GuildId, rule_id: AutoModerationRuleId) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/auto-moderation/rules/${rule_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListGuildBansQuery {
+pub struct ListGuildBansQuery {
     pub limit: Option<i64> = .None,
     pub before: Option<UserId> = .None,
     pub after: Option<UserId> = .None,
 }
 
-pub fn bloodcord.list_guild_bans(guild_id: GuildId, query: ListGuildBansQuery = ListGuildBansQuery {}) -> Vec<GuildBan> needs { Rest } fails { ApiError } {
+pub fn list_guild_bans(guild_id: GuildId, query: ListGuildBansQuery = ListGuildBansQuery {}) -> Vec<GuildBan> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/bans"
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
     if query.before is .Some(value) { push_query(mut path, "before", "${value}") }
@@ -642,149 +642,149 @@ pub fn bloodcord.list_guild_bans(guild_id: GuildId, query: ListGuildBansQuery = 
     call<Vec<GuildBan>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_guild_ban(guild_id: GuildId, user_id: UserId) -> GuildBan needs { Rest } fails { ApiError } {
+pub fn get_guild_ban(guild_id: GuildId, user_id: UserId) -> GuildBan needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/bans/${user_id}"
     call<GuildBan>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.ban_user_from_guild(guild_id: GuildId, user_id: UserId, body: BanUserFromGuild = BanUserFromGuild {}) needs { Rest } fails { ApiError } {
+pub fn ban_user_from_guild(guild_id: GuildId, user_id: UserId, body: BanUserFromGuild = BanUserFromGuild {}) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/bans/${user_id}"
     call_empty(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.unban_user_from_guild(guild_id: GuildId, user_id: UserId, body: UnbanUserFromGuild = UnbanUserFromGuild {}) needs { Rest } fails { ApiError } {
+pub fn unban_user_from_guild(guild_id: GuildId, user_id: UserId, body: UnbanUserFromGuild = UnbanUserFromGuild {}) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/bans/${user_id}"
     call_empty(Request { method: .Delete, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.bulk_ban_users_from_guild(guild_id: GuildId, body: BulkBanUsers = BulkBanUsers {}) -> BulkBanUsers needs { Rest } fails { ApiError } {
+pub fn bulk_ban_users_from_guild(guild_id: GuildId, body: BulkBanUsers = BulkBanUsers {}) -> BulkBanUsers needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/bulk-ban"
     call<BulkBanUsers>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.list_guild_channels(guild_id: GuildId) -> Vec<Channel> needs { Rest } fails { ApiError } {
+pub fn list_guild_channels(guild_id: GuildId) -> Vec<Channel> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/channels"
     call<Vec<Channel>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_guild_channel(guild_id: GuildId, body: GuildChannelCreate) -> Channel needs { Rest } fails { ApiError } {
+pub fn create_guild_channel(guild_id: GuildId, body: GuildChannelCreate) -> Channel needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/channels"
     call<Channel>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.bulk_update_guild_channels(guild_id: GuildId, body: Vec<BulkUpdateGuildChannelsBody>) needs { Rest } fails { ApiError } {
+pub fn bulk_update_guild_channels(guild_id: GuildId, body: Vec<BulkUpdateGuildChannelsBody>) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/channels"
     call_empty(Request { method: .Patch, path, body: .Some(json_list([item.to_json_str() for item in body])) })?
 }
 
-pub fn bloodcord.list_guild_emojis(guild_id: GuildId) -> Vec<Emoji> needs { Rest } fails { ApiError } {
+pub fn list_guild_emojis(guild_id: GuildId) -> Vec<Emoji> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/emojis"
     call<Vec<Emoji>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_guild_emoji(guild_id: GuildId, body: CreateGuildEmoji) -> Emoji needs { Rest } fails { ApiError } {
+pub fn create_guild_emoji(guild_id: GuildId, body: CreateGuildEmoji) -> Emoji needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/emojis"
     call<Emoji>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_guild_emoji(guild_id: GuildId, emoji_id: EmojiId) -> Emoji needs { Rest } fails { ApiError } {
+pub fn get_guild_emoji(guild_id: GuildId, emoji_id: EmojiId) -> Emoji needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/emojis/${emoji_id}"
     call<Emoji>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_guild_emoji(guild_id: GuildId, emoji_id: EmojiId, body: UpdateGuildEmoji = UpdateGuildEmoji {}) -> Emoji needs { Rest } fails { ApiError } {
+pub fn update_guild_emoji(guild_id: GuildId, emoji_id: EmojiId, body: UpdateGuildEmoji = UpdateGuildEmoji {}) -> Emoji needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/emojis/${emoji_id}"
     call<Emoji>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_guild_emoji(guild_id: GuildId, emoji_id: EmojiId) needs { Rest } fails { ApiError } {
+pub fn delete_guild_emoji(guild_id: GuildId, emoji_id: EmojiId) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/emojis/${emoji_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.update_guild_incident_actions(guild_id: GuildId, body: GuildIncidentActions = GuildIncidentActions {}) -> GuildIncidentsData needs { Rest } fails { ApiError } {
+pub fn update_guild_incident_actions(guild_id: GuildId, body: GuildIncidentActions = GuildIncidentActions {}) -> GuildIncidentsData needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/incident-actions"
     call<GuildIncidentsData>(Request { method: .Put, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.list_guild_integrations(guild_id: GuildId) -> Vec<Integration> needs { Rest } fails { ApiError } {
+pub fn list_guild_integrations(guild_id: GuildId) -> Vec<Integration> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/integrations"
     call<Vec<Integration>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.delete_guild_integration(guild_id: GuildId, integration_id: IntegrationId) needs { Rest } fails { ApiError } {
+pub fn delete_guild_integration(guild_id: GuildId, integration_id: IntegrationId) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/integrations/${integration_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.list_guild_invites(guild_id: GuildId) -> Vec<Invite> needs { Rest } fails { ApiError } {
+pub fn list_guild_invites(guild_id: GuildId) -> Vec<Invite> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/invites"
     call<Vec<Invite>>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListGuildMembersQuery {
+pub struct ListGuildMembersQuery {
     pub limit: Option<i64> = .None,
     pub after: Option<UserId> = .None,
 }
 
-pub fn bloodcord.list_guild_members(guild_id: GuildId, query: ListGuildMembersQuery = ListGuildMembersQuery {}) -> Vec<GuildMember> needs { Rest } fails { ApiError } {
+pub fn list_guild_members(guild_id: GuildId, query: ListGuildMembersQuery = ListGuildMembersQuery {}) -> Vec<GuildMember> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/members"
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
     if query.after is .Some(value) { push_query(mut path, "after", "${value}") }
     call<Vec<GuildMember>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_my_guild_member(guild_id: GuildId, body: UpdateMyGuildMember = UpdateMyGuildMember {}) -> GuildMember needs { Rest } fails { ApiError } {
+pub fn update_my_guild_member(guild_id: GuildId, body: UpdateMyGuildMember = UpdateMyGuildMember {}) -> GuildMember needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/members/@me"
     call<GuildMember>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.SearchGuildMembersQuery {
+pub struct SearchGuildMembersQuery {
     pub limit: Option<i64> = .None,
     pub query: str,
 }
 
-pub fn bloodcord.search_guild_members(guild_id: GuildId, query: SearchGuildMembersQuery) -> Vec<GuildMember> needs { Rest } fails { ApiError } {
+pub fn search_guild_members(guild_id: GuildId, query: SearchGuildMembersQuery) -> Vec<GuildMember> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/members/search"
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
     push_query(mut path, "query", "${query.query}")
     call<Vec<GuildMember>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_guild_member(guild_id: GuildId, user_id: UserId) -> GuildMember needs { Rest } fails { ApiError } {
+pub fn get_guild_member(guild_id: GuildId, user_id: UserId) -> GuildMember needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/members/${user_id}"
     call<GuildMember>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.add_guild_member(guild_id: GuildId, user_id: UserId, body: BotAddGuildMember) -> Option<GuildMember> needs { Rest } fails { ApiError } {
+pub fn add_guild_member(guild_id: GuildId, user_id: UserId, body: BotAddGuildMember) -> Option<GuildMember> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/members/${user_id}"
     call_maybe<GuildMember>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.update_guild_member(guild_id: GuildId, user_id: UserId, body: UpdateGuildMember = UpdateGuildMember {}) -> Option<GuildMember> needs { Rest } fails { ApiError } {
+pub fn update_guild_member(guild_id: GuildId, user_id: UserId, body: UpdateGuildMember = UpdateGuildMember {}) -> Option<GuildMember> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/members/${user_id}"
     call_maybe<GuildMember>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_guild_member(guild_id: GuildId, user_id: UserId) needs { Rest } fails { ApiError } {
+pub fn delete_guild_member(guild_id: GuildId, user_id: UserId) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/members/${user_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.add_guild_member_role(guild_id: GuildId, user_id: UserId, role_id: RoleId) needs { Rest } fails { ApiError } {
+pub fn add_guild_member_role(guild_id: GuildId, user_id: UserId, role_id: RoleId) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/members/${user_id}/roles/${role_id}"
     call_empty(Request { method: .Put, path })?
 }
 
-pub fn bloodcord.delete_guild_member_role(guild_id: GuildId, user_id: UserId, role_id: RoleId) needs { Rest } fails { ApiError } {
+pub fn delete_guild_member_role(guild_id: GuildId, user_id: UserId, role_id: RoleId) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/members/${user_id}/roles/${role_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GuildSearchQuery {
+pub struct GuildSearchQuery {
     pub sort_by: Option<SortingMode> = .None,
     pub sort_order: Option<SortingOrder> = .None,
     pub content: Option<str> = .None,
@@ -811,7 +811,7 @@ pub struct bloodcord.GuildSearchQuery {
     pub channel_id: Vec<ChannelId> = [],
 }
 
-pub fn bloodcord.guild_search(guild_id: GuildId, query: GuildSearchQuery = GuildSearchQuery {}) -> GuildSearchResult needs { Rest } fails { ApiError } {
+pub fn guild_search(guild_id: GuildId, query: GuildSearchQuery = GuildSearchQuery {}) -> GuildSearchResult needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/messages/search"
     if query.sort_by is .Some(value) { push_query(mut path, "sort_by", "${value.code()}") }
     if query.sort_order is .Some(value) { push_query(mut path, "sort_order", "${value.code()}") }
@@ -840,68 +840,68 @@ pub fn bloodcord.guild_search(guild_id: GuildId, query: GuildSearchQuery = Guild
     call<GuildSearchResult>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_guild_new_member_welcome(guild_id: GuildId) -> Option<GuildHomeSettings> needs { Rest } fails { ApiError } {
+pub fn get_guild_new_member_welcome(guild_id: GuildId) -> Option<GuildHomeSettings> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/new-member-welcome"
     call_maybe<GuildHomeSettings>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_guilds_onboarding(guild_id: GuildId) -> UserGuildOnboarding needs { Rest } fails { ApiError } {
+pub fn get_guilds_onboarding(guild_id: GuildId) -> UserGuildOnboarding needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/onboarding"
     call<UserGuildOnboarding>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.put_guilds_onboarding(guild_id: GuildId, body: GuildOnboardingEdit = GuildOnboardingEdit {}) -> GuildOnboarding needs { Rest } fails { ApiError } {
+pub fn put_guilds_onboarding(guild_id: GuildId, body: GuildOnboardingEdit = GuildOnboardingEdit {}) -> GuildOnboarding needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/onboarding"
     call<GuildOnboarding>(Request { method: .Put, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.get_guild_member_permissions(guild_id: GuildId, user_id: UserId) -> Permissions needs { Rest } fails { ApiError } {
+pub fn get_guild_member_permissions(guild_id: GuildId, user_id: UserId) -> Permissions needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/permissions/member/${user_id}"
     call<Permissions>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_guild_role_permissions(guild_id: GuildId, role_id: RoleId) -> Permissions needs { Rest } fails { ApiError } {
+pub fn get_guild_role_permissions(guild_id: GuildId, role_id: RoleId) -> Permissions needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/permissions/role/${role_id}"
     call<Permissions>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_guild_preview(guild_id: GuildId) -> GuildPreview needs { Rest } fails { ApiError } {
+pub fn get_guild_preview(guild_id: GuildId) -> GuildPreview needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/preview"
     call<GuildPreview>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.PreviewPruneGuildQuery {
+pub struct PreviewPruneGuildQuery {
     pub days: Option<i64> = .None,
     pub include_roles: Vec<RoleId> = [],
 }
 
-pub fn bloodcord.preview_prune_guild(guild_id: GuildId, query: PreviewPruneGuildQuery = PreviewPruneGuildQuery {}) -> GuildPrune needs { Rest } fails { ApiError } {
+pub fn preview_prune_guild(guild_id: GuildId, query: PreviewPruneGuildQuery = PreviewPruneGuildQuery {}) -> GuildPrune needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/prune"
     if query.days is .Some(value) { push_query(mut path, "days", "${value}") }
     push_query_joined(mut path, "include_roles", ["$item" for item in query.include_roles])
     call<GuildPrune>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.prune_guild(guild_id: GuildId, body: PruneGuild = PruneGuild {}) -> GuildPrune needs { Rest } fails { ApiError } {
+pub fn prune_guild(guild_id: GuildId, body: PruneGuild = PruneGuild {}) -> GuildPrune needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/prune"
     call<GuildPrune>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.list_guild_voice_regions(guild_id: GuildId) -> Vec<VoiceRegion> needs { Rest } fails { ApiError } {
+pub fn list_guild_voice_regions(guild_id: GuildId) -> Vec<VoiceRegion> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/regions"
     call<Vec<VoiceRegion>>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetGuildJoinRequestsQuery {
+pub struct GetGuildJoinRequestsQuery {
     pub status: Option<GuildJoinRequestApplicationStatus> = .None,
     pub limit: Option<i64> = .None,
     pub before: Option<GuildJoinRequestId> = .None,
     pub after: Option<GuildJoinRequestId> = .None,
 }
 
-pub fn bloodcord.get_guild_join_requests(guild_id: GuildId, query: GetGuildJoinRequestsQuery = GetGuildJoinRequestsQuery {}) -> GuildJoinRequestsList needs { Rest } fails { ApiError } {
+pub fn get_guild_join_requests(guild_id: GuildId, query: GetGuildJoinRequestsQuery = GetGuildJoinRequestsQuery {}) -> GuildJoinRequestsList needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/requests"
     if query.status is .Some(value) { push_query(mut path, "status", "${value.code()}") }
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
@@ -910,107 +910,107 @@ pub fn bloodcord.get_guild_join_requests(guild_id: GuildId, query: GetGuildJoinR
     call<GuildJoinRequestsList>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.action_guild_join_request(guild_id: GuildId, request_id: GuildJoinRequestId, body: ActionGuildJoinRequest = ActionGuildJoinRequest {}) -> GuildJoinRequest needs { Rest } fails { ApiError } {
+pub fn action_guild_join_request(guild_id: GuildId, request_id: GuildJoinRequestId, body: ActionGuildJoinRequest = ActionGuildJoinRequest {}) -> GuildJoinRequest needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/requests/${request_id}"
     call<GuildJoinRequest>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.list_guild_roles(guild_id: GuildId) -> Vec<Role> needs { Rest } fails { ApiError } {
+pub fn list_guild_roles(guild_id: GuildId) -> Vec<Role> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/roles"
     call<Vec<Role>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_guild_role(guild_id: GuildId, body: RoleCreate = RoleCreate {}) -> Role needs { Rest } fails { ApiError } {
+pub fn create_guild_role(guild_id: GuildId, body: RoleCreate = RoleCreate {}) -> Role needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/roles"
     call<Role>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.bulk_update_guild_roles(guild_id: GuildId, body: Vec<RolePosition>) -> Vec<Role> needs { Rest } fails { ApiError } {
+pub fn bulk_update_guild_roles(guild_id: GuildId, body: Vec<RolePosition>) -> Vec<Role> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/roles"
     call<Vec<Role>>(Request { method: .Patch, path, body: .Some(json_list([item.to_json_str() for item in body])) })?
 }
 
-pub fn bloodcord.guild_role_member_counts(guild_id: GuildId) -> Map<str, i64> needs { Rest } fails { ApiError } {
+pub fn guild_role_member_counts(guild_id: GuildId) -> Map<str, i64> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/roles/member-counts"
     call<Map<str, i64>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_guild_role(guild_id: GuildId, role_id: RoleId) -> Role needs { Rest } fails { ApiError } {
+pub fn get_guild_role(guild_id: GuildId, role_id: RoleId) -> Role needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/roles/${role_id}"
     call<Role>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_guild_role(guild_id: GuildId, role_id: RoleId, body: RoleEdit = RoleEdit {}) -> Role needs { Rest } fails { ApiError } {
+pub fn update_guild_role(guild_id: GuildId, role_id: RoleId, body: RoleEdit = RoleEdit {}) -> Role needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/roles/${role_id}"
     call<Role>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_guild_role(guild_id: GuildId, role_id: RoleId) needs { Rest } fails { ApiError } {
+pub fn delete_guild_role(guild_id: GuildId, role_id: RoleId) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/roles/${role_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListGuildScheduledEventsQuery {
+pub struct ListGuildScheduledEventsQuery {
     pub with_user_count: Option<bool> = .None,
 }
 
-pub fn bloodcord.list_guild_scheduled_events(guild_id: GuildId, query: ListGuildScheduledEventsQuery = ListGuildScheduledEventsQuery {}) -> Vec<GuildScheduledEvent> needs { Rest } fails { ApiError } {
+pub fn list_guild_scheduled_events(guild_id: GuildId, query: ListGuildScheduledEventsQuery = ListGuildScheduledEventsQuery {}) -> Vec<GuildScheduledEvent> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events"
     if query.with_user_count is .Some(value) { push_query(mut path, "with_user_count", "${value}") }
     call<Vec<GuildScheduledEvent>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_guild_scheduled_event(guild_id: GuildId, body: GuildScheduledEventCreate) -> GuildScheduledEvent needs { Rest } fails { ApiError } {
+pub fn create_guild_scheduled_event(guild_id: GuildId, body: GuildScheduledEventCreate) -> GuildScheduledEvent needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events"
     call<GuildScheduledEvent>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetGuildScheduledEventQuery {
+pub struct GetGuildScheduledEventQuery {
     pub with_user_count: Option<bool> = .None,
 }
 
-pub fn bloodcord.get_guild_scheduled_event(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, query: GetGuildScheduledEventQuery = GetGuildScheduledEventQuery {}) -> GuildScheduledEvent needs { Rest } fails { ApiError } {
+pub fn get_guild_scheduled_event(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, query: GetGuildScheduledEventQuery = GetGuildScheduledEventQuery {}) -> GuildScheduledEvent needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events/${guild_scheduled_event_id}"
     if query.with_user_count is .Some(value) { push_query(mut path, "with_user_count", "${value}") }
     call<GuildScheduledEvent>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_guild_scheduled_event(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, body: GuildScheduledEventEdit = GuildScheduledEventEdit {}) -> GuildScheduledEvent needs { Rest } fails { ApiError } {
+pub fn update_guild_scheduled_event(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, body: GuildScheduledEventEdit = GuildScheduledEventEdit {}) -> GuildScheduledEvent needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events/${guild_scheduled_event_id}"
     call<GuildScheduledEvent>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_guild_scheduled_event(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId) needs { Rest } fails { ApiError } {
+pub fn delete_guild_scheduled_event(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events/${guild_scheduled_event_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.create_guild_scheduled_event_exception(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, body: GuildScheduledEventExceptionCreate) -> GuildScheduledEventException needs { Rest } fails { ApiError } {
+pub fn create_guild_scheduled_event_exception(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, body: GuildScheduledEventExceptionCreate) -> GuildScheduledEventException needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events/${guild_scheduled_event_id}/exceptions"
     call<GuildScheduledEventException>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.update_guild_scheduled_event_exception(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, exception_id: GuildScheduledEventExceptionId, body: GuildScheduledEventExceptionEdit = GuildScheduledEventExceptionEdit {}) -> GuildScheduledEventException needs { Rest } fails { ApiError } {
+pub fn update_guild_scheduled_event_exception(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, exception_id: GuildScheduledEventExceptionId, body: GuildScheduledEventExceptionEdit = GuildScheduledEventExceptionEdit {}) -> GuildScheduledEventException needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events/${guild_scheduled_event_id}/exceptions/${exception_id}"
     call<GuildScheduledEventException>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_guild_scheduled_event_exception(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, exception_id: GuildScheduledEventExceptionId) needs { Rest } fails { ApiError } {
+pub fn delete_guild_scheduled_event_exception(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, exception_id: GuildScheduledEventExceptionId) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events/${guild_scheduled_event_id}/exceptions/${exception_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListGuildScheduledEventUsersQuery {
+pub struct ListGuildScheduledEventUsersQuery {
     pub with_member: Option<bool> = .None,
     pub limit: Option<i64> = .None,
     pub before: Option<UserId> = .None,
     pub after: Option<UserId> = .None,
 }
 
-pub fn bloodcord.list_guild_scheduled_event_users(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, query: ListGuildScheduledEventUsersQuery = ListGuildScheduledEventUsersQuery {}) -> Vec<ScheduledEventUser> needs { Rest } fails { ApiError } {
+pub fn list_guild_scheduled_event_users(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, query: ListGuildScheduledEventUsersQuery = ListGuildScheduledEventUsersQuery {}) -> Vec<ScheduledEventUser> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events/${guild_scheduled_event_id}/users"
     if query.with_member is .Some(value) { push_query(mut path, "with_member", "${value}") }
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
@@ -1020,25 +1020,25 @@ pub fn bloodcord.list_guild_scheduled_event_users(guild_id: GuildId, guild_sched
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.CountGuildScheduledEventUsersQuery {
+pub struct CountGuildScheduledEventUsersQuery {
     pub guild_scheduled_event_exception_ids: Vec<GuildScheduledEventExceptionId> = [],
 }
 
-pub fn bloodcord.count_guild_scheduled_event_users(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, query: CountGuildScheduledEventUsersQuery = CountGuildScheduledEventUsersQuery {}) -> ScheduledEventUserCount needs { Rest } fails { ApiError } {
+pub fn count_guild_scheduled_event_users(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, query: CountGuildScheduledEventUsersQuery = CountGuildScheduledEventUsersQuery {}) -> ScheduledEventUserCount needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events/${guild_scheduled_event_id}/users/counts"
     push_query_repeated(mut path, "guild_scheduled_event_exception_ids", ["$item" for item in query.guild_scheduled_event_exception_ids])
     call<ScheduledEventUserCount>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListGuildScheduledEventExceptionUsersQuery {
+pub struct ListGuildScheduledEventExceptionUsersQuery {
     pub with_member: Option<bool> = .None,
     pub limit: Option<i64> = .None,
     pub before: Option<UserId> = .None,
     pub after: Option<UserId> = .None,
 }
 
-pub fn bloodcord.list_guild_scheduled_event_exception_users(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, guild_scheduled_event_exception_id: GuildScheduledEventExceptionId, query: ListGuildScheduledEventExceptionUsersQuery = ListGuildScheduledEventExceptionUsersQuery {}) -> Vec<ScheduledEventUser> needs { Rest } fails { ApiError } {
+pub fn list_guild_scheduled_event_exception_users(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, guild_scheduled_event_exception_id: GuildScheduledEventExceptionId, query: ListGuildScheduledEventExceptionUsersQuery = ListGuildScheduledEventExceptionUsersQuery {}) -> Vec<ScheduledEventUser> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events/${guild_scheduled_event_id}/${guild_scheduled_event_exception_id}/users"
     if query.with_member is .Some(value) { push_query(mut path, "with_member", "${value}") }
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
@@ -1047,150 +1047,150 @@ pub fn bloodcord.list_guild_scheduled_event_exception_users(guild_id: GuildId, g
     call<Vec<ScheduledEventUser>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.list_guild_soundboard_sounds(guild_id: GuildId) -> ListGuildSoundboardSounds needs { Rest } fails { ApiError } {
+pub fn list_guild_soundboard_sounds(guild_id: GuildId) -> ListGuildSoundboardSounds needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/soundboard-sounds"
     call<ListGuildSoundboardSounds>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_guild_soundboard_sound(guild_id: GuildId, body: SoundboardSoundCreate) -> SoundboardSound needs { Rest } fails { ApiError } {
+pub fn create_guild_soundboard_sound(guild_id: GuildId, body: SoundboardSoundCreate) -> SoundboardSound needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/soundboard-sounds"
     call<SoundboardSound>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_guild_soundboard_sound(guild_id: GuildId, sound_id: SoundboardSoundId) -> SoundboardSound needs { Rest } fails { ApiError } {
+pub fn get_guild_soundboard_sound(guild_id: GuildId, sound_id: SoundboardSoundId) -> SoundboardSound needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/soundboard-sounds/${sound_id}"
     call<SoundboardSound>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_guild_soundboard_sound(guild_id: GuildId, sound_id: SoundboardSoundId, body: SoundboardSoundEdit = SoundboardSoundEdit {}) -> SoundboardSound needs { Rest } fails { ApiError } {
+pub fn update_guild_soundboard_sound(guild_id: GuildId, sound_id: SoundboardSoundId, body: SoundboardSoundEdit = SoundboardSoundEdit {}) -> SoundboardSound needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/soundboard-sounds/${sound_id}"
     call<SoundboardSound>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_guild_soundboard_sound(guild_id: GuildId, sound_id: SoundboardSoundId) needs { Rest } fails { ApiError } {
+pub fn delete_guild_soundboard_sound(guild_id: GuildId, sound_id: SoundboardSoundId) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/soundboard-sounds/${sound_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.list_guild_stickers(guild_id: GuildId) -> Vec<Sticker> needs { Rest } fails { ApiError } {
+pub fn list_guild_stickers(guild_id: GuildId) -> Vec<Sticker> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/stickers"
     call<Vec<Sticker>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_guild_sticker(guild_id: GuildId, file: Upload, body: CreateGuildSticker) -> Sticker needs { Rest } fails { ApiError } {
+pub fn create_guild_sticker(guild_id: GuildId, file: Upload, body: CreateGuildSticker) -> Sticker needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/stickers"
     call<Sticker>(Request { method: .Post, path, parts: joined_parts([form_parts(std.json.encode(body)), [file_part("file", file)]]) })?
 }
 
-pub fn bloodcord.get_guild_sticker(guild_id: GuildId, sticker_id: StickerId) -> Sticker needs { Rest } fails { ApiError } {
+pub fn get_guild_sticker(guild_id: GuildId, sticker_id: StickerId) -> Sticker needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/stickers/${sticker_id}"
     call<Sticker>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_guild_sticker(guild_id: GuildId, sticker_id: StickerId, body: UpdateGuildSticker = UpdateGuildSticker {}) -> Sticker needs { Rest } fails { ApiError } {
+pub fn update_guild_sticker(guild_id: GuildId, sticker_id: StickerId, body: UpdateGuildSticker = UpdateGuildSticker {}) -> Sticker needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/stickers/${sticker_id}"
     call<Sticker>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_guild_sticker(guild_id: GuildId, sticker_id: StickerId) needs { Rest } fails { ApiError } {
+pub fn delete_guild_sticker(guild_id: GuildId, sticker_id: StickerId) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/stickers/${sticker_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.list_guild_templates(guild_id: GuildId) -> Vec<GuildTemplate> needs { Rest } fails { ApiError } {
+pub fn list_guild_templates(guild_id: GuildId) -> Vec<GuildTemplate> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/templates"
     call<Vec<GuildTemplate>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_guild_template(guild_id: GuildId, body: CreateGuildTemplate) -> GuildTemplate needs { Rest } fails { ApiError } {
+pub fn create_guild_template(guild_id: GuildId, body: CreateGuildTemplate) -> GuildTemplate needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/templates"
     call<GuildTemplate>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.sync_guild_template(guild_id: GuildId, code: str) -> GuildTemplate needs { Rest } fails { ApiError } {
+pub fn sync_guild_template(guild_id: GuildId, code: str) -> GuildTemplate needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/templates/${url_part(code)}"
     call<GuildTemplate>(Request { method: .Put, path })?
 }
 
-pub fn bloodcord.update_guild_template(guild_id: GuildId, code: str, body: UpdateGuildTemplate = UpdateGuildTemplate {}) -> GuildTemplate needs { Rest } fails { ApiError } {
+pub fn update_guild_template(guild_id: GuildId, code: str, body: UpdateGuildTemplate = UpdateGuildTemplate {}) -> GuildTemplate needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/templates/${url_part(code)}"
     call<GuildTemplate>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_guild_template(guild_id: GuildId, code: str) -> GuildTemplate needs { Rest } fails { ApiError } {
+pub fn delete_guild_template(guild_id: GuildId, code: str) -> GuildTemplate needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/templates/${url_part(code)}"
     call<GuildTemplate>(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.get_active_guild_threads(guild_id: GuildId) -> Threads needs { Rest } fails { ApiError } {
+pub fn get_active_guild_threads(guild_id: GuildId) -> Threads needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/threads/active"
     call<Threads>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_guild_vanity_url(guild_id: GuildId) -> VanityURL needs { Rest } fails { ApiError } {
+pub fn get_guild_vanity_url(guild_id: GuildId) -> VanityURL needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/vanity-url"
     call<VanityURL>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_self_voice_state(guild_id: GuildId) -> VoiceState needs { Rest } fails { ApiError } {
+pub fn get_self_voice_state(guild_id: GuildId) -> VoiceState needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/voice-states/@me"
     call<VoiceState>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_self_voice_state(guild_id: GuildId, body: CurrentVoiceStateEdit = CurrentVoiceStateEdit {}) needs { Rest } fails { ApiError } {
+pub fn update_self_voice_state(guild_id: GuildId, body: CurrentVoiceStateEdit = CurrentVoiceStateEdit {}) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/voice-states/@me"
     call_empty(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.get_voice_state(guild_id: GuildId, user_id: UserId) -> VoiceState needs { Rest } fails { ApiError } {
+pub fn get_voice_state(guild_id: GuildId, user_id: UserId) -> VoiceState needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/voice-states/${user_id}"
     call<VoiceState>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_voice_state(guild_id: GuildId, user_id: UserId, body: VoiceStateEdit = VoiceStateEdit {}) needs { Rest } fails { ApiError } {
+pub fn update_voice_state(guild_id: GuildId, user_id: UserId, body: VoiceStateEdit = VoiceStateEdit {}) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/voice-states/${user_id}"
     call_empty(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.get_guild_webhooks(guild_id: GuildId) -> Vec<Webhook> needs { Rest } fails { ApiError } {
+pub fn get_guild_webhooks(guild_id: GuildId) -> Vec<Webhook> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/webhooks"
     call<Vec<Webhook>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_guild_welcome_screen(guild_id: GuildId) -> WelcomeScreen needs { Rest } fails { ApiError } {
+pub fn get_guild_welcome_screen(guild_id: GuildId) -> WelcomeScreen needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/welcome-screen"
     call<WelcomeScreen>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_guild_welcome_screen(guild_id: GuildId, body: WelcomeScreenEdit = WelcomeScreenEdit {}) -> WelcomeScreen needs { Rest } fails { ApiError } {
+pub fn update_guild_welcome_screen(guild_id: GuildId, body: WelcomeScreenEdit = WelcomeScreenEdit {}) -> WelcomeScreen needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/welcome-screen"
     call<WelcomeScreen>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.get_guild_widget_settings(guild_id: GuildId) -> WidgetSettings needs { Rest } fails { ApiError } {
+pub fn get_guild_widget_settings(guild_id: GuildId) -> WidgetSettings needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/widget"
     call<WidgetSettings>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_guild_widget_settings(guild_id: GuildId, body: UpdateGuildWidgetSettings = UpdateGuildWidgetSettings {}) -> WidgetSettings needs { Rest } fails { ApiError } {
+pub fn update_guild_widget_settings(guild_id: GuildId, body: UpdateGuildWidgetSettings = UpdateGuildWidgetSettings {}) -> WidgetSettings needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/widget"
     call<WidgetSettings>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.get_guild_widget(guild_id: GuildId) -> Widget needs { Rest } fails { ApiError } {
+pub fn get_guild_widget(guild_id: GuildId) -> Widget needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/widget.json"
     call<Widget>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.InviteResolveQuery {
+pub struct InviteResolveQuery {
     pub with_counts: Option<bool> = .None,
     pub guild_scheduled_event_id: Option<GuildScheduledEventId> = .None,
     pub target_channel_id: Option<ChannelId> = .None,
     pub target_message_id: Option<MessageId> = .None,
 }
 
-pub fn bloodcord.invite_resolve(code: str, query: InviteResolveQuery = InviteResolveQuery {}) -> Invite needs { Rest } fails { ApiError } {
+pub fn invite_resolve(code: str, query: InviteResolveQuery = InviteResolveQuery {}) -> Invite needs { Rest } fails { ApiError } {
     let path = "/invites/${url_part(code)}"
     if query.with_counts is .Some(value) { push_query(mut path, "with_counts", "${value}") }
     if query.guild_scheduled_event_id is .Some(value) { push_query(mut path, "guild_scheduled_event_id", "${value}") }
@@ -1199,181 +1199,181 @@ pub fn bloodcord.invite_resolve(code: str, query: InviteResolveQuery = InviteRes
     call<Invite>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.invite_revoke(code: str) -> Invite needs { Rest } fails { ApiError } {
+pub fn invite_revoke(code: str) -> Invite needs { Rest } fails { ApiError } {
     let path = "/invites/${url_part(code)}"
     call<Invite>(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.get_invite_target_users(code: str) -> str needs { Rest } fails { ApiError } {
+pub fn get_invite_target_users(code: str) -> str needs { Rest } fails { ApiError } {
     let path = "/invites/${url_part(code)}/target-users"
     Rest.send(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_invite_target_users(code: str, target_users_file: Upload) needs { Rest } fails { ApiError } {
+pub fn update_invite_target_users(code: str, target_users_file: Upload) needs { Rest } fails { ApiError } {
     let path = "/invites/${url_part(code)}/target-users"
     call_empty(Request { method: .Put, path, parts: [file_part("target_users_file", target_users_file)] })?
 }
 
-pub fn bloodcord.bulk_add_invite_target_users(code: str, body: BulkAddInviteTargetUsers) needs { Rest } fails { ApiError } {
+pub fn bulk_add_invite_target_users(code: str, body: BulkAddInviteTargetUsers) needs { Rest } fails { ApiError } {
     let path = "/invites/${url_part(code)}/target-users/bulk-add"
     call_empty(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.bulk_remove_invite_target_users(code: str, body: BulkRemoveInviteTargetUsers) needs { Rest } fails { ApiError } {
+pub fn bulk_remove_invite_target_users(code: str, body: BulkRemoveInviteTargetUsers) needs { Rest } fails { ApiError } {
     let path = "/invites/${url_part(code)}/target-users/bulk-delete"
     call_empty(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_invite_target_users_job_status(code: str) -> TargetUsersJobStatus needs { Rest } fails { ApiError } {
+pub fn get_invite_target_users_job_status(code: str) -> TargetUsersJobStatus needs { Rest } fails { ApiError } {
     let path = "/invites/${url_part(code)}/target-users/job-status"
     call<TargetUsersJobStatus>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.add_invite_target_user(code: str, user_id: UserId) needs { Rest } fails { ApiError } {
+pub fn add_invite_target_user(code: str, user_id: UserId) needs { Rest } fails { ApiError } {
     let path = "/invites/${url_part(code)}/target-users/${user_id}"
     call_empty(Request { method: .Put, path })?
 }
 
-pub fn bloodcord.remove_invite_target_user(code: str, user_id: UserId) needs { Rest } fails { ApiError } {
+pub fn remove_invite_target_user(code: str, user_id: UserId) needs { Rest } fails { ApiError } {
     let path = "/invites/${url_part(code)}/target-users/${user_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.create_lobby(body: CreateLobby = CreateLobby {}) -> Lobby needs { Rest } fails { ApiError } {
+pub fn create_lobby(body: CreateLobby = CreateLobby {}) -> Lobby needs { Rest } fails { ApiError } {
     let path = "/lobbies"
     call<Lobby>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.create_or_join_lobby(body: CreateOrJoinLobby) -> Lobby needs { Rest } fails { ApiError } {
+pub fn create_or_join_lobby(body: CreateOrJoinLobby) -> Lobby needs { Rest } fails { ApiError } {
     let path = "/lobbies"
     call<Lobby>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_lobby(lobby_id: LobbyId) -> Lobby needs { Rest } fails { ApiError } {
+pub fn get_lobby(lobby_id: LobbyId) -> Lobby needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}"
     call<Lobby>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.edit_lobby(lobby_id: LobbyId, body: EditLobby = EditLobby {}) -> Lobby needs { Rest } fails { ApiError } {
+pub fn edit_lobby(lobby_id: LobbyId, body: EditLobby = EditLobby {}) -> Lobby needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}"
     call<Lobby>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_lobby(lobby_id: LobbyId) needs { Rest } fails { ApiError } {
+pub fn delete_lobby(lobby_id: LobbyId) needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.edit_lobby_channel_link(lobby_id: LobbyId, body: EditLobbyChannelLink = EditLobbyChannelLink {}) -> Lobby needs { Rest } fails { ApiError } {
+pub fn edit_lobby_channel_link(lobby_id: LobbyId, body: EditLobbyChannelLink = EditLobbyChannelLink {}) -> Lobby needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/channel-linking"
     call<Lobby>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.leave_lobby(lobby_id: LobbyId) needs { Rest } fails { ApiError } {
+pub fn leave_lobby(lobby_id: LobbyId) needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/members/@me"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.create_linked_lobby_guild_invite_for_self(lobby_id: LobbyId) -> LobbyGuildInvite needs { Rest } fails { ApiError } {
+pub fn create_linked_lobby_guild_invite_for_self(lobby_id: LobbyId) -> LobbyGuildInvite needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/members/@me/invites"
     call<LobbyGuildInvite>(Request { method: .Post, path })?
 }
 
-pub fn bloodcord.bulk_update_lobby_members(lobby_id: LobbyId, body: Vec<BulkLobbyMember>) -> Vec<LobbyMember> needs { Rest } fails { ApiError } {
+pub fn bulk_update_lobby_members(lobby_id: LobbyId, body: Vec<BulkLobbyMember>) -> Vec<LobbyMember> needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/members/bulk"
     call<Vec<LobbyMember>>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.add_lobby_member(lobby_id: LobbyId, user_id: UserId, body: AddLobbyMember = AddLobbyMember {}) -> LobbyMember needs { Rest } fails { ApiError } {
+pub fn add_lobby_member(lobby_id: LobbyId, user_id: UserId, body: AddLobbyMember = AddLobbyMember {}) -> LobbyMember needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/members/${user_id}"
     call<LobbyMember>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.delete_lobby_member(lobby_id: LobbyId, user_id: UserId) needs { Rest } fails { ApiError } {
+pub fn delete_lobby_member(lobby_id: LobbyId, user_id: UserId) needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/members/${user_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.create_linked_lobby_guild_invite_for_user(lobby_id: LobbyId, user_id: UserId) -> LobbyGuildInvite needs { Rest } fails { ApiError } {
+pub fn create_linked_lobby_guild_invite_for_user(lobby_id: LobbyId, user_id: UserId) -> LobbyGuildInvite needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/members/${user_id}/invites"
     call<LobbyGuildInvite>(Request { method: .Post, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetLobbyMessagesQuery {
+pub struct GetLobbyMessagesQuery {
     pub limit: Option<i64> = .None,
 }
 
-pub fn bloodcord.get_lobby_messages(lobby_id: LobbyId, query: GetLobbyMessagesQuery = GetLobbyMessagesQuery {}) -> Vec<LobbyMessage> needs { Rest } fails { ApiError } {
+pub fn get_lobby_messages(lobby_id: LobbyId, query: GetLobbyMessagesQuery = GetLobbyMessagesQuery {}) -> Vec<LobbyMessage> needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/messages"
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
     call<Vec<LobbyMessage>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_lobby_message(lobby_id: LobbyId, body: LobbyMessageCreate = LobbyMessageCreate {}) -> LobbyMessage needs { Rest } fails { ApiError } {
+pub fn create_lobby_message(lobby_id: LobbyId, body: LobbyMessageCreate = LobbyMessageCreate {}) -> LobbyMessage needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/messages"
     call<LobbyMessage>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.update_lobby_message_external_moderation_metadata(lobby_id: LobbyId, message_id: MessageId, body: Map<str, str>) needs { Rest } fails { ApiError } {
+pub fn update_lobby_message_external_moderation_metadata(lobby_id: LobbyId, message_id: MessageId, body: Map<str, str>) needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/messages/${message_id}/moderation-metadata"
     call_empty(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_my_oauth2_authorization() -> OAuth2GetAuthorization needs { Rest } fails { ApiError } {
+pub fn get_my_oauth2_authorization() -> OAuth2GetAuthorization needs { Rest } fails { ApiError } {
     let path = "/oauth2/@me"
     call<OAuth2GetAuthorization>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_my_oauth2_application() -> Application needs { Rest } fails { ApiError } {
+pub fn get_my_oauth2_application() -> Application needs { Rest } fails { ApiError } {
     let path = "/oauth2/applications/@me"
     call<Application>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_public_keys() -> OAuth2GetKeys needs { Rest } fails { ApiError } {
+pub fn get_public_keys() -> OAuth2GetKeys needs { Rest } fails { ApiError } {
     let path = "/oauth2/keys"
     call<OAuth2GetKeys>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_openid_connect_userinfo() -> OAuth2GetOpenIDConnectUserInfo needs { Rest } fails { ApiError } {
+pub fn get_openid_connect_userinfo() -> OAuth2GetOpenIDConnectUserInfo needs { Rest } fails { ApiError } {
     let path = "/oauth2/userinfo"
     call<OAuth2GetOpenIDConnectUserInfo>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_user_message_external_moderation_metadata(user_id_1: UserId, user_id_2: UserId, message_id: MessageId, body: Map<str, str>) needs { Rest } fails { ApiError } {
+pub fn update_user_message_external_moderation_metadata(user_id_1: UserId, user_id_2: UserId, message_id: MessageId, body: Map<str, str>) needs { Rest } fails { ApiError } {
     let path = "/partner-sdk/dms/${user_id_1}/${user_id_2}/messages/${message_id}/moderation-metadata"
     call_empty(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.partner_sdk_unmerge_provisional_account(body: PartnerSdkUnmergeProvisionalAccount) needs { Rest } fails { ApiError } {
+pub fn partner_sdk_unmerge_provisional_account(body: PartnerSdkUnmergeProvisionalAccount) needs { Rest } fails { ApiError } {
     let path = "/partner-sdk/provisional-accounts/unmerge"
     call_empty(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.bot_partner_sdk_unmerge_provisional_account(body: BotPartnerSdkUnmergeProvisionalAccount) needs { Rest } fails { ApiError } {
+pub fn bot_partner_sdk_unmerge_provisional_account(body: BotPartnerSdkUnmergeProvisionalAccount) needs { Rest } fails { ApiError } {
     let path = "/partner-sdk/provisional-accounts/unmerge/bot"
     call_empty(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.partner_sdk_token(body: PartnerSdkToken) -> ProvisionalToken needs { Rest } fails { ApiError } {
+pub fn partner_sdk_token(body: PartnerSdkToken) -> ProvisionalToken needs { Rest } fails { ApiError } {
     let path = "/partner-sdk/token"
     call<ProvisionalToken>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.bot_partner_sdk_token(body: BotPartnerSdkToken) -> ProvisionalToken needs { Rest } fails { ApiError } {
+pub fn bot_partner_sdk_token(body: BotPartnerSdkToken) -> ProvisionalToken needs { Rest } fails { ApiError } {
     let path = "/partner-sdk/token/bot"
     call<ProvisionalToken>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetSkuSubscriptionsQuery {
+pub struct GetSkuSubscriptionsQuery {
     pub before: Option<SubscriptionId> = .None,
     pub after: Option<SubscriptionId> = .None,
     pub limit: Option<i64> = .None,
     pub user_id: Option<UserId> = .None,
 }
 
-pub fn bloodcord.get_sku_subscriptions(sku_id: SkuId, query: GetSkuSubscriptionsQuery = GetSkuSubscriptionsQuery {}) -> Vec<Subscription> needs { Rest } fails { ApiError } {
+pub fn get_sku_subscriptions(sku_id: SkuId, query: GetSkuSubscriptionsQuery = GetSkuSubscriptionsQuery {}) -> Vec<Subscription> needs { Rest } fails { ApiError } {
     let path = "/skus/${sku_id}/subscriptions"
     if query.before is .Some(value) { push_query(mut path, "before", "${value}") }
     if query.after is .Some(value) { push_query(mut path, "after", "${value}") }
@@ -1383,106 +1383,106 @@ pub fn bloodcord.get_sku_subscriptions(sku_id: SkuId, query: GetSkuSubscriptions
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetSkuSubscriptionQuery {
+pub struct GetSkuSubscriptionQuery {
     pub user_id: Option<UserId> = .None,
 }
 
-pub fn bloodcord.get_sku_subscription(sku_id: SkuId, subscription_id: SubscriptionId, query: GetSkuSubscriptionQuery = GetSkuSubscriptionQuery {}) -> Subscription needs { Rest } fails { ApiError } {
+pub fn get_sku_subscription(sku_id: SkuId, subscription_id: SubscriptionId, query: GetSkuSubscriptionQuery = GetSkuSubscriptionQuery {}) -> Subscription needs { Rest } fails { ApiError } {
     let path = "/skus/${sku_id}/subscriptions/${subscription_id}"
     if query.user_id is .Some(value) { push_query(mut path, "user_id", "${value}") }
     call<Subscription>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_soundboard_default_sounds() -> Vec<SoundboardSound> needs { Rest } fails { ApiError } {
+pub fn get_soundboard_default_sounds() -> Vec<SoundboardSound> needs { Rest } fails { ApiError } {
     let path = "/soundboard-default-sounds"
     call<Vec<SoundboardSound>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.create_stage_instance(body: CreateStageInstance) -> StageInstance needs { Rest } fails { ApiError } {
+pub fn create_stage_instance(body: CreateStageInstance) -> StageInstance needs { Rest } fails { ApiError } {
     let path = "/stage-instances"
     call<StageInstance>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.get_stage_instance(channel_id: ChannelId) -> StageInstance needs { Rest } fails { ApiError } {
+pub fn get_stage_instance(channel_id: ChannelId) -> StageInstance needs { Rest } fails { ApiError } {
     let path = "/stage-instances/${channel_id}"
     call<StageInstance>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_stage_instance(channel_id: ChannelId, body: UpdateStageInstance = UpdateStageInstance {}) -> StageInstance needs { Rest } fails { ApiError } {
+pub fn update_stage_instance(channel_id: ChannelId, body: UpdateStageInstance = UpdateStageInstance {}) -> StageInstance needs { Rest } fails { ApiError } {
     let path = "/stage-instances/${channel_id}"
     call<StageInstance>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_stage_instance(channel_id: ChannelId) needs { Rest } fails { ApiError } {
+pub fn delete_stage_instance(channel_id: ChannelId) needs { Rest } fails { ApiError } {
     let path = "/stage-instances/${channel_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.list_sticker_packs() -> StickerPackCollection needs { Rest } fails { ApiError } {
+pub fn list_sticker_packs() -> StickerPackCollection needs { Rest } fails { ApiError } {
     let path = "/sticker-packs"
     call<StickerPackCollection>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_sticker_pack(pack_id: StickerPackId) -> StickerPack needs { Rest } fails { ApiError } {
+pub fn get_sticker_pack(pack_id: StickerPackId) -> StickerPack needs { Rest } fails { ApiError } {
     let path = "/sticker-packs/${pack_id}"
     call<StickerPack>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_sticker(sticker_id: StickerId) -> Sticker needs { Rest } fails { ApiError } {
+pub fn get_sticker(sticker_id: StickerId) -> Sticker needs { Rest } fails { ApiError } {
     let path = "/stickers/${sticker_id}"
     call<Sticker>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_my_user() -> User needs { Rest } fails { ApiError } {
+pub fn get_my_user() -> User needs { Rest } fails { ApiError } {
     let path = "/users/@me"
     call<User>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_my_user(body: CurrentUserEdit) -> User needs { Rest } fails { ApiError } {
+pub fn update_my_user(body: CurrentUserEdit) -> User needs { Rest } fails { ApiError } {
     let path = "/users/@me"
     call<User>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetCurrentUserApplicationEntitlementsQuery {
+pub struct GetCurrentUserApplicationEntitlementsQuery {
     pub sku_ids: Vec<SkuId> = [],
     pub exclude_consumed: Option<bool> = .None,
 }
 
-pub fn bloodcord.get_current_user_application_entitlements(access_token: str, application_id: ApplicationId, query: GetCurrentUserApplicationEntitlementsQuery = GetCurrentUserApplicationEntitlementsQuery {}) -> Vec<Entitlement> needs { Rest } fails { ApiError } {
+pub fn get_current_user_application_entitlements(access_token: str, application_id: ApplicationId, query: GetCurrentUserApplicationEntitlementsQuery = GetCurrentUserApplicationEntitlementsQuery {}) -> Vec<Entitlement> needs { Rest } fails { ApiError } {
     let path = "/users/@me/applications/${application_id}/entitlements"
     push_query_joined(mut path, "sku_ids", ["$item" for item in query.sku_ids])
     if query.exclude_consumed is .Some(value) { push_query(mut path, "exclude_consumed", "${value}") }
     call<Vec<Entitlement>>(Request { method: .Get, path, access_token: access_token.clone() })?
 }
 
-pub fn bloodcord.get_application_user_role_connection(access_token: str, application_id: ApplicationId) -> ApplicationUserRoleConnection needs { Rest } fails { ApiError } {
+pub fn get_application_user_role_connection(access_token: str, application_id: ApplicationId) -> ApplicationUserRoleConnection needs { Rest } fails { ApiError } {
     let path = "/users/@me/applications/${application_id}/role-connection"
     call<ApplicationUserRoleConnection>(Request { method: .Get, path, access_token: access_token.clone() })?
 }
 
-pub fn bloodcord.update_application_user_role_connection(access_token: str, application_id: ApplicationId, body: UpdateApplicationUserRoleConnection = UpdateApplicationUserRoleConnection {}) -> ApplicationUserRoleConnection needs { Rest } fails { ApiError } {
+pub fn update_application_user_role_connection(access_token: str, application_id: ApplicationId, body: UpdateApplicationUserRoleConnection = UpdateApplicationUserRoleConnection {}) -> ApplicationUserRoleConnection needs { Rest } fails { ApiError } {
     let path = "/users/@me/applications/${application_id}/role-connection"
     call<ApplicationUserRoleConnection>(Request { method: .Put, path, body: .Some(std.json.encode(body)), access_token: access_token.clone() })?
 }
 
-pub fn bloodcord.delete_application_user_role_connection(access_token: str, application_id: ApplicationId) needs { Rest } fails { ApiError } {
+pub fn delete_application_user_role_connection(access_token: str, application_id: ApplicationId) needs { Rest } fails { ApiError } {
     let path = "/users/@me/applications/${application_id}/role-connection"
     call_empty(Request { method: .Delete, path, access_token: access_token.clone() })?
 }
 
-pub fn bloodcord.create_dm(body: PrivateChannelCreate = PrivateChannelCreate {}) -> Channel needs { Rest } fails { ApiError } {
+pub fn create_dm(body: PrivateChannelCreate = PrivateChannelCreate {}) -> Channel needs { Rest } fails { ApiError } {
     let path = "/users/@me/channels"
     call<Channel>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.list_my_connections() -> Vec<ConnectedAccount> needs { Rest } fails { ApiError } {
+pub fn list_my_connections() -> Vec<ConnectedAccount> needs { Rest } fails { ApiError } {
     let path = "/users/@me/connections"
     call<Vec<ConnectedAccount>>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListMyGuildsQuery {
+pub struct ListMyGuildsQuery {
     pub before: Option<GuildId> = .None,
     pub after: Option<GuildId> = .None,
     pub limit: Option<i64> = .None,
@@ -1490,7 +1490,7 @@ pub struct bloodcord.ListMyGuildsQuery {
     pub with_counts: Option<bool> = .None,
 }
 
-pub fn bloodcord.list_my_guilds(query: ListMyGuildsQuery = ListMyGuildsQuery {}) -> Vec<MyGuild> needs { Rest } fails { ApiError } {
+pub fn list_my_guilds(query: ListMyGuildsQuery = ListMyGuildsQuery {}) -> Vec<MyGuild> needs { Rest } fails { ApiError } {
     let path = "/users/@me/guilds"
     if query.before is .Some(value) { push_query(mut path, "before", "${value}") }
     if query.after is .Some(value) { push_query(mut path, "after", "${value}") }
@@ -1500,54 +1500,54 @@ pub fn bloodcord.list_my_guilds(query: ListMyGuildsQuery = ListMyGuildsQuery {})
     call<Vec<MyGuild>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.leave_guild(guild_id: GuildId) needs { Rest } fails { ApiError } {
+pub fn leave_guild(guild_id: GuildId) needs { Rest } fails { ApiError } {
     let path = "/users/@me/guilds/${guild_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.get_my_guild_member(access_token: str, guild_id: GuildId) -> GuildMember needs { Rest } fails { ApiError } {
+pub fn get_my_guild_member(access_token: str, guild_id: GuildId) -> GuildMember needs { Rest } fails { ApiError } {
     let path = "/users/@me/guilds/${guild_id}/member"
     call<GuildMember>(Request { method: .Get, path, access_token: access_token.clone() })?
 }
 
-pub fn bloodcord.get_user(user_id: UserId) -> User needs { Rest } fails { ApiError } {
+pub fn get_user(user_id: UserId) -> User needs { Rest } fails { ApiError } {
     let path = "/users/${user_id}"
     call<User>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.list_voice_regions() -> Vec<VoiceRegion> needs { Rest } fails { ApiError } {
+pub fn list_voice_regions() -> Vec<VoiceRegion> needs { Rest } fails { ApiError } {
     let path = "/voice/regions"
     call<Vec<VoiceRegion>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_webhook(webhook_id: WebhookId) -> Webhook needs { Rest } fails { ApiError } {
+pub fn get_webhook(webhook_id: WebhookId) -> Webhook needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}"
     call<Webhook>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_webhook(webhook_id: WebhookId, body: UpdateWebhook = UpdateWebhook {}) -> Webhook needs { Rest } fails { ApiError } {
+pub fn update_webhook(webhook_id: WebhookId, body: UpdateWebhook = UpdateWebhook {}) -> Webhook needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}"
     call<Webhook>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_webhook(webhook_id: WebhookId) needs { Rest } fails { ApiError } {
+pub fn delete_webhook(webhook_id: WebhookId) needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}"
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn bloodcord.get_webhook_by_token(webhook_id: WebhookId, webhook_token: str) -> Webhook needs { Rest } fails { ApiError } {
+pub fn get_webhook_by_token(webhook_id: WebhookId, webhook_token: str) -> Webhook needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}"
     call<Webhook>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ExecuteWebhookQuery {
+pub struct ExecuteWebhookQuery {
     pub wait: Option<bool> = .None,
     pub thread_id: Option<ChannelId> = .None,
     pub with_components: Option<bool> = .None,
 }
 
-pub fn bloodcord.execute_webhook(webhook_id: WebhookId, webhook_token: str, body: WebhookMessageCreate = WebhookMessageCreate {}, query: ExecuteWebhookQuery = ExecuteWebhookQuery {}, files: Vec<Upload> = []) -> Option<Message> needs { Rest } fails { ApiError } {
+pub fn execute_webhook(webhook_id: WebhookId, webhook_token: str, body: WebhookMessageCreate = WebhookMessageCreate {}, query: ExecuteWebhookQuery = ExecuteWebhookQuery {}, files: Vec<Upload> = []) -> Option<Message> needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}"
     if query.wait is .Some(value) { push_query(mut path, "wait", "${value}") }
     if query.thread_id is .Some(value) { push_query(mut path, "thread_id", "${value}") }
@@ -1555,23 +1555,23 @@ pub fn bloodcord.execute_webhook(webhook_id: WebhookId, webhook_token: str, body
     call_maybe<Message>(Request { method: .Post, path, body: .Some(std.json.encode(body)), parts: attached_files(files) })?
 }
 
-pub fn bloodcord.update_webhook_by_token(webhook_id: WebhookId, webhook_token: str, body: UpdateWebhookByToken = UpdateWebhookByToken {}) -> Webhook needs { Rest } fails { ApiError } {
+pub fn update_webhook_by_token(webhook_id: WebhookId, webhook_token: str, body: UpdateWebhookByToken = UpdateWebhookByToken {}) -> Webhook needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}"
     call<Webhook>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.delete_webhook_by_token(webhook_id: WebhookId, webhook_token: str) needs { Rest } fails { ApiError } {
+pub fn delete_webhook_by_token(webhook_id: WebhookId, webhook_token: str) needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}"
     call_empty(Request { method: .Delete, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ExecuteGithubCompatibleWebhookQuery {
+pub struct ExecuteGithubCompatibleWebhookQuery {
     pub wait: Option<bool> = .None,
     pub thread_id: Option<ChannelId> = .None,
 }
 
-pub fn bloodcord.execute_github_compatible_webhook(webhook_id: WebhookId, webhook_token: str, body: GithubWebhook, query: ExecuteGithubCompatibleWebhookQuery = ExecuteGithubCompatibleWebhookQuery {}) needs { Rest } fails { ApiError } {
+pub fn execute_github_compatible_webhook(webhook_id: WebhookId, webhook_token: str, body: GithubWebhook, query: ExecuteGithubCompatibleWebhookQuery = ExecuteGithubCompatibleWebhookQuery {}) needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}/github"
     if query.wait is .Some(value) { push_query(mut path, "wait", "${value}") }
     if query.thread_id is .Some(value) { push_query(mut path, "thread_id", "${value}") }
@@ -1579,23 +1579,23 @@ pub fn bloodcord.execute_github_compatible_webhook(webhook_id: WebhookId, webhoo
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetOriginalWebhookMessageQuery {
+pub struct GetOriginalWebhookMessageQuery {
     pub thread_id: Option<ChannelId> = .None,
 }
 
-pub fn bloodcord.get_original_webhook_message(webhook_id: WebhookId, webhook_token: str, query: GetOriginalWebhookMessageQuery = GetOriginalWebhookMessageQuery {}) -> Message needs { Rest } fails { ApiError } {
+pub fn get_original_webhook_message(webhook_id: WebhookId, webhook_token: str, query: GetOriginalWebhookMessageQuery = GetOriginalWebhookMessageQuery {}) -> Message needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}/messages/@original"
     if query.thread_id is .Some(value) { push_query(mut path, "thread_id", "${value}") }
     call<Message>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateOriginalWebhookMessageQuery {
+pub struct UpdateOriginalWebhookMessageQuery {
     pub thread_id: Option<ChannelId> = .None,
     pub with_components: Option<bool> = .None,
 }
 
-pub fn bloodcord.update_original_webhook_message(webhook_id: WebhookId, webhook_token: str, body: MessageEdit = MessageEdit {}, query: UpdateOriginalWebhookMessageQuery = UpdateOriginalWebhookMessageQuery {}, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
+pub fn update_original_webhook_message(webhook_id: WebhookId, webhook_token: str, body: MessageEdit = MessageEdit {}, query: UpdateOriginalWebhookMessageQuery = UpdateOriginalWebhookMessageQuery {}, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}/messages/@original"
     if query.thread_id is .Some(value) { push_query(mut path, "thread_id", "${value}") }
     if query.with_components is .Some(value) { push_query(mut path, "with_components", "${value}") }
@@ -1603,34 +1603,34 @@ pub fn bloodcord.update_original_webhook_message(webhook_id: WebhookId, webhook_
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.DeleteOriginalWebhookMessageQuery {
+pub struct DeleteOriginalWebhookMessageQuery {
     pub thread_id: Option<ChannelId> = .None,
 }
 
-pub fn bloodcord.delete_original_webhook_message(webhook_id: WebhookId, webhook_token: str, query: DeleteOriginalWebhookMessageQuery = DeleteOriginalWebhookMessageQuery {}) needs { Rest } fails { ApiError } {
+pub fn delete_original_webhook_message(webhook_id: WebhookId, webhook_token: str, query: DeleteOriginalWebhookMessageQuery = DeleteOriginalWebhookMessageQuery {}) needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}/messages/@original"
     if query.thread_id is .Some(value) { push_query(mut path, "thread_id", "${value}") }
     call_empty(Request { method: .Delete, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.GetWebhookMessageQuery {
+pub struct GetWebhookMessageQuery {
     pub thread_id: Option<ChannelId> = .None,
 }
 
-pub fn bloodcord.get_webhook_message(webhook_id: WebhookId, webhook_token: str, message_id: MessageId, query: GetWebhookMessageQuery = GetWebhookMessageQuery {}) -> Message needs { Rest } fails { ApiError } {
+pub fn get_webhook_message(webhook_id: WebhookId, webhook_token: str, message_id: MessageId, query: GetWebhookMessageQuery = GetWebhookMessageQuery {}) -> Message needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}/messages/${message_id}"
     if query.thread_id is .Some(value) { push_query(mut path, "thread_id", "${value}") }
     call<Message>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.UpdateWebhookMessageQuery {
+pub struct UpdateWebhookMessageQuery {
     pub thread_id: Option<ChannelId> = .None,
     pub with_components: Option<bool> = .None,
 }
 
-pub fn bloodcord.update_webhook_message(webhook_id: WebhookId, webhook_token: str, message_id: MessageId, body: MessageEdit = MessageEdit {}, query: UpdateWebhookMessageQuery = UpdateWebhookMessageQuery {}, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
+pub fn update_webhook_message(webhook_id: WebhookId, webhook_token: str, message_id: MessageId, body: MessageEdit = MessageEdit {}, query: UpdateWebhookMessageQuery = UpdateWebhookMessageQuery {}, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}/messages/${message_id}"
     if query.thread_id is .Some(value) { push_query(mut path, "thread_id", "${value}") }
     if query.with_components is .Some(value) { push_query(mut path, "with_components", "${value}") }
@@ -1638,61 +1638,61 @@ pub fn bloodcord.update_webhook_message(webhook_id: WebhookId, webhook_token: st
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.DeleteWebhookMessageQuery {
+pub struct DeleteWebhookMessageQuery {
     pub thread_id: Option<ChannelId> = .None,
 }
 
-pub fn bloodcord.delete_webhook_message(webhook_id: WebhookId, webhook_token: str, message_id: MessageId, query: DeleteWebhookMessageQuery = DeleteWebhookMessageQuery {}) needs { Rest } fails { ApiError } {
+pub fn delete_webhook_message(webhook_id: WebhookId, webhook_token: str, message_id: MessageId, query: DeleteWebhookMessageQuery = DeleteWebhookMessageQuery {}) needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}/messages/${message_id}"
     if query.thread_id is .Some(value) { push_query(mut path, "thread_id", "${value}") }
     call_empty(Request { method: .Delete, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ExecuteSlackCompatibleWebhookQuery {
+pub struct ExecuteSlackCompatibleWebhookQuery {
     pub wait: Option<bool> = .None,
     pub thread_id: Option<ChannelId> = .None,
 }
 
-pub fn bloodcord.execute_slack_compatible_webhook(webhook_id: WebhookId, webhook_token: str, body: SlackWebhook = SlackWebhook {}, query: ExecuteSlackCompatibleWebhookQuery = ExecuteSlackCompatibleWebhookQuery {}) -> str needs { Rest } fails { ApiError } {
+pub fn execute_slack_compatible_webhook(webhook_id: WebhookId, webhook_token: str, body: SlackWebhook = SlackWebhook {}, query: ExecuteSlackCompatibleWebhookQuery = ExecuteSlackCompatibleWebhookQuery {}) -> str needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}/slack"
     if query.wait is .Some(value) { push_query(mut path, "wait", "${value}") }
     if query.thread_id is .Some(value) { push_query(mut path, "thread_id", "${value}") }
     call<str>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bloodcord.list_skus(application_id: ApplicationId) -> Vec<Sku> needs { Rest } fails { ApiError } {
+pub fn list_skus(application_id: ApplicationId) -> Vec<Sku> needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/skus"
     call<Vec<Sku>>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.get_application_identity_profile(application_id: ApplicationId, user_id: UserId, provider_issued_user_id: str) -> ApplicationIdentityProfile needs { Rest } fails { ApiError } {
+pub fn get_application_identity_profile(application_id: ApplicationId, user_id: UserId, provider_issued_user_id: str) -> ApplicationIdentityProfile needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/users/${user_id}/identities/${url_part(provider_issued_user_id)}/profile"
     call<ApplicationIdentityProfile>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.update_application_identity_profile(application_id: ApplicationId, user_id: UserId, provider_issued_user_id: str, body: UpdateApplicationIdentityProfile = UpdateApplicationIdentityProfile {}) -> Option<ApplicationIdentityProfile> needs { Rest } fails { ApiError } {
+pub fn update_application_identity_profile(application_id: ApplicationId, user_id: UserId, provider_issued_user_id: str, body: UpdateApplicationIdentityProfile = UpdateApplicationIdentityProfile {}) -> Option<ApplicationIdentityProfile> needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/users/${user_id}/identities/${url_part(provider_issued_user_id)}/profile"
     call_maybe<ApplicationIdentityProfile>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
 }
 
-pub fn bloodcord.list_user_application_identities(user_id: UserId, application_id: ApplicationId) -> ApplicationIdentities needs { Rest } fails { ApiError } {
+pub fn list_user_application_identities(user_id: UserId, application_id: ApplicationId) -> ApplicationIdentities needs { Rest } fails { ApiError } {
     let path = "/users/${user_id}/application-identities/${application_id}"
     call<ApplicationIdentities>(Request { method: .Get, path })?
 }
 
 @derive(Eq, std.Show)
-pub struct bloodcord.ListApplicationIdentitiesQuery {
+pub struct ListApplicationIdentitiesQuery {
     pub provider_id: Option<str> = .None,
 }
 
-pub fn bloodcord.list_application_identities(application_id: ApplicationId, provider_type: str, provider_issued_user_id: str, query: ListApplicationIdentitiesQuery = ListApplicationIdentitiesQuery {}) -> ApplicationIdentities needs { Rest } fails { ApiError } {
+pub fn list_application_identities(application_id: ApplicationId, provider_type: str, provider_issued_user_id: str, query: ListApplicationIdentitiesQuery = ListApplicationIdentitiesQuery {}) -> ApplicationIdentities needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/application-identities/${url_part(provider_type)}/${url_part(provider_issued_user_id)}"
     if query.provider_id is .Some(value) { push_query(mut path, "provider_id", "${value}") }
     call<ApplicationIdentities>(Request { method: .Get, path })?
 }
 
-pub fn bloodcord.delete_application_identity(user_id: UserId, application_id: ApplicationId, provider_type: str, provider_issued_user_id: str, body: DeleteApplicationIdentity = DeleteApplicationIdentity {}) needs { Rest } fails { ApiError } {
+pub fn delete_application_identity(user_id: UserId, application_id: ApplicationId, provider_type: str, provider_issued_user_id: str, body: DeleteApplicationIdentity = DeleteApplicationIdentity {}) needs { Rest } fails { ApiError } {
     let path = "/users/${user_id}/application-identities/${application_id}/${url_part(provider_type)}/${url_part(provider_issued_user_id)}/delete"
     call_empty(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }

@@ -14,7 +14,7 @@ pub fn Generator.render_struct(mut g: Generator, name: str) -> str fails { Unhan
     }
     let derives = if known.is_edit { "Eq, std.Show" } else { "std.Json, Eq, std.Show" }
     let encoder = if known.is_edit { render_edit_encoder(name, rows) } else { "" }
-    "@derive($derives)\npub struct bloodcord.$name {\n$lines}\n$encoder"
+    "@derive($derives)\npub struct $name {\n$lines}\n$encoder"
 }
 
 priv fn declared_in_edit(row: Row) -> Declared {
@@ -82,7 +82,7 @@ pub fn Generator.render_enum(mut g: Generator, schema: str) -> str fails { Unhan
     }
     """
     @derive($derives)
-    pub enum bloodcord.$name {
+    pub enum $name {
     $shown    Unrecognized { value: $code },
     }
 
@@ -98,7 +98,7 @@ pub fn Generator.render_enum(mut g: Generator, schema: str) -> str fails { Unhan
         }
     }
 
-    impl std.Json for bloodcord.$name {
+    impl std.Json for $name {
         fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.code(), mut out, mut at) }
         fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { $name.from_code(std.Json.from_json<$code>(bytes, mut at)?) }
         fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { $name.from_code(std.Json.from_json_at<$code>(bytes, mut at, depth)?) }
@@ -121,11 +121,11 @@ priv fn render_union(name: str, members: Map<str, i64>) -> str {
     }
     """
     @derive(Eq, std.Show)
-    pub enum bloodcord.$name {
+    pub enum $name {
     $shown    Unrecognized { json: str },
     }
 
-    impl std.Json for bloodcord.$name {
+    impl std.Json for $name {
         fn to_json(x: Self, mut out: [u8], mut at: u64) {
             match x {
     $writes            .Unrecognized(json) => std.json.put_raw_or_null(mut out, mut at, json),
@@ -147,15 +147,15 @@ priv fn render_union(name: str, members: Map<str, i64>) -> str {
 priv fn render_id(name: str) -> str {
     """
     @derive(Copy, Eq, std.Hash)
-    pub struct bloodcord.$name { pub value: u64 }
+    pub struct $name { pub value: u64 }
 
     pub fn $name.created_at(x: $name) -> Timestamp { snowflake_time(x.value) }
 
-    impl std.Show for bloodcord.$name {
+    impl std.Show for $name {
         fn show(x: Self, mut s: str) { s.push_u64(x.value) }
     }
 
-    impl std.Json for bloodcord.$name {
+    impl std.Json for $name {
         fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("$${x.value}", mut out, mut at) }
         fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { $name { value: whole_number_at(bytes, mut at, 0, "ID")? } }
         fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { $name { value: whole_number_at(bytes, mut at, depth, "ID")? } }

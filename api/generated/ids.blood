@@ -1,15 +1,15 @@
 namespace bloodcord
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.Snowflake { pub value: u64 }
+pub struct Snowflake { pub value: u64 }
 
 pub fn Snowflake.created_at(x: Snowflake) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.Snowflake {
+impl std.Show for Snowflake {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.Snowflake {
+impl std.Json for Snowflake {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { Snowflake { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { Snowflake { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -17,15 +17,15 @@ impl std.Json for bloodcord.Snowflake {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.ApplicationCommandId { pub value: u64 }
+pub struct ApplicationCommandId { pub value: u64 }
 
 pub fn ApplicationCommandId.created_at(x: ApplicationCommandId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.ApplicationCommandId {
+impl std.Show for ApplicationCommandId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.ApplicationCommandId {
+impl std.Json for ApplicationCommandId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationCommandId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationCommandId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -33,15 +33,15 @@ impl std.Json for bloodcord.ApplicationCommandId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.ApplicationId { pub value: u64 }
+pub struct ApplicationId { pub value: u64 }
 
 pub fn ApplicationId.created_at(x: ApplicationId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.ApplicationId {
+impl std.Show for ApplicationId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.ApplicationId {
+impl std.Json for ApplicationId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ApplicationId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ApplicationId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -49,15 +49,15 @@ impl std.Json for bloodcord.ApplicationId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.AttachmentId { pub value: u64 }
+pub struct AttachmentId { pub value: u64 }
 
 pub fn AttachmentId.created_at(x: AttachmentId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.AttachmentId {
+impl std.Show for AttachmentId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.AttachmentId {
+impl std.Json for AttachmentId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AttachmentId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AttachmentId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -65,15 +65,15 @@ impl std.Json for bloodcord.AttachmentId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.AuditLogEntryId { pub value: u64 }
+pub struct AuditLogEntryId { pub value: u64 }
 
 pub fn AuditLogEntryId.created_at(x: AuditLogEntryId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.AuditLogEntryId {
+impl std.Show for AuditLogEntryId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.AuditLogEntryId {
+impl std.Json for AuditLogEntryId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AuditLogEntryId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AuditLogEntryId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -81,15 +81,15 @@ impl std.Json for bloodcord.AuditLogEntryId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.AutoModerationRuleId { pub value: u64 }
+pub struct AutoModerationRuleId { pub value: u64 }
 
 pub fn AutoModerationRuleId.created_at(x: AutoModerationRuleId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.AutoModerationRuleId {
+impl std.Show for AutoModerationRuleId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.AutoModerationRuleId {
+impl std.Json for AutoModerationRuleId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { AutoModerationRuleId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { AutoModerationRuleId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -97,15 +97,15 @@ impl std.Json for bloodcord.AutoModerationRuleId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.ChannelId { pub value: u64 }
+pub struct ChannelId { pub value: u64 }
 
 pub fn ChannelId.created_at(x: ChannelId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.ChannelId {
+impl std.Show for ChannelId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.ChannelId {
+impl std.Json for ChannelId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ChannelId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ChannelId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -113,15 +113,15 @@ impl std.Json for bloodcord.ChannelId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.EmojiId { pub value: u64 }
+pub struct EmojiId { pub value: u64 }
 
 pub fn EmojiId.created_at(x: EmojiId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.EmojiId {
+impl std.Show for EmojiId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.EmojiId {
+impl std.Json for EmojiId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EmojiId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EmojiId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -129,15 +129,15 @@ impl std.Json for bloodcord.EmojiId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.EntitlementId { pub value: u64 }
+pub struct EntitlementId { pub value: u64 }
 
 pub fn EntitlementId.created_at(x: EntitlementId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.EntitlementId {
+impl std.Show for EntitlementId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.EntitlementId {
+impl std.Json for EntitlementId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { EntitlementId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { EntitlementId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -145,15 +145,15 @@ impl std.Json for bloodcord.EntitlementId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.ForumTagId { pub value: u64 }
+pub struct ForumTagId { pub value: u64 }
 
 pub fn ForumTagId.created_at(x: ForumTagId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.ForumTagId {
+impl std.Show for ForumTagId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.ForumTagId {
+impl std.Json for ForumTagId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { ForumTagId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { ForumTagId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -161,15 +161,15 @@ impl std.Json for bloodcord.ForumTagId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.GuildId { pub value: u64 }
+pub struct GuildId { pub value: u64 }
 
 pub fn GuildId.created_at(x: GuildId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.GuildId {
+impl std.Show for GuildId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.GuildId {
+impl std.Json for GuildId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -177,15 +177,15 @@ impl std.Json for bloodcord.GuildId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.GuildJoinRequestId { pub value: u64 }
+pub struct GuildJoinRequestId { pub value: u64 }
 
 pub fn GuildJoinRequestId.created_at(x: GuildJoinRequestId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.GuildJoinRequestId {
+impl std.Show for GuildJoinRequestId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.GuildJoinRequestId {
+impl std.Json for GuildJoinRequestId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildJoinRequestId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildJoinRequestId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -193,15 +193,15 @@ impl std.Json for bloodcord.GuildJoinRequestId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.GuildScheduledEventExceptionId { pub value: u64 }
+pub struct GuildScheduledEventExceptionId { pub value: u64 }
 
 pub fn GuildScheduledEventExceptionId.created_at(x: GuildScheduledEventExceptionId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.GuildScheduledEventExceptionId {
+impl std.Show for GuildScheduledEventExceptionId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.GuildScheduledEventExceptionId {
+impl std.Json for GuildScheduledEventExceptionId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildScheduledEventExceptionId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildScheduledEventExceptionId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -209,15 +209,15 @@ impl std.Json for bloodcord.GuildScheduledEventExceptionId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.GuildScheduledEventId { pub value: u64 }
+pub struct GuildScheduledEventId { pub value: u64 }
 
 pub fn GuildScheduledEventId.created_at(x: GuildScheduledEventId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.GuildScheduledEventId {
+impl std.Show for GuildScheduledEventId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.GuildScheduledEventId {
+impl std.Json for GuildScheduledEventId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { GuildScheduledEventId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { GuildScheduledEventId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -225,15 +225,15 @@ impl std.Json for bloodcord.GuildScheduledEventId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.IntegrationId { pub value: u64 }
+pub struct IntegrationId { pub value: u64 }
 
 pub fn IntegrationId.created_at(x: IntegrationId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.IntegrationId {
+impl std.Show for IntegrationId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.IntegrationId {
+impl std.Json for IntegrationId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { IntegrationId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { IntegrationId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -241,15 +241,15 @@ impl std.Json for bloodcord.IntegrationId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.InteractionId { pub value: u64 }
+pub struct InteractionId { pub value: u64 }
 
 pub fn InteractionId.created_at(x: InteractionId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.InteractionId {
+impl std.Show for InteractionId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.InteractionId {
+impl std.Json for InteractionId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { InteractionId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { InteractionId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -257,15 +257,15 @@ impl std.Json for bloodcord.InteractionId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.LobbyId { pub value: u64 }
+pub struct LobbyId { pub value: u64 }
 
 pub fn LobbyId.created_at(x: LobbyId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.LobbyId {
+impl std.Show for LobbyId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.LobbyId {
+impl std.Json for LobbyId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { LobbyId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { LobbyId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -273,15 +273,15 @@ impl std.Json for bloodcord.LobbyId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.MessageId { pub value: u64 }
+pub struct MessageId { pub value: u64 }
 
 pub fn MessageId.created_at(x: MessageId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.MessageId {
+impl std.Show for MessageId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.MessageId {
+impl std.Json for MessageId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { MessageId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { MessageId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -289,15 +289,15 @@ impl std.Json for bloodcord.MessageId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.OnboardingPromptId { pub value: u64 }
+pub struct OnboardingPromptId { pub value: u64 }
 
 pub fn OnboardingPromptId.created_at(x: OnboardingPromptId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.OnboardingPromptId {
+impl std.Show for OnboardingPromptId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.OnboardingPromptId {
+impl std.Json for OnboardingPromptId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { OnboardingPromptId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { OnboardingPromptId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -305,15 +305,15 @@ impl std.Json for bloodcord.OnboardingPromptId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.OnboardingPromptOptionId { pub value: u64 }
+pub struct OnboardingPromptOptionId { pub value: u64 }
 
 pub fn OnboardingPromptOptionId.created_at(x: OnboardingPromptOptionId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.OnboardingPromptOptionId {
+impl std.Show for OnboardingPromptOptionId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.OnboardingPromptOptionId {
+impl std.Json for OnboardingPromptOptionId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { OnboardingPromptOptionId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { OnboardingPromptOptionId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -321,15 +321,15 @@ impl std.Json for bloodcord.OnboardingPromptOptionId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.RoleId { pub value: u64 }
+pub struct RoleId { pub value: u64 }
 
 pub fn RoleId.created_at(x: RoleId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.RoleId {
+impl std.Show for RoleId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.RoleId {
+impl std.Json for RoleId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { RoleId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { RoleId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -337,15 +337,15 @@ impl std.Json for bloodcord.RoleId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.SkuId { pub value: u64 }
+pub struct SkuId { pub value: u64 }
 
 pub fn SkuId.created_at(x: SkuId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.SkuId {
+impl std.Show for SkuId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.SkuId {
+impl std.Json for SkuId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SkuId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SkuId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -353,15 +353,15 @@ impl std.Json for bloodcord.SkuId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.SoundboardSoundId { pub value: u64 }
+pub struct SoundboardSoundId { pub value: u64 }
 
 pub fn SoundboardSoundId.created_at(x: SoundboardSoundId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.SoundboardSoundId {
+impl std.Show for SoundboardSoundId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.SoundboardSoundId {
+impl std.Json for SoundboardSoundId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SoundboardSoundId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SoundboardSoundId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -369,15 +369,15 @@ impl std.Json for bloodcord.SoundboardSoundId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.StageInstanceId { pub value: u64 }
+pub struct StageInstanceId { pub value: u64 }
 
 pub fn StageInstanceId.created_at(x: StageInstanceId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.StageInstanceId {
+impl std.Show for StageInstanceId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.StageInstanceId {
+impl std.Json for StageInstanceId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StageInstanceId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StageInstanceId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -385,15 +385,15 @@ impl std.Json for bloodcord.StageInstanceId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.StickerId { pub value: u64 }
+pub struct StickerId { pub value: u64 }
 
 pub fn StickerId.created_at(x: StickerId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.StickerId {
+impl std.Show for StickerId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.StickerId {
+impl std.Json for StickerId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StickerId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StickerId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -401,15 +401,15 @@ impl std.Json for bloodcord.StickerId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.StickerPackId { pub value: u64 }
+pub struct StickerPackId { pub value: u64 }
 
 pub fn StickerPackId.created_at(x: StickerPackId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.StickerPackId {
+impl std.Show for StickerPackId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.StickerPackId {
+impl std.Json for StickerPackId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { StickerPackId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { StickerPackId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -417,15 +417,15 @@ impl std.Json for bloodcord.StickerPackId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.SubscriptionId { pub value: u64 }
+pub struct SubscriptionId { pub value: u64 }
 
 pub fn SubscriptionId.created_at(x: SubscriptionId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.SubscriptionId {
+impl std.Show for SubscriptionId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.SubscriptionId {
+impl std.Json for SubscriptionId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { SubscriptionId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { SubscriptionId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -433,15 +433,15 @@ impl std.Json for bloodcord.SubscriptionId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.TeamId { pub value: u64 }
+pub struct TeamId { pub value: u64 }
 
 pub fn TeamId.created_at(x: TeamId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.TeamId {
+impl std.Show for TeamId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.TeamId {
+impl std.Json for TeamId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { TeamId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { TeamId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -449,15 +449,15 @@ impl std.Json for bloodcord.TeamId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.UserId { pub value: u64 }
+pub struct UserId { pub value: u64 }
 
 pub fn UserId.created_at(x: UserId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.UserId {
+impl std.Show for UserId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.UserId {
+impl std.Json for UserId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { UserId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { UserId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
@@ -465,15 +465,15 @@ impl std.Json for bloodcord.UserId {
 }
 
 @derive(Copy, Eq, std.Hash)
-pub struct bloodcord.WebhookId { pub value: u64 }
+pub struct WebhookId { pub value: u64 }
 
 pub fn WebhookId.created_at(x: WebhookId) -> Timestamp { snowflake_time(x.value) }
 
-impl std.Show for bloodcord.WebhookId {
+impl std.Show for WebhookId {
     fn show(x: Self, mut s: str) { s.push_u64(x.value) }
 }
 
-impl std.Json for bloodcord.WebhookId {
+impl std.Json for WebhookId {
     fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json("${x.value}", mut out, mut at) }
     fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { WebhookId { value: whole_number_at(bytes, mut at, 0, "ID")? } }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { WebhookId { value: whole_number_at(bytes, mut at, depth, "ID")? } }
