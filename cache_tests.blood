@@ -201,6 +201,13 @@ test "the cache follows threads until they are archived or deleted" {
     assert threads_after([Event.from_dispatch("CHANNEL_DELETE", channel_json(10, "general", ",\"guild_id\":\"1\""))]) == [21]
 }
 
+test "losing access to a channel forgets its threads" {
+    let hidden = Event.from_dispatch("CHANNEL_UPDATE", channel_json(10, "hidden", ",\"guild_id\":\"1\",\"flags\":131072"))
+    let renamed = Event.from_dispatch("CHANNEL_UPDATE", channel_json(10, "renamed", ",\"guild_id\":\"1\""))
+    assert threads_after([hidden]) == [21]
+    assert threads_after([renamed]) == [20, 21]
+}
+
 test "a thread sync replaces the threads of the channels it covers" {
     let whole_server = "{\"guild_id\":\"1\",\"threads\":[${thread_json(30, 10)}],\"members\":[]}"
     let one_channel = "{\"guild_id\":\"1\",\"channel_ids\":[\"10\"],\"threads\":[${thread_json(30, 10)}],\"members\":[]}"

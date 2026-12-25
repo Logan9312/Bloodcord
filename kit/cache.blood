@@ -122,6 +122,8 @@ priv fn update_cache(mut guilds: Map<GuildId, KnownGuild>, event: Event) {
             change(mut guilds, guild_id) { mut known =>
                 forget_channel(mut known.channels, channel.id)
                 known.channels.push(channel.clone())
+                let is_hidden_from_the_bot = channel.flags.has(.ChannelObfuscated)
+                if is_hidden_from_the_bot { forget_threads_in(mut known.threads, channel.id) }
             }
         },
         .ChannelDelete(channel) => if channel.guild_id is .Some(guild_id) {
