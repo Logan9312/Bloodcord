@@ -1,6 +1,6 @@
 Package {
     name: "bloodcord"
-    version: "0.5.0"
+    version: "0.5.1"
     deps: [
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
     ]
