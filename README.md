@@ -7,6 +7,7 @@ A Discord library for the [Blood](https://blood-lang.org) programming language.
 
 ## Project Goals
 My hope is to have a fully featured discord library that works with blood, so people can quickly iterate on bots with this language without reinventing the wheel. Most of the library will attempt to be 1:1 with the discord API, but there will be some opinionated helpers with the goal of cleaner code quality. 
+Expect breaking changes early in development. I'll be iterating on design to keep improving the structure
 
 ## Example
 
