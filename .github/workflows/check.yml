@@ -16,8 +16,8 @@ jobs:
       - run: tools/check-names.sh
       - name: Install Blood
         run: |
-          curl -fsSLO --retry 5 --output-dir "$RUNNER_TEMP" https://raw.githubusercontent.com/anomalyco/blood/0d07ddcf89721ce27cff19f8a346029fc0f28937/tools/install/install.sh
-          sh "$RUNNER_TEMP/install.sh" --version 0.0.22
+          curl -fsSLO --retry 5 --output-dir "$RUNNER_TEMP" https://raw.githubusercontent.com/anomalyco/blood/f3fc22cb0beab5bef698feaf274a7d472deb61af/tools/install/install.sh
+          sh "$RUNNER_TEMP/install.sh" --version 0.0.23
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - name: Generated code matches Discord's pinned API
         working-directory: tools
