@@ -1,0 +1,5 @@
+Package {
+    name: "several_bots"
+    entry: "several_bots.main"
+    deps: [Dep { name: "bloodcord", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+}

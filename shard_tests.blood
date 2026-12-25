@@ -77,11 +77,11 @@ priv fn serve_one_shard(listener: std.os.Fd, shards: u64, all_ready: std.sync.At
 
 priv struct ShardRun { identities: Vec<str>, readies: u64, ended: Option<GatewayError>, problems: Vec<str> }
 
-priv fn run_against(listener: std.os.Fd, config: Config, shards: u64, last_code: u16) -> ShardRun
+priv fn run_against(listener: std.os.Fd, bot: Bot, shards: u64, last_code: u16) -> ShardRun
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, http.Client, std.tasks.Tasks, std.Log } {
     let all_ready = std.sync.Atomic.new(0u64)
     let readies = std.sync.Atomic.new(0u64)
-    provide { bloodcord.Live(config) } {
+    provide { bloodcord.Live(bot) } {
         scope {
             let servers = Vec.new_linear<std.tasks.Task<FakeDiscordLog, std.tasks.NoError>>()
             for _ in 0..shards { servers.push_linear(fork { serve_shard(listener, shards, all_ready, last_code) }) }
@@ -107,7 +107,9 @@ test "as many shards connect as Discord recommends, and one fatal error stops th
         for shards in [3u64, 100] {
             let listener = fake_discord_listen()?
             defer std.sys.Net.close_quiet(move listener)
-            let seen = run_against(listener, local_config(listener)?, shards, 4014)
+            let bot = local_bot(listener)?
+            defer bot.close()
+            let seen = run_against(listener, bot, shards, 4014)
             assert seen.problems == []
             let expected: Vec<str> = ["\"shard\":[$i,$shards]}" for i in 0..shards]
             expected.sort()
@@ -136,7 +138,9 @@ test "a bot that outgrows its shards starts again with more, unless you chose th
             defer std.sys.Net.close_quiet(move listener)
             let first = std.sync.Atomic.new(0u64)
             let second = std.sync.Atomic.new(0u64)
-            provide { bloodcord.Live(Config { shards: chosen, ..local_config(listener)? }) } {
+            let bot = local_bot(listener, chosen)?
+            defer bot.close()
+            provide { bloodcord.Live(bot) } {
                 scope {
                     let discord = fork { serve_twice(listener, chosen is .None, first, second) }
                     let ended: Option<GatewayError> = try { run_with([]) { _ => Result<(), ApiError>.Ok(()) }?; .None } catch { err => .Some(err) }

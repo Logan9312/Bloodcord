@@ -1,0 +1,94 @@
+namespace bloodcord
+
+priv fn answer_with_limits(listener: std.os.Fd, requests: u64) -> Vec<str>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    let callers: Vec<str> = []
+    for _ in 0..requests {
+        let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return callers }
+        let sock = move accepted
+        try {
+            callers.push(read_request(mut sock)?.call.authorization.clone())
+            let reply = http.Response.text(200, "[]")
+                .with_header("X-RateLimit-Bucket", "messages")
+                .with_header("X-RateLimit-Limit", "1")
+                .with_header("X-RateLimit-Remaining", "0")
+                .with_header("X-RateLimit-Reset-After", "0.6")
+            let tx = std.bytes.Bytes.new()
+            http.write_response(mut tx, reply, HTTP_DATE, true, .Full)
+            sock.write_all(tx.view_of(), deadline_in(1_000))?
+        } catch { _ => callers.push("connection ended") }
+        sock.close_before(deadline_in(1_000))
+    }
+    callers
+}
+
+test "each bot calls Discord as itself, with its own limits shared between tasks" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let config = Config { api_url: "http://127.0.0.1:${std.sys.Net.local_port(listener)?}/api/v10" }
+        let first = bloodcord.bot("first", config)
+        defer first.close()
+        let second = bloodcord.bot("second", config)
+        defer second.close()
+        scope {
+            let discord = fork { answer_with_limits(listener, 3) }
+            let started = now_ms()
+            let first_answer = try first.list_messages(.{ value: 5 })
+            let second_answer = try second.list_messages(.{ value: 5 })
+            assert first_answer.is_ok() && second_answer.is_ok()
+            assert now_ms() - started < 500
+            let elsewhere = fork { let _ = first.list_messages(.{ value: 5 })? }
+            assert std.tasks.Task.join(move elsewhere) is .Ok(_)
+            assert now_ms() - started >= 500
+            assert std.tasks.Task.join_ok(move discord) == ["Bot first", "Bot second", "Bot first"]
+        }
+    }
+}
+
+priv fn bot_without_discord() -> Bot { bloodcord.bot("test-token", Config { api_url: "http://127.0.0.1:1", gateway_url: "ws://127.0.0.1:1/" }) }
+
+priv layer NoHandlers: Handler {}
+
+test "stopping one bot leaves the other running" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let first = bot_without_discord()
+        defer first.close()
+        let second = bot_without_discord()
+        defer second.close()
+        let second_ended = std.sync.Atomic.new(false)
+        scope {
+            let running_first = fork { provide { Live(first), NoHandlers } { bloodcord.run()? } }
+            let running_second = fork {
+                provide { Live(second), NoHandlers } { bloodcord.run()? }
+                second_ended.store(true, .SeqCst)
+            }
+            let _ = try std.tasks.sleep(std.time.millis(100))
+            first.stop()
+            assert std.tasks.Task.join(move running_first) is .Ok(_)
+            assert !second_ended.load(.SeqCst)
+            second.stop()
+            assert std.tasks.Task.join(move running_second) is .Ok(_)
+        }
+    }
+}
+
+test "a bot that failed can run again, and a stopped one can't" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let bot = local_bot(listener)?
+        defer bot.close()
+        provide { bloodcord.Live(bot) } {
+            for _ in 0..2u64 {
+                let (seen, ended) = play(listener, ping_script()) { event =>
+                    match event { .InteractionCreate(interaction) => try interaction.reply("Pong!"), _ => .Ok(()) }
+                }
+                assert seen.problem == ""
+                assert ended == .Some(.InvalidToken)
+            }
+            bot.stop()
+            assert (try run_with([]) { _event => Result<(), ApiError>.Ok(()) }) is .Ok(_)
+        }
+    }
+}

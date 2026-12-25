@@ -1,0 +1,26 @@
+namespace several_bots
+
+pub fn greet(event: bloodcord.MessageCreateEvent) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    if event.message.author.bot == .Some(true) { return }
+    let _ = event.message.reply("Hello, ${event.message.author.username}!")?
+}
+
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {
+    fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
+        on.message_create(greet)?
+    }
+}
+
+pub fn main() fails { bloodcord.GatewayError } {
+    provide { bloodcord.Host } {
+        let tokens = std.os.args()
+        let main_bot = bloodcord.bot(tokens[0])
+        defer main_bot.close()
+        let custom_bot = bloodcord.bot(tokens[1])
+        defer custom_bot.close()
+        let _ = all {
+            { provide { bloodcord.Live(main_bot), MyBot } { bloodcord.run()? } },
+            { provide { bloodcord.Live(custom_bot), MyBot } { bloodcord.run()? } },
+        }
+    }
+}

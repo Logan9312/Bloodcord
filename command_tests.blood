@@ -232,7 +232,9 @@ test "a bot registers its commands, then answers one over the gateway" {
     provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
-        provide { bloodcord.Live(local_config(listener)?) } {
+        let bot = local_bot(listener)?
+        defer bot.close()
+        provide { bloodcord.Live(bot) } {
             provide { TestBot } {
                 scope {
                     let server = fork { fake_discord_serve(listener, ping_script(), 10_000) }

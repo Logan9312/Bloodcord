@@ -32,3 +32,12 @@ priv fn channel_permissions(guild: Guild, channel: Channel, user_id: UserId, mem
     if member.communication_disabled_until is .Some(until) && until > now { found.bits &= Flags.of<Permission>([.ViewChannel, .ReadMessageHistory]).bits }
     found
 }
+
+priv fn thread_permissions(thread: Channel, in_parent: Flags<Permission>) -> Option<Flags<Permission>> {
+    let can_see_parent = in_parent.has(.ViewChannel)
+    if thread.type is .PrivateThread && can_see_parent && !in_parent.has(.ManageThreads) { return .None }
+    let can_send = in_parent.has(.SendMessagesInThreads)
+    let found = in_parent.without([.SendMessages])
+    if can_send { found.bits |= Flags.of<Permission>([.SendMessages]).bits }
+    .Some(found)
+}
