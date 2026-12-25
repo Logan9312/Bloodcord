@@ -5,7 +5,7 @@ pub fn greet(event: bloodcord.MessageCreateEvent) needs { bloodcord.Rest } fails
     let _ = event.message.reply("Hello, ${event.message.author.username}!")?
 }
 
-pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {
     fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
         on.message_create(greet)?
     }
@@ -13,8 +13,9 @@ pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
 
 pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError } {
     provide { bloodcord.Host } {
-        let config = bloodcord.Config { intents: [.MessageContent], ..bloodcord.Config.from_env()? }
-        provide { bloodcord.Live(config), Bot } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?, .{ intents: [.MessageContent] })
+        defer bot.close()
+        provide { bloodcord.Live(bot), MyBot } {
             bloodcord.run()?
         }
     }

@@ -10,7 +10,7 @@ pub fn pin(reaction: bloodcord.MessageReactionAddEvent) needs { bloodcord.Rest, 
     }
 }
 
-pub layer Bot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.Cache } {
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.Cache } {
     fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
         on.message_reaction_add(pin)?
     }
@@ -18,9 +18,10 @@ pub layer Bot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.Cache } {
 
 pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError } {
     provide { bloodcord.Host } {
-        let config = bloodcord.Config.from_env()?
-        provide { bloodcord.Live(config) } {
-            provide { bloodcord.Cached, Bot } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot) } {
+            provide { bloodcord.Cached, MyBot } {
                 bloodcord.run()?
             }
         }

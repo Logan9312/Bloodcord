@@ -90,7 +90,11 @@ priv fn generate_files(move g: Generator, pages: Map<str, str>) -> Vec<File> nee
     let calls = g.read_calls()?
     g.read_types_used_by_hand()?
     let rendered_calls: Vec<str> = []
-    for call in calls { rendered_calls.push(g.render_call(call)?) }
+    let bot_calls: Vec<str> = []
+    for call in calls {
+        rendered_calls.push(g.render_call(call)?)
+        bot_calls.push(g.render_bot_call(call)?)
+    }
     let events = g.render_events(pages)?
     g.name_locales(pages)?
     g.check_names_are_unique()?
@@ -111,6 +115,7 @@ priv fn generate_files(move g: Generator, pages: Map<str, str>) -> Vec<File> nee
     std.sys.Stdio.eprintln("skipped: ${listed(skipped)}")
     [
         file("enums.blood", enums), file("types.blood", structs), file("components.blood", unions), file("calls.blood", rendered_calls),
+        file("bot_calls.blood", bot_calls),
         file("events.blood", [events]), file("ids.blood", ids), file("flags.blood", [flags]),
     ]
 }

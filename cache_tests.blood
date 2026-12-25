@@ -16,8 +16,8 @@ priv fn guild_json(name: str, roles: Vec<str>) -> str {
     "\"id\":\"1\",\"name\":\"$name\",\"owner_id\":\"100\",\"features\":[],\"afk_timeout\":300,\"system_channel_flags\":0,\"verification_level\":0,\"roles\":[${std.text.join(roles, ",")}],\"default_message_notifications\":0,\"mfa_level\":0,\"explicit_content_filter\":0,\"premium_tier\":0,\"preferred_locale\":\"en-US\",\"premium_progress_bar_enabled\":false,\"nsfw\":false,\"nsfw_level\":0,\"emojis\":[]"
 }
 
-priv fn guild_created(roles: Vec<str>, channels: Vec<str>) -> Event {
-    Event.from_dispatch("GUILD_CREATE", "{${guild_json("Home", roles)},\"joined_at\":\"2026-01-01T00:00:00Z\",\"large\":false,\"member_count\":2,\"voice_states\":[],\"members\":[],\"channels\":[${std.text.join(channels, ",")}],\"threads\":[],\"presences\":[],\"stage_instances\":[],\"guild_scheduled_events\":[],\"soundboard_sounds\":[]}")
+priv fn guild_created(roles: Vec<str>, channels: Vec<str>, threads: Vec<str> = []) -> Event {
+    Event.from_dispatch("GUILD_CREATE", "{${guild_json("Home", roles)},\"joined_at\":\"2026-01-01T00:00:00Z\",\"large\":false,\"member_count\":2,\"voice_states\":[],\"members\":[],\"channels\":[${std.text.join(channels, ",")}],\"threads\":[${std.text.join(threads, ",")}],\"presences\":[],\"stage_instances\":[],\"guild_scheduled_events\":[],\"soundboard_sounds\":[]}")
 }
 
 priv fn home() -> Event { guild_created([role_json(1, "@everyone", [.ViewChannel]), role_json(2, "helpers", [.KickMembers])], [channel_json(10, "general")]) }
@@ -172,6 +172,58 @@ test "permissions are unknown for a channel the bot can't see" {
     let now = Timestamp.from_unix_ms(0)
     assert known_permissions(guilds, SERVER, GENERAL, VISITOR, member("")?, now) is .None
     assert known_permissions(guilds, SERVER, .{ value: 99 }, VISITOR, member("")?, now) is .None
+}
+
+priv const TOPIC: ChannelId = ChannelId { value: 20 }
+
+priv fn thread_json(id: u64, parent: u64, type: u64 = 11, archived: bool = false) -> str {
+    "{\"id\":\"$id\",\"type\":$type,\"name\":\"thread $id\",\"guild_id\":\"1\",\"parent_id\":\"$parent\",\"thread_metadata\":{\"archived\":$archived,\"auto_archive_duration\":60,\"archive_timestamp\":\"2026-01-01T00:00:00Z\",\"locked\":false}}"
+}
+
+priv fn home_with_threads() -> Event {
+    guild_created([role_json(1, "@everyone", [.ViewChannel])], [channel_json(10, "general"), channel_json(11, "chat")], [thread_json(20, 10), thread_json(21, 11)])
+}
+
+priv fn threads_after(move events: Vec<Event>) -> Vec<u64> {
+    let all: Vec<Event> = [home_with_threads()]
+    all.append_cloned(events)
+    let guilds = known_after(all)
+    if guilds.get_view(SERVER) is .Some(known) { [thread.id.value for thread in known.threads] } else { [] }
+}
+
+test "the cache follows threads until they are archived or deleted" {
+    assert threads_after([]) == [20, 21]
+    assert threads_after([Event.from_dispatch("THREAD_CREATE", thread_json(22, 10))]) == [20, 21, 22]
+    assert threads_after([Event.from_dispatch("THREAD_CREATE", thread_json(20, 10))]) == [21, 20]
+    assert threads_after([Event.from_dispatch("THREAD_UPDATE", thread_json(20, 10, 11, true))]) == [21]
+    assert threads_after([Event.from_dispatch("THREAD_UPDATE", thread_json(22, 10))]) == [20, 21, 22]
+    assert threads_after([Event.from_dispatch("THREAD_DELETE", r#"{"id":"20","guild_id":"1","parent_id":"10","type":11}"#)]) == [21]
+    assert threads_after([Event.from_dispatch("CHANNEL_DELETE", channel_json(10, "general", ",\"guild_id\":\"1\""))]) == [21]
+}
+
+test "a thread sync replaces the threads of the channels it covers" {
+    let whole_server = "{\"guild_id\":\"1\",\"threads\":[${thread_json(30, 10)}],\"members\":[]}"
+    let one_channel = "{\"guild_id\":\"1\",\"channel_ids\":[\"10\"],\"threads\":[${thread_json(30, 10)}],\"members\":[]}"
+    assert threads_after([Event.from_dispatch("THREAD_LIST_SYNC", whole_server)]) == [30]
+    assert threads_after([Event.from_dispatch("THREAD_LIST_SYNC", one_channel)]) == [21, 30]
+}
+
+priv fn allowed_in_thread(type: u64, everyone: Vec<Permission>, more: str = "") -> Option<Flags<Permission>> fails { std.json.Bad } {
+    let guilds = known_after([guild_created([role_json(1, "@everyone", everyone)], [channel_json(10, "general", more)], [thread_json(20, 10, type)])])
+    known_permissions(guilds, SERVER, TOPIC, VISITOR, member("")?, Timestamp.from_unix_ms(1_800_000_000_000))
+}
+
+test "a thread follows its channel, with its own permission for sending" {
+    assert allowed_in_thread(11, [.ViewChannel, .SendMessages])? == .Some(Flags.of([.ViewChannel]))
+    assert allowed_in_thread(11, [.ViewChannel, .SendMessagesInThreads])? == .Some(Flags.of([.ViewChannel, .SendMessages, .SendMessagesInThreads]))
+    assert allowed_in_thread(11, [.SendMessagesInThreads])? == .Some(Flags<Permission> {})
+    assert allowed_in_thread(11, [.ViewChannel], ",\"flags\":131072")? is .None
+}
+
+test "who can see a private thread is unknown, except for moderators and people who can't see its channel" {
+    assert allowed_in_thread(12, [.ViewChannel])? is .None
+    assert allowed_in_thread(12, [.ViewChannel, .ManageThreads])? == .Some(Flags.of([.ViewChannel, .ManageThreads]))
+    assert allowed_in_thread(12, [])? == .Some(Flags<Permission> {})
 }
 
 priv layer Scripted(events: Vec<Event>, asked: std.sync.Channel<str>): Gateway {

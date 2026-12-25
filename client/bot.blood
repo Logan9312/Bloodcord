@@ -1,0 +1,44 @@
+namespace bloodcord
+
+pub bundle CallsDiscord = { http.Client, std.sys.Clock, std.sys.Random, std.tasks.Tasks, std.Log }
+
+pub struct Bot {
+    priv token: str,
+    priv config: Config,
+    priv limits: std.sync.Shared<std.sync.Mutex<RateLimits>>,
+    priv commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>,
+    priv stopped: std.sync.Channel<()>,
+}
+
+pub fn bot(token: str, config: Config = Config {}) -> Bot {
+    Bot {
+        token: token.clone(),
+        config: config.clone(),
+        limits: std.sync.Shared.new_mutex<RateLimits>(rate_limits_new()),
+        commands: std.sync.Shared.new_mutex<CommandQueue>(CommandQueue {}),
+        stopped: std.sync.Channel.new<()>(0),
+    }
+}
+
+pub fn Bot.stop(bot: Bot) { std.sync.Channel.close(bot.stopped) }
+
+pub fn Bot.is_stopped(bot: Bot) -> bool { bot.stopped.try_recv() is .Err(.Closed) }
+
+pub fn Bot.close(move bot: Bot) {
+    let Bot { limits, commands, stopped, .. } = move bot
+    std.sync.Shared.release_mutex(move limits)
+    std.sync.Shared.release_mutex(move commands)
+    std.sync.Channel.release(move stopped)
+}
+
+pub fn Bot.send_command(bot: Bot, command: GatewayCommand) {
+    std.sync.Shared.with_mutex(bot.commands) { mut queue => queue_command(mut queue, command) }
+}
+
+priv fn send_as(bot: Bot, request: Request) -> str needs { CallsDiscord } fails { ApiError } {
+    provide { HttpExchange(bot) } { limited_send(bot.limits, bot.config.longest_rate_limit_wait_ms, request)? }
+}
+
+priv layer CallsFrom(bot: Bot): Rest needs { CallsDiscord } {
+    fn send(request: Request) -> str fails { ApiError } { send_as(bot, request)? }
+}

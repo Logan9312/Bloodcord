@@ -12,7 +12,7 @@ pub fn thank(reaction: bloodcord.MessageReactionAddEvent) needs { bloodcord.Rest
     }
 }
 
-pub layer Bot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.Gateway } {
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.Gateway } {
     fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
         on.ready(set_status)
         on.message_reaction_add(thank)?
@@ -21,8 +21,9 @@ pub layer Bot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.Gateway } {
 
 pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, std.sys.IoError } {
     provide { bloodcord.Host } {
-        let config = bloodcord.Config.from_env()?
-        provide { bloodcord.Live(config), Bot } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot), MyBot } {
             bloodcord.run_until_stopped()?
         }
     }

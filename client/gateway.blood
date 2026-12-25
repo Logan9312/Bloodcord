@@ -36,7 +36,7 @@ priv struct IdentifyProperties { os: str, browser: str, device: str }
 @derive(std.Json)
 priv struct Identify { token: str, properties: IdentifyProperties, intents: u64, shard: Vec<u64> }
 
-priv struct Login { config: Config, intents: u64, shard: Shard }
+priv struct Login { intents: u64, shard: Shard }
 
 @derive(std.Json)
 priv struct Resume { token: str, session_id: str, seq: u64 }
@@ -105,14 +105,14 @@ priv fn receive_hello(mut conn: http.WsConn) -> u64
     interval_ms
 }
 
-priv fn send_opening(mut conn: http.WsConn, login: Login, opening: Opening, starts: std.sync.Shared<std.sync.Mutex<SessionStarts>>, mut progress: Progress)
+priv fn send_opening(mut conn: http.WsConn, bot: Bot, login: Login, opening: Opening, starts: std.sync.Shared<std.sync.Mutex<SessionStarts>>, mut progress: Progress)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
     match opening {
         .Identify => {
             gateway_send(mut conn, std.json.encode(Outgoing<Identify> {
                 op: OP_IDENTIFY,
                 d: Identify {
-                    token: login.config.token.clone(),
+                    token: bot.token.clone(),
                     properties: IdentifyProperties { os: "linux", browser: "bloodcord", device: "bloodcord" },
                     intents: login.intents,
                     shard: [login.shard.index, login.shard.count],
@@ -124,24 +124,23 @@ priv fn send_opening(mut conn: http.WsConn, login: Login, opening: Opening, star
         },
         .Resume { session_id, seq, .. } => gateway_send(mut conn, std.json.encode(Outgoing<Resume> {
             op: OP_RESUME,
-            d: Resume { token: login.config.token.clone(), session_id: session_id.clone(), seq },
+            d: Resume { token: bot.token.clone(), session_id: session_id.clone(), seq },
         }))?,
     }
 }
 
 priv fn gateway_session(
-    mut conn: http.WsConn, login: Login, sink: std.sync.Channel<Event>,
-    commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>,
+    mut conn: http.WsConn, bot: Bot, login: Login, sink: std.sync.Channel<Event>,
     starts: std.sync.Shared<std.sync.Mutex<SessionStarts>>, opening: Opening, mut link: Link, mut progress: Progress,
 ) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
     let interval_ms = receive_hello(mut conn)?
     let random_first_delay_ms = random_below(interval_ms)
     let beat = Heartbeat { interval_ms, next_at: http.read_deadline(std.sys.Clock.now(), random_first_delay_ms), acked: true }
-    send_opening(mut conn, login, opening, starts, mut progress)?
+    send_opening(mut conn, bot, login, opening, starts, mut progress)?
 
     let sent = SentCommands {}
     while !std.tasks.scope_cancelled() {
-        if progress.ready_at is .Some(_) { send_waiting_commands(mut conn, commands, login.shard, mut sent)? }
+        if progress.ready_at is .Some(_) { send_waiting_commands(mut conn, bot.commands, login.shard, mut sent)? }
         if std.sys.Clock.now() >= beat.next_at {
             if !beat.acked { fail .Unresponsive }
             heartbeat_send(mut conn, link.last_seq)?
@@ -200,12 +199,11 @@ priv fn resume_address(resume_url: str, gateway_url: str) -> str {
 }
 
 priv fn gateway_connection(
-    login: Login, sink: std.sync.Channel<Event>,
-    commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>,
+    bot: Bot, login: Login, sink: std.sync.Channel<Event>,
     starts: std.sync.Shared<std.sync.Mutex<SessionStarts>>, opening: Opening, mut link: Link, mut progress: Progress,
 ) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup }
     fails { Disconnect } {
-    let config = login.config
+    let config = bot.config
     let url = match opening {
         .Resume { url: .Some(resume_url), .. } => resume_address(resume_url, config.gateway_url),
         _ => config.gateway_url.clone(),
@@ -219,15 +217,15 @@ priv fn gateway_connection(
     let conn = try { http.WsConn.connect(url, [("User-Agent", config.user_agent.clone())], .None, dial)? } catch {
         err => fail Disconnect.Unreachable { detail: "$err" },
     }
-    let ended = try gateway_session(mut conn, login, sink, commands, starts, opening, mut link, mut progress)
+    let ended = try gateway_session(mut conn, bot, login, sink, starts, opening, mut link, mut progress)
     if std.tasks.scope_cancelled() { conn.close(http.WsClose.normal(), 1_000) } else { conn.abort() }
     ended?
 }
 
-priv fn ask_gateway(config: Config, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>) -> Option<GatewayBot>
+priv fn ask_gateway(bot: Bot) -> Option<GatewayBot>
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { GatewayError } {
     try {
-        .Some(std.json.decode<GatewayBot>(limited_send(limits, config.longest_rate_limit_wait_ms, Request { method: .Get, path: "/gateway/bot" })?)?)
+        .Some(std.json.decode<GatewayBot>(limited_send(bot.limits, bot.config.longest_rate_limit_wait_ms, Request { method: .Get, path: "/gateway/bot" })?)?)
     } catch {
         ApiError.Refused { status: 401, .. } => fail .InvalidToken,
         std.json.Bad { .. } => { std.Log.warn("couldn't read how Discord wants the bot to connect"); .None },
@@ -237,26 +235,26 @@ priv fn ask_gateway(config: Config, limits: std.sync.Shared<std.sync.Mutex<RateL
 
 priv fn pause(ms: u64) -> bool needs { std.tasks.Tasks } { (try std.tasks.sleep(std.time.millis(ms.to_i64()))).is_ok() }
 
-priv fn wait_for_gateway(config: Config, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>) -> Option<GatewayBot>
+priv fn wait_for_gateway(bot: Bot) -> Option<GatewayBot>
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { GatewayError } {
     let retry_ms = FIRST_RETRY_MS
     while !std.tasks.scope_cancelled() {
-        if ask_gateway(config, limits)? is .Some(gateway) { return .Some(gateway.clone()) }
+        if ask_gateway(bot)? is .Some(gateway) { return .Some(gateway.clone()) }
         if !pause(retry_ms) { break }
         retry_ms = std.num.min(retry_ms * 2, MAX_RETRY_MS)
     }
     .None
 }
 
-priv fn refresh_limit(config: Config, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>, starts: std.sync.Shared<std.sync.Mutex<SessionStarts>>) -> bool
+priv fn refresh_limit(bot: Bot, starts: std.sync.Shared<std.sync.Mutex<SessionStarts>>) -> bool
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { GatewayError } {
-    let .Some(gateway) = ask_gateway(config, limits)? else { return false }
+    let .Some(gateway) = ask_gateway(bot)? else { return false }
     let now = now_ms()
     std.sync.Shared.with_mutex(starts) { mut state => limit_reported(mut state, gateway.session_start_limit, now) }
     true
 }
 
-priv fn wait_to_start(login: Login, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>, starts: std.sync.Shared<std.sync.Mutex<SessionStarts>>) -> bool
+priv fn wait_to_start(bot: Bot, login: Login, starts: std.sync.Shared<std.sync.Mutex<SessionStarts>>) -> bool
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { GatewayError } {
     loop {
         let now = now_ms()
@@ -267,14 +265,14 @@ priv fn wait_to_start(login: Login, limits: std.sync.Shared<std.sync.Mutex<RateL
                 if ms >= DAY_MS / 24 { std.Log.warn("few session starts left today, waiting ${ms / 60_000} minutes") }
                 if !pause(ms) { return false }
             },
-            .AskForLimit => if !refresh_limit(login.config, limits, starts)? && !pause(FIRST_RETRY_MS) { return false },
+            .AskForLimit => if !refresh_limit(bot, starts)? && !pause(FIRST_RETRY_MS) { return false },
         }
     }
 }
 
 priv fn run_shard(
-    login: Login, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>, starts: std.sync.Shared<std.sync.Mutex<SessionStarts>>,
-    sink: std.sync.Channel<Event>, commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>,
+    bot: Bot, login: Login, starts: std.sync.Shared<std.sync.Mutex<SessionStarts>>,
+    sink: std.sync.Channel<Event>,
 )
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange }
     fails { GatewayError } {
@@ -284,10 +282,10 @@ priv fn run_shard(
         let opening = next_opening(link)
         let longest_wait_ms = longest_wait_ms(link)
         if longest_wait_ms > 0 && !pause(longest_wait_ms / 2 + random_below(longest_wait_ms / 2)) { return }
-        if opening is .Identify && !wait_to_start(login, limits, starts)? { return }
+        if opening is .Identify && !wait_to_start(bot, login, starts)? { return }
 
         let progress = Progress {}
-        let ended = try gateway_connection(login, sink, commands, starts, opening, mut link, mut progress)
+        let ended = try gateway_connection(bot, login, sink, starts, opening, mut link, mut progress)
         if opening is .Identify && !progress.identified { std.sync.Shared.with_mutex(starts) { mut state => start_unused(mut state, login.shard) } }
         if std.tasks.scope_cancelled() { return }
         let .Err(why) = ended else { continue }
@@ -302,8 +300,7 @@ priv fn run_shard(
 }
 
 priv fn run_shards(
-    config: Config, intents: u64, count: u64, limit: SessionStartLimit, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>,
-    sink: std.sync.Channel<Event>, commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>,
+    bot: Bot, intents: u64, count: u64, limit: SessionStartLimit, sink: std.sync.Channel<Event>,
 ) -> Option<GatewayError>
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange } {
     let starts = std.sync.Shared.new_mutex<SessionStarts>(session_starts_new(limit, count, now_ms()))
@@ -314,8 +311,8 @@ priv fn run_shards(
         let shards = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
         for index in 0..count {
             shards.push_linear(fork {
-                let login = Login { config: config.clone(), intents, shard: Shard { index, count } }
-                let ended = try run_shard(login, limits, starts, sink, commands)
+                let login = Login { intents, shard: Shard { index, count } }
+                let ended = try run_shard(bot, login, starts, sink)
                 let _ = endings.try_send(ended.err())
             })
         }
@@ -327,21 +324,18 @@ priv fn run_shards(
 
 priv const NEEDS_MORE_SHARDS: u16 = 4011
 
-priv fn gateway_listen(
-    config: Config, intents: u64, limits: std.sync.Shared<std.sync.Mutex<RateLimits>>,
-    sink: std.sync.Channel<Event>, commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>,
-)
+priv fn gateway_listen(bot: Bot, intents: u64, sink: std.sync.Channel<Event>)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange }
     fails { GatewayError } {
     let too_few: u64 = 0
     loop {
-        let .Some(gateway) = wait_for_gateway(config, limits)? else { return }
-        let count = config.shards ?? std.num.max(gateway.shards, 1).to_u64()
+        let .Some(gateway) = wait_for_gateway(bot)? else { return }
+        let count = bot.config.shards ?? std.num.max(gateway.shards, 1).to_u64()
         if count <= too_few { fail .Refused { code: NEEDS_MORE_SHARDS, reason: "Discord wants more than $count shards" } }
-        let ended = run_shards(config, intents, count, gateway.session_start_limit, limits, sink, commands)
+        let ended = run_shards(bot, intents, count, gateway.session_start_limit, sink)
         match ended {
             .None => return,
-            .Some(.Refused { code: NEEDS_MORE_SHARDS, .. }) if config.shards is .None => {
+            .Some(.Refused { code: NEEDS_MORE_SHARDS, .. }) if bot.config.shards is .None => {
                 std.Log.warn("the bot has outgrown $count shards, starting again with more")
                 too_few = count
             },

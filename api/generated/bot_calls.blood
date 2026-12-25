@@ -1,0 +1,1005 @@
+namespace bloodcord
+
+pub fn Bot.get_my_application(bot: Bot) -> Application needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_my_application()? }
+}
+
+pub fn Bot.update_my_application(bot: Bot, body: ApplicationEdit = ApplicationEdit {}) -> Application needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_my_application(body)? }
+}
+
+pub fn Bot.get_application(bot: Bot, application_id: ApplicationId) -> Application needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_application(application_id)? }
+}
+
+pub fn Bot.update_application(bot: Bot, application_id: ApplicationId, body: ApplicationEdit = ApplicationEdit {}) -> Application needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_application(application_id, body)? }
+}
+
+pub fn Bot.applications_get_activity_instance(bot: Bot, application_id: ApplicationId, instance_id: str) -> EmbeddedActivityInstance needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { applications_get_activity_instance(application_id, instance_id)? }
+}
+
+pub fn Bot.upload_application_attachment(bot: Bot, application_id: ApplicationId, file: Upload) -> ActivitiesAttachment needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { upload_application_attachment(application_id, file)? }
+}
+
+pub fn Bot.list_application_commands(bot: Bot, application_id: ApplicationId, query: ListApplicationCommandsQuery = ListApplicationCommandsQuery {}) -> Vec<ApplicationCommand> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_application_commands(application_id, query)? }
+}
+
+pub fn Bot.create_application_command(bot: Bot, application_id: ApplicationId, body: ApplicationCommandCreate) -> ApplicationCommand needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_application_command(application_id, body)? }
+}
+
+pub fn Bot.bulk_set_application_commands(bot: Bot, application_id: ApplicationId, body: Vec<ApplicationCommandCreate>) -> Vec<ApplicationCommand> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { bulk_set_application_commands(application_id, body)? }
+}
+
+pub fn Bot.get_application_command(bot: Bot, application_id: ApplicationId, command_id: ApplicationCommandId) -> ApplicationCommand needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_application_command(application_id, command_id)? }
+}
+
+pub fn Bot.update_application_command(bot: Bot, application_id: ApplicationId, command_id: ApplicationCommandId, body: ApplicationCommandEdit = ApplicationCommandEdit {}) -> ApplicationCommand needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_application_command(application_id, command_id, body)? }
+}
+
+pub fn Bot.delete_application_command(bot: Bot, application_id: ApplicationId, command_id: ApplicationCommandId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_application_command(application_id, command_id)? }
+}
+
+pub fn Bot.list_application_emojis(bot: Bot, application_id: ApplicationId) -> ListApplicationEmojis needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_application_emojis(application_id)? }
+}
+
+pub fn Bot.create_application_emoji(bot: Bot, application_id: ApplicationId, body: CreateApplicationEmoji) -> Emoji needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_application_emoji(application_id, body)? }
+}
+
+pub fn Bot.get_application_emoji(bot: Bot, application_id: ApplicationId, emoji_id: EmojiId) -> Emoji needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_application_emoji(application_id, emoji_id)? }
+}
+
+pub fn Bot.update_application_emoji(bot: Bot, application_id: ApplicationId, emoji_id: EmojiId, body: UpdateApplicationEmoji = UpdateApplicationEmoji {}) -> Emoji needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_application_emoji(application_id, emoji_id, body)? }
+}
+
+pub fn Bot.delete_application_emoji(bot: Bot, application_id: ApplicationId, emoji_id: EmojiId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_application_emoji(application_id, emoji_id)? }
+}
+
+pub fn Bot.get_entitlements(bot: Bot, application_id: ApplicationId, query: GetEntitlementsQuery = GetEntitlementsQuery {}) -> Vec<Entitlement> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_entitlements(application_id, query)? }
+}
+
+pub fn Bot.create_entitlement(bot: Bot, application_id: ApplicationId, body: EntitlementCreate) -> Entitlement needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_entitlement(application_id, body)? }
+}
+
+pub fn Bot.get_entitlement(bot: Bot, application_id: ApplicationId, entitlement_id: EntitlementId) -> Entitlement needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_entitlement(application_id, entitlement_id)? }
+}
+
+pub fn Bot.delete_entitlement(bot: Bot, application_id: ApplicationId, entitlement_id: EntitlementId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_entitlement(application_id, entitlement_id)? }
+}
+
+pub fn Bot.consume_entitlement(bot: Bot, application_id: ApplicationId, entitlement_id: EntitlementId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { consume_entitlement(application_id, entitlement_id)? }
+}
+
+pub fn Bot.list_guild_application_commands(bot: Bot, application_id: ApplicationId, guild_id: GuildId, query: ListGuildApplicationCommandsQuery = ListGuildApplicationCommandsQuery {}) -> Vec<ApplicationCommand> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_application_commands(application_id, guild_id, query)? }
+}
+
+pub fn Bot.create_guild_application_command(bot: Bot, application_id: ApplicationId, guild_id: GuildId, body: ApplicationCommandCreate) -> ApplicationCommand needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_guild_application_command(application_id, guild_id, body)? }
+}
+
+pub fn Bot.bulk_set_guild_application_commands(bot: Bot, application_id: ApplicationId, guild_id: GuildId, body: Vec<ApplicationCommandCreate>) -> Vec<ApplicationCommand> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { bulk_set_guild_application_commands(application_id, guild_id, body)? }
+}
+
+pub fn Bot.list_guild_application_command_permissions(bot: Bot, application_id: ApplicationId, guild_id: GuildId) -> Vec<GuildApplicationCommandPermissions> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_application_command_permissions(application_id, guild_id)? }
+}
+
+pub fn Bot.get_guild_application_command(bot: Bot, application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId) -> ApplicationCommand needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_application_command(application_id, guild_id, command_id)? }
+}
+
+pub fn Bot.update_guild_application_command(bot: Bot, application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: ApplicationCommandEdit = ApplicationCommandEdit {}) -> ApplicationCommand needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_application_command(application_id, guild_id, command_id, body)? }
+}
+
+pub fn Bot.delete_guild_application_command(bot: Bot, application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_guild_application_command(application_id, guild_id, command_id)? }
+}
+
+pub fn Bot.get_guild_application_command_permissions(bot: Bot, application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId) -> GuildApplicationCommandPermissions needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_application_command_permissions(application_id, guild_id, command_id)? }
+}
+
+pub fn Bot.set_guild_application_command_permissions(bot: Bot, application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: SetGuildApplicationCommandPermissions = SetGuildApplicationCommandPermissions {}) -> GuildApplicationCommandPermissions needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { set_guild_application_command_permissions(application_id, guild_id, command_id, body)? }
+}
+
+pub fn Bot.get_application_role_connections_metadata(bot: Bot, application_id: ApplicationId) -> Vec<ApplicationRoleConnectionsMetadataItem> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_application_role_connections_metadata(application_id)? }
+}
+
+pub fn Bot.update_application_role_connections_metadata(bot: Bot, application_id: ApplicationId, body: Vec<ApplicationRoleConnectionsMetadataItem>) -> Vec<ApplicationRoleConnectionsMetadataItem> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_application_role_connections_metadata(application_id, body)? }
+}
+
+pub fn Bot.get_channel(bot: Bot, channel_id: ChannelId) -> Channel needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_channel(channel_id)? }
+}
+
+pub fn Bot.update_channel(bot: Bot, channel_id: ChannelId, body: ChannelEdit = ChannelEdit {}) -> Channel needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_channel(channel_id, body)? }
+}
+
+pub fn Bot.delete_channel(bot: Bot, channel_id: ChannelId) -> Channel needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_channel(channel_id)? }
+}
+
+pub fn Bot.follow_channel(bot: Bot, channel_id: ChannelId, body: FollowChannel) -> ChannelFollower needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { follow_channel(channel_id, body)? }
+}
+
+pub fn Bot.list_channel_invites(bot: Bot, channel_id: ChannelId) -> Vec<Invite> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_channel_invites(channel_id)? }
+}
+
+pub fn Bot.create_channel_invite(bot: Bot, channel_id: ChannelId, body: InviteCreate = InviteCreate {}, target_users_file: Option<Upload> = .None) -> Invite needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_channel_invite(channel_id, body, target_users_file)? }
+}
+
+pub fn Bot.list_messages(bot: Bot, channel_id: ChannelId, query: ListMessagesQuery = ListMessagesQuery {}) -> Vec<Message> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_messages(channel_id, query)? }
+}
+
+pub fn Bot.create_message(bot: Bot, channel_id: ChannelId, body: MessageCreate = MessageCreate {}, files: Vec<Upload> = []) -> Message needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_message(channel_id, body, files)? }
+}
+
+pub fn Bot.bulk_delete_messages(bot: Bot, channel_id: ChannelId, body: BulkDeleteMessages) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { bulk_delete_messages(channel_id, body)? }
+}
+
+pub fn Bot.list_pins(bot: Bot, channel_id: ChannelId, query: ListPinsQuery = ListPinsQuery {}) -> PinnedMessages needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_pins(channel_id, query)? }
+}
+
+pub fn Bot.create_pin(bot: Bot, channel_id: ChannelId, message_id: MessageId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_pin(channel_id, message_id)? }
+}
+
+pub fn Bot.delete_pin(bot: Bot, channel_id: ChannelId, message_id: MessageId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_pin(channel_id, message_id)? }
+}
+
+pub fn Bot.get_message(bot: Bot, channel_id: ChannelId, message_id: MessageId) -> Message needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_message(channel_id, message_id)? }
+}
+
+pub fn Bot.update_message(bot: Bot, channel_id: ChannelId, message_id: MessageId, body: MessageEdit = MessageEdit {}, files: Vec<Upload> = []) -> Message needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_message(channel_id, message_id, body, files)? }
+}
+
+pub fn Bot.delete_message(bot: Bot, channel_id: ChannelId, message_id: MessageId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_message(channel_id, message_id)? }
+}
+
+pub fn Bot.crosspost_message(bot: Bot, channel_id: ChannelId, message_id: MessageId) -> Message needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { crosspost_message(channel_id, message_id)? }
+}
+
+pub fn Bot.delete_all_message_reactions(bot: Bot, channel_id: ChannelId, message_id: MessageId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_all_message_reactions(channel_id, message_id)? }
+}
+
+pub fn Bot.list_message_reactions_by_emoji(bot: Bot, channel_id: ChannelId, message_id: MessageId, emoji_name: str, query: ListMessageReactionsByEmojiQuery = ListMessageReactionsByEmojiQuery {}) -> Vec<User> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_message_reactions_by_emoji(channel_id, message_id, emoji_name, query)? }
+}
+
+pub fn Bot.delete_all_message_reactions_by_emoji(bot: Bot, channel_id: ChannelId, message_id: MessageId, emoji_name: str) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_all_message_reactions_by_emoji(channel_id, message_id, emoji_name)? }
+}
+
+pub fn Bot.add_my_message_reaction(bot: Bot, channel_id: ChannelId, message_id: MessageId, emoji_name: str) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { add_my_message_reaction(channel_id, message_id, emoji_name)? }
+}
+
+pub fn Bot.delete_my_message_reaction(bot: Bot, channel_id: ChannelId, message_id: MessageId, emoji_name: str) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_my_message_reaction(channel_id, message_id, emoji_name)? }
+}
+
+pub fn Bot.delete_user_message_reaction(bot: Bot, channel_id: ChannelId, message_id: MessageId, emoji_name: str, user_id: UserId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_user_message_reaction(channel_id, message_id, emoji_name, user_id)? }
+}
+
+pub fn Bot.create_thread_from_message(bot: Bot, channel_id: ChannelId, message_id: MessageId, body: ThreadFromMessageCreate) -> Channel needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_thread_from_message(channel_id, message_id, body)? }
+}
+
+pub fn Bot.get_channel_member_permissions(bot: Bot, channel_id: ChannelId, user_id: UserId, query: GetChannelMemberPermissionsQuery = GetChannelMemberPermissionsQuery {}) -> Permissions needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_channel_member_permissions(channel_id, user_id, query)? }
+}
+
+pub fn Bot.get_channel_role_permissions(bot: Bot, channel_id: ChannelId, role_id: RoleId, query: GetChannelRolePermissionsQuery = GetChannelRolePermissionsQuery {}) -> Permissions needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_channel_role_permissions(channel_id, role_id, query)? }
+}
+
+pub fn Bot.set_channel_permission_overwrite(bot: Bot, channel_id: ChannelId, overwrite_id: Snowflake, body: SetChannelPermissionOverwrite = SetChannelPermissionOverwrite {}) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { set_channel_permission_overwrite(channel_id, overwrite_id, body)? }
+}
+
+pub fn Bot.delete_channel_permission_overwrite(bot: Bot, channel_id: ChannelId, overwrite_id: Snowflake) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_channel_permission_overwrite(channel_id, overwrite_id)? }
+}
+
+pub fn Bot.get_answer_voters(bot: Bot, channel_id: ChannelId, message_id: MessageId, answer_id: i64, query: GetAnswerVotersQuery = GetAnswerVotersQuery {}) -> PollAnswerDetails needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_answer_voters(channel_id, message_id, answer_id, query)? }
+}
+
+pub fn Bot.poll_expire(bot: Bot, channel_id: ChannelId, message_id: MessageId) -> Message needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { poll_expire(channel_id, message_id)? }
+}
+
+pub fn Bot.add_group_dm_user(bot: Bot, channel_id: ChannelId, user_id: UserId, body: AddGroupDmUser = AddGroupDmUser {}) -> Option<Channel> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { add_group_dm_user(channel_id, user_id, body)? }
+}
+
+pub fn Bot.delete_group_dm_user(bot: Bot, channel_id: ChannelId, user_id: UserId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_group_dm_user(channel_id, user_id)? }
+}
+
+pub fn Bot.send_soundboard_sound(bot: Bot, channel_id: ChannelId, body: SoundboardSoundSend) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { send_soundboard_sound(channel_id, body)? }
+}
+
+pub fn Bot.list_thread_members(bot: Bot, channel_id: ChannelId, query: ListThreadMembersQuery = ListThreadMembersQuery {}) -> Vec<ThreadMember> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_thread_members(channel_id, query)? }
+}
+
+pub fn Bot.join_thread(bot: Bot, channel_id: ChannelId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { join_thread(channel_id)? }
+}
+
+pub fn Bot.leave_thread(bot: Bot, channel_id: ChannelId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { leave_thread(channel_id)? }
+}
+
+pub fn Bot.get_thread_member(bot: Bot, channel_id: ChannelId, user_id: UserId, query: GetThreadMemberQuery = GetThreadMemberQuery {}) -> ThreadMember needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_thread_member(channel_id, user_id, query)? }
+}
+
+pub fn Bot.add_thread_member(bot: Bot, channel_id: ChannelId, user_id: UserId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { add_thread_member(channel_id, user_id)? }
+}
+
+pub fn Bot.delete_thread_member(bot: Bot, channel_id: ChannelId, user_id: UserId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_thread_member(channel_id, user_id)? }
+}
+
+pub fn Bot.create_thread(bot: Bot, channel_id: ChannelId, body: ThreadCreate, files: Vec<Upload> = []) -> Channel needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_thread(channel_id, body, files)? }
+}
+
+pub fn Bot.list_private_archived_threads(bot: Bot, channel_id: ChannelId, query: ListPrivateArchivedThreadsQuery = ListPrivateArchivedThreadsQuery {}) -> Threads needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_private_archived_threads(channel_id, query)? }
+}
+
+pub fn Bot.list_public_archived_threads(bot: Bot, channel_id: ChannelId, query: ListPublicArchivedThreadsQuery = ListPublicArchivedThreadsQuery {}) -> Threads needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_public_archived_threads(channel_id, query)? }
+}
+
+pub fn Bot.thread_search(bot: Bot, channel_id: ChannelId, query: ThreadSearchQuery = ThreadSearchQuery {}) -> ThreadSearchResult needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { thread_search(channel_id, query)? }
+}
+
+pub fn Bot.trigger_typing_indicator(bot: Bot, channel_id: ChannelId) -> Option<TypingIndicator> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { trigger_typing_indicator(channel_id)? }
+}
+
+pub fn Bot.list_my_private_archived_threads(bot: Bot, channel_id: ChannelId, query: ListMyPrivateArchivedThreadsQuery = ListMyPrivateArchivedThreadsQuery {}) -> Threads needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_my_private_archived_threads(channel_id, query)? }
+}
+
+pub fn Bot.update_voice_channel_status(bot: Bot, channel_id: ChannelId, body: UpdateVoiceChannelStatus = UpdateVoiceChannelStatus {}) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_voice_channel_status(channel_id, body)? }
+}
+
+pub fn Bot.list_channel_webhooks(bot: Bot, channel_id: ChannelId) -> Vec<Webhook> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_channel_webhooks(channel_id)? }
+}
+
+pub fn Bot.create_webhook(bot: Bot, channel_id: ChannelId, body: CreateWebhook) -> Webhook needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_webhook(channel_id, body)? }
+}
+
+pub fn Bot.get_gateway(bot: Bot) -> GatewayUrl needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_gateway()? }
+}
+
+pub fn Bot.get_bot_gateway(bot: Bot) -> GatewayBot needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_bot_gateway()? }
+}
+
+pub fn Bot.get_guild_template(bot: Bot, code: str) -> GuildTemplate needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_template(code)? }
+}
+
+pub fn Bot.get_guild(bot: Bot, guild_id: GuildId, query: GetGuildQuery = GetGuildQuery {}) -> GuildWithCounts needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild(guild_id, query)? }
+}
+
+pub fn Bot.update_guild(bot: Bot, guild_id: GuildId, body: GuildEdit = GuildEdit {}) -> Guild needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild(guild_id, body)? }
+}
+
+pub fn Bot.list_guild_audit_log_entries(bot: Bot, guild_id: GuildId, query: ListGuildAuditLogEntriesQuery = ListGuildAuditLogEntriesQuery {}) -> GuildAuditLog needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_audit_log_entries(guild_id, query)? }
+}
+
+pub fn Bot.list_auto_moderation_rules(bot: Bot, guild_id: GuildId) -> Vec<AutoModerationRule> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_auto_moderation_rules(guild_id)? }
+}
+
+pub fn Bot.create_auto_moderation_rule(bot: Bot, guild_id: GuildId, body: AutoModerationRuleCreate) -> AutoModerationRule needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_auto_moderation_rule(guild_id, body)? }
+}
+
+pub fn Bot.get_auto_moderation_rule(bot: Bot, guild_id: GuildId, rule_id: AutoModerationRuleId) -> AutoModerationRule needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_auto_moderation_rule(guild_id, rule_id)? }
+}
+
+pub fn Bot.update_auto_moderation_rule(bot: Bot, guild_id: GuildId, rule_id: AutoModerationRuleId, body: AutoModerationRuleEdit = AutoModerationRuleEdit {}) -> AutoModerationRule needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_auto_moderation_rule(guild_id, rule_id, body)? }
+}
+
+pub fn Bot.delete_auto_moderation_rule(bot: Bot, guild_id: GuildId, rule_id: AutoModerationRuleId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_auto_moderation_rule(guild_id, rule_id)? }
+}
+
+pub fn Bot.list_guild_bans(bot: Bot, guild_id: GuildId, query: ListGuildBansQuery = ListGuildBansQuery {}) -> Vec<GuildBan> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_bans(guild_id, query)? }
+}
+
+pub fn Bot.get_guild_ban(bot: Bot, guild_id: GuildId, user_id: UserId) -> GuildBan needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_ban(guild_id, user_id)? }
+}
+
+pub fn Bot.ban_user_from_guild(bot: Bot, guild_id: GuildId, user_id: UserId, body: BanUserFromGuild = BanUserFromGuild {}) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { ban_user_from_guild(guild_id, user_id, body)? }
+}
+
+pub fn Bot.unban_user_from_guild(bot: Bot, guild_id: GuildId, user_id: UserId, body: UnbanUserFromGuild = UnbanUserFromGuild {}) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { unban_user_from_guild(guild_id, user_id, body)? }
+}
+
+pub fn Bot.bulk_ban_users_from_guild(bot: Bot, guild_id: GuildId, body: BulkBanUsers = BulkBanUsers {}) -> BulkBanUsers needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { bulk_ban_users_from_guild(guild_id, body)? }
+}
+
+pub fn Bot.list_guild_channels(bot: Bot, guild_id: GuildId) -> Vec<Channel> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_channels(guild_id)? }
+}
+
+pub fn Bot.create_guild_channel(bot: Bot, guild_id: GuildId, body: GuildChannelCreate) -> Channel needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_guild_channel(guild_id, body)? }
+}
+
+pub fn Bot.bulk_update_guild_channels(bot: Bot, guild_id: GuildId, body: Vec<BulkUpdateGuildChannelsBody>) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { bulk_update_guild_channels(guild_id, body)? }
+}
+
+pub fn Bot.list_guild_emojis(bot: Bot, guild_id: GuildId) -> Vec<Emoji> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_emojis(guild_id)? }
+}
+
+pub fn Bot.create_guild_emoji(bot: Bot, guild_id: GuildId, body: CreateGuildEmoji) -> Emoji needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_guild_emoji(guild_id, body)? }
+}
+
+pub fn Bot.get_guild_emoji(bot: Bot, guild_id: GuildId, emoji_id: EmojiId) -> Emoji needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_emoji(guild_id, emoji_id)? }
+}
+
+pub fn Bot.update_guild_emoji(bot: Bot, guild_id: GuildId, emoji_id: EmojiId, body: UpdateGuildEmoji = UpdateGuildEmoji {}) -> Emoji needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_emoji(guild_id, emoji_id, body)? }
+}
+
+pub fn Bot.delete_guild_emoji(bot: Bot, guild_id: GuildId, emoji_id: EmojiId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_guild_emoji(guild_id, emoji_id)? }
+}
+
+pub fn Bot.update_guild_incident_actions(bot: Bot, guild_id: GuildId, body: GuildIncidentActions = GuildIncidentActions {}) -> GuildIncidentsData needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_incident_actions(guild_id, body)? }
+}
+
+pub fn Bot.list_guild_integrations(bot: Bot, guild_id: GuildId) -> Vec<Integration> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_integrations(guild_id)? }
+}
+
+pub fn Bot.delete_guild_integration(bot: Bot, guild_id: GuildId, integration_id: IntegrationId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_guild_integration(guild_id, integration_id)? }
+}
+
+pub fn Bot.list_guild_invites(bot: Bot, guild_id: GuildId) -> Vec<Invite> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_invites(guild_id)? }
+}
+
+pub fn Bot.list_guild_members(bot: Bot, guild_id: GuildId, query: ListGuildMembersQuery = ListGuildMembersQuery {}) -> Vec<GuildMember> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_members(guild_id, query)? }
+}
+
+pub fn Bot.update_my_guild_member(bot: Bot, guild_id: GuildId, body: UpdateMyGuildMember = UpdateMyGuildMember {}) -> GuildMember needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_my_guild_member(guild_id, body)? }
+}
+
+pub fn Bot.search_guild_members(bot: Bot, guild_id: GuildId, query: SearchGuildMembersQuery) -> Vec<GuildMember> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { search_guild_members(guild_id, query)? }
+}
+
+pub fn Bot.get_guild_member(bot: Bot, guild_id: GuildId, user_id: UserId) -> GuildMember needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_member(guild_id, user_id)? }
+}
+
+pub fn Bot.add_guild_member(bot: Bot, guild_id: GuildId, user_id: UserId, body: BotAddGuildMember) -> Option<GuildMember> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { add_guild_member(guild_id, user_id, body)? }
+}
+
+pub fn Bot.update_guild_member(bot: Bot, guild_id: GuildId, user_id: UserId, body: UpdateGuildMember = UpdateGuildMember {}) -> Option<GuildMember> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_member(guild_id, user_id, body)? }
+}
+
+pub fn Bot.delete_guild_member(bot: Bot, guild_id: GuildId, user_id: UserId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_guild_member(guild_id, user_id)? }
+}
+
+pub fn Bot.add_guild_member_role(bot: Bot, guild_id: GuildId, user_id: UserId, role_id: RoleId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { add_guild_member_role(guild_id, user_id, role_id)? }
+}
+
+pub fn Bot.delete_guild_member_role(bot: Bot, guild_id: GuildId, user_id: UserId, role_id: RoleId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_guild_member_role(guild_id, user_id, role_id)? }
+}
+
+pub fn Bot.guild_search(bot: Bot, guild_id: GuildId, query: GuildSearchQuery = GuildSearchQuery {}) -> GuildSearchResult needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { guild_search(guild_id, query)? }
+}
+
+pub fn Bot.get_guild_new_member_welcome(bot: Bot, guild_id: GuildId) -> Option<GuildHomeSettings> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_new_member_welcome(guild_id)? }
+}
+
+pub fn Bot.get_guilds_onboarding(bot: Bot, guild_id: GuildId) -> UserGuildOnboarding needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guilds_onboarding(guild_id)? }
+}
+
+pub fn Bot.put_guilds_onboarding(bot: Bot, guild_id: GuildId, body: GuildOnboardingEdit = GuildOnboardingEdit {}) -> GuildOnboarding needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { put_guilds_onboarding(guild_id, body)? }
+}
+
+pub fn Bot.get_guild_member_permissions(bot: Bot, guild_id: GuildId, user_id: UserId) -> Permissions needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_member_permissions(guild_id, user_id)? }
+}
+
+pub fn Bot.get_guild_role_permissions(bot: Bot, guild_id: GuildId, role_id: RoleId) -> Permissions needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_role_permissions(guild_id, role_id)? }
+}
+
+pub fn Bot.get_guild_preview(bot: Bot, guild_id: GuildId) -> GuildPreview needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_preview(guild_id)? }
+}
+
+pub fn Bot.preview_prune_guild(bot: Bot, guild_id: GuildId, query: PreviewPruneGuildQuery = PreviewPruneGuildQuery {}) -> GuildPrune needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { preview_prune_guild(guild_id, query)? }
+}
+
+pub fn Bot.prune_guild(bot: Bot, guild_id: GuildId, body: PruneGuild = PruneGuild {}) -> GuildPrune needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { prune_guild(guild_id, body)? }
+}
+
+pub fn Bot.list_guild_voice_regions(bot: Bot, guild_id: GuildId) -> Vec<VoiceRegion> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_voice_regions(guild_id)? }
+}
+
+pub fn Bot.get_guild_join_requests(bot: Bot, guild_id: GuildId, query: GetGuildJoinRequestsQuery = GetGuildJoinRequestsQuery {}) -> GuildJoinRequestsList needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_join_requests(guild_id, query)? }
+}
+
+pub fn Bot.action_guild_join_request(bot: Bot, guild_id: GuildId, request_id: GuildJoinRequestId, body: ActionGuildJoinRequest = ActionGuildJoinRequest {}) -> GuildJoinRequest needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { action_guild_join_request(guild_id, request_id, body)? }
+}
+
+pub fn Bot.list_guild_roles(bot: Bot, guild_id: GuildId) -> Vec<Role> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_roles(guild_id)? }
+}
+
+pub fn Bot.create_guild_role(bot: Bot, guild_id: GuildId, body: RoleCreate = RoleCreate {}) -> Role needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_guild_role(guild_id, body)? }
+}
+
+pub fn Bot.bulk_update_guild_roles(bot: Bot, guild_id: GuildId, body: Vec<RolePosition>) -> Vec<Role> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { bulk_update_guild_roles(guild_id, body)? }
+}
+
+pub fn Bot.guild_role_member_counts(bot: Bot, guild_id: GuildId) -> Map<str, i64> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { guild_role_member_counts(guild_id)? }
+}
+
+pub fn Bot.get_guild_role(bot: Bot, guild_id: GuildId, role_id: RoleId) -> Role needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_role(guild_id, role_id)? }
+}
+
+pub fn Bot.update_guild_role(bot: Bot, guild_id: GuildId, role_id: RoleId, body: RoleEdit = RoleEdit {}) -> Role needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_role(guild_id, role_id, body)? }
+}
+
+pub fn Bot.delete_guild_role(bot: Bot, guild_id: GuildId, role_id: RoleId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_guild_role(guild_id, role_id)? }
+}
+
+pub fn Bot.list_guild_scheduled_events(bot: Bot, guild_id: GuildId, query: ListGuildScheduledEventsQuery = ListGuildScheduledEventsQuery {}) -> Vec<GuildScheduledEvent> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_scheduled_events(guild_id, query)? }
+}
+
+pub fn Bot.create_guild_scheduled_event(bot: Bot, guild_id: GuildId, body: GuildScheduledEventCreate) -> GuildScheduledEvent needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_guild_scheduled_event(guild_id, body)? }
+}
+
+pub fn Bot.get_guild_scheduled_event(bot: Bot, guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, query: GetGuildScheduledEventQuery = GetGuildScheduledEventQuery {}) -> GuildScheduledEvent needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_scheduled_event(guild_id, guild_scheduled_event_id, query)? }
+}
+
+pub fn Bot.update_guild_scheduled_event(bot: Bot, guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, body: GuildScheduledEventEdit = GuildScheduledEventEdit {}) -> GuildScheduledEvent needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_scheduled_event(guild_id, guild_scheduled_event_id, body)? }
+}
+
+pub fn Bot.delete_guild_scheduled_event(bot: Bot, guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_guild_scheduled_event(guild_id, guild_scheduled_event_id)? }
+}
+
+pub fn Bot.create_guild_scheduled_event_exception(bot: Bot, guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, body: GuildScheduledEventExceptionCreate) -> GuildScheduledEventException needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_guild_scheduled_event_exception(guild_id, guild_scheduled_event_id, body)? }
+}
+
+pub fn Bot.update_guild_scheduled_event_exception(bot: Bot, guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, exception_id: GuildScheduledEventExceptionId, body: GuildScheduledEventExceptionEdit = GuildScheduledEventExceptionEdit {}) -> GuildScheduledEventException needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_scheduled_event_exception(guild_id, guild_scheduled_event_id, exception_id, body)? }
+}
+
+pub fn Bot.delete_guild_scheduled_event_exception(bot: Bot, guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, exception_id: GuildScheduledEventExceptionId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_guild_scheduled_event_exception(guild_id, guild_scheduled_event_id, exception_id)? }
+}
+
+pub fn Bot.list_guild_scheduled_event_users(bot: Bot, guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, query: ListGuildScheduledEventUsersQuery = ListGuildScheduledEventUsersQuery {}) -> Vec<ScheduledEventUser> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_scheduled_event_users(guild_id, guild_scheduled_event_id, query)? }
+}
+
+pub fn Bot.count_guild_scheduled_event_users(bot: Bot, guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, query: CountGuildScheduledEventUsersQuery = CountGuildScheduledEventUsersQuery {}) -> ScheduledEventUserCount needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { count_guild_scheduled_event_users(guild_id, guild_scheduled_event_id, query)? }
+}
+
+pub fn Bot.list_guild_scheduled_event_exception_users(bot: Bot, guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, guild_scheduled_event_exception_id: GuildScheduledEventExceptionId, query: ListGuildScheduledEventExceptionUsersQuery = ListGuildScheduledEventExceptionUsersQuery {}) -> Vec<ScheduledEventUser> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_scheduled_event_exception_users(guild_id, guild_scheduled_event_id, guild_scheduled_event_exception_id, query)? }
+}
+
+pub fn Bot.list_guild_soundboard_sounds(bot: Bot, guild_id: GuildId) -> ListGuildSoundboardSounds needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_soundboard_sounds(guild_id)? }
+}
+
+pub fn Bot.create_guild_soundboard_sound(bot: Bot, guild_id: GuildId, body: SoundboardSoundCreate) -> SoundboardSound needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_guild_soundboard_sound(guild_id, body)? }
+}
+
+pub fn Bot.get_guild_soundboard_sound(bot: Bot, guild_id: GuildId, sound_id: SoundboardSoundId) -> SoundboardSound needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_soundboard_sound(guild_id, sound_id)? }
+}
+
+pub fn Bot.update_guild_soundboard_sound(bot: Bot, guild_id: GuildId, sound_id: SoundboardSoundId, body: SoundboardSoundEdit = SoundboardSoundEdit {}) -> SoundboardSound needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_soundboard_sound(guild_id, sound_id, body)? }
+}
+
+pub fn Bot.delete_guild_soundboard_sound(bot: Bot, guild_id: GuildId, sound_id: SoundboardSoundId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_guild_soundboard_sound(guild_id, sound_id)? }
+}
+
+pub fn Bot.list_guild_stickers(bot: Bot, guild_id: GuildId) -> Vec<Sticker> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_stickers(guild_id)? }
+}
+
+pub fn Bot.create_guild_sticker(bot: Bot, guild_id: GuildId, file: Upload, body: CreateGuildSticker) -> Sticker needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_guild_sticker(guild_id, file, body)? }
+}
+
+pub fn Bot.get_guild_sticker(bot: Bot, guild_id: GuildId, sticker_id: StickerId) -> Sticker needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_sticker(guild_id, sticker_id)? }
+}
+
+pub fn Bot.update_guild_sticker(bot: Bot, guild_id: GuildId, sticker_id: StickerId, body: UpdateGuildSticker = UpdateGuildSticker {}) -> Sticker needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_sticker(guild_id, sticker_id, body)? }
+}
+
+pub fn Bot.delete_guild_sticker(bot: Bot, guild_id: GuildId, sticker_id: StickerId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_guild_sticker(guild_id, sticker_id)? }
+}
+
+pub fn Bot.list_guild_templates(bot: Bot, guild_id: GuildId) -> Vec<GuildTemplate> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_guild_templates(guild_id)? }
+}
+
+pub fn Bot.create_guild_template(bot: Bot, guild_id: GuildId, body: CreateGuildTemplate) -> GuildTemplate needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_guild_template(guild_id, body)? }
+}
+
+pub fn Bot.sync_guild_template(bot: Bot, guild_id: GuildId, code: str) -> GuildTemplate needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { sync_guild_template(guild_id, code)? }
+}
+
+pub fn Bot.update_guild_template(bot: Bot, guild_id: GuildId, code: str, body: UpdateGuildTemplate = UpdateGuildTemplate {}) -> GuildTemplate needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_template(guild_id, code, body)? }
+}
+
+pub fn Bot.delete_guild_template(bot: Bot, guild_id: GuildId, code: str) -> GuildTemplate needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_guild_template(guild_id, code)? }
+}
+
+pub fn Bot.get_active_guild_threads(bot: Bot, guild_id: GuildId) -> Threads needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_active_guild_threads(guild_id)? }
+}
+
+pub fn Bot.get_guild_vanity_url(bot: Bot, guild_id: GuildId) -> VanityURL needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_vanity_url(guild_id)? }
+}
+
+pub fn Bot.get_self_voice_state(bot: Bot, guild_id: GuildId) -> VoiceState needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_self_voice_state(guild_id)? }
+}
+
+pub fn Bot.update_self_voice_state(bot: Bot, guild_id: GuildId, body: CurrentVoiceStateEdit = CurrentVoiceStateEdit {}) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_self_voice_state(guild_id, body)? }
+}
+
+pub fn Bot.get_voice_state(bot: Bot, guild_id: GuildId, user_id: UserId) -> VoiceState needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_voice_state(guild_id, user_id)? }
+}
+
+pub fn Bot.update_voice_state(bot: Bot, guild_id: GuildId, user_id: UserId, body: VoiceStateEdit = VoiceStateEdit {}) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_voice_state(guild_id, user_id, body)? }
+}
+
+pub fn Bot.get_guild_webhooks(bot: Bot, guild_id: GuildId) -> Vec<Webhook> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_webhooks(guild_id)? }
+}
+
+pub fn Bot.get_guild_welcome_screen(bot: Bot, guild_id: GuildId) -> WelcomeScreen needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_welcome_screen(guild_id)? }
+}
+
+pub fn Bot.update_guild_welcome_screen(bot: Bot, guild_id: GuildId, body: WelcomeScreenEdit = WelcomeScreenEdit {}) -> WelcomeScreen needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_welcome_screen(guild_id, body)? }
+}
+
+pub fn Bot.get_guild_widget_settings(bot: Bot, guild_id: GuildId) -> WidgetSettings needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_widget_settings(guild_id)? }
+}
+
+pub fn Bot.update_guild_widget_settings(bot: Bot, guild_id: GuildId, body: UpdateGuildWidgetSettings = UpdateGuildWidgetSettings {}) -> WidgetSettings needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_guild_widget_settings(guild_id, body)? }
+}
+
+pub fn Bot.get_guild_widget(bot: Bot, guild_id: GuildId) -> Widget needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_guild_widget(guild_id)? }
+}
+
+pub fn Bot.invite_resolve(bot: Bot, code: str, query: InviteResolveQuery = InviteResolveQuery {}) -> Invite needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { invite_resolve(code, query)? }
+}
+
+pub fn Bot.invite_revoke(bot: Bot, code: str) -> Invite needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { invite_revoke(code)? }
+}
+
+pub fn Bot.get_invite_target_users(bot: Bot, code: str) -> str needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_invite_target_users(code)? }
+}
+
+pub fn Bot.update_invite_target_users(bot: Bot, code: str, target_users_file: Upload) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_invite_target_users(code, target_users_file)? }
+}
+
+pub fn Bot.bulk_add_invite_target_users(bot: Bot, code: str, body: BulkAddInviteTargetUsers) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { bulk_add_invite_target_users(code, body)? }
+}
+
+pub fn Bot.bulk_remove_invite_target_users(bot: Bot, code: str, body: BulkRemoveInviteTargetUsers) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { bulk_remove_invite_target_users(code, body)? }
+}
+
+pub fn Bot.get_invite_target_users_job_status(bot: Bot, code: str) -> TargetUsersJobStatus needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_invite_target_users_job_status(code)? }
+}
+
+pub fn Bot.add_invite_target_user(bot: Bot, code: str, user_id: UserId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { add_invite_target_user(code, user_id)? }
+}
+
+pub fn Bot.remove_invite_target_user(bot: Bot, code: str, user_id: UserId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { remove_invite_target_user(code, user_id)? }
+}
+
+pub fn Bot.create_lobby(bot: Bot, body: CreateLobby = CreateLobby {}) -> Lobby needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_lobby(body)? }
+}
+
+pub fn Bot.create_or_join_lobby(bot: Bot, body: CreateOrJoinLobby) -> Lobby needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_or_join_lobby(body)? }
+}
+
+pub fn Bot.get_lobby(bot: Bot, lobby_id: LobbyId) -> Lobby needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_lobby(lobby_id)? }
+}
+
+pub fn Bot.edit_lobby(bot: Bot, lobby_id: LobbyId, body: EditLobby = EditLobby {}) -> Lobby needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { edit_lobby(lobby_id, body)? }
+}
+
+pub fn Bot.delete_lobby(bot: Bot, lobby_id: LobbyId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_lobby(lobby_id)? }
+}
+
+pub fn Bot.edit_lobby_channel_link(bot: Bot, lobby_id: LobbyId, body: EditLobbyChannelLink = EditLobbyChannelLink {}) -> Lobby needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { edit_lobby_channel_link(lobby_id, body)? }
+}
+
+pub fn Bot.leave_lobby(bot: Bot, lobby_id: LobbyId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { leave_lobby(lobby_id)? }
+}
+
+pub fn Bot.create_linked_lobby_guild_invite_for_self(bot: Bot, lobby_id: LobbyId) -> LobbyGuildInvite needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_linked_lobby_guild_invite_for_self(lobby_id)? }
+}
+
+pub fn Bot.bulk_update_lobby_members(bot: Bot, lobby_id: LobbyId, body: Vec<BulkLobbyMember>) -> Vec<LobbyMember> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { bulk_update_lobby_members(lobby_id, body)? }
+}
+
+pub fn Bot.add_lobby_member(bot: Bot, lobby_id: LobbyId, user_id: UserId, body: AddLobbyMember = AddLobbyMember {}) -> LobbyMember needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { add_lobby_member(lobby_id, user_id, body)? }
+}
+
+pub fn Bot.delete_lobby_member(bot: Bot, lobby_id: LobbyId, user_id: UserId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_lobby_member(lobby_id, user_id)? }
+}
+
+pub fn Bot.create_linked_lobby_guild_invite_for_user(bot: Bot, lobby_id: LobbyId, user_id: UserId) -> LobbyGuildInvite needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_linked_lobby_guild_invite_for_user(lobby_id, user_id)? }
+}
+
+pub fn Bot.get_lobby_messages(bot: Bot, lobby_id: LobbyId, query: GetLobbyMessagesQuery = GetLobbyMessagesQuery {}) -> Vec<LobbyMessage> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_lobby_messages(lobby_id, query)? }
+}
+
+pub fn Bot.create_lobby_message(bot: Bot, lobby_id: LobbyId, body: LobbyMessageCreate = LobbyMessageCreate {}) -> LobbyMessage needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_lobby_message(lobby_id, body)? }
+}
+
+pub fn Bot.update_lobby_message_external_moderation_metadata(bot: Bot, lobby_id: LobbyId, message_id: MessageId, body: Map<str, str>) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_lobby_message_external_moderation_metadata(lobby_id, message_id, body)? }
+}
+
+pub fn Bot.get_my_oauth2_authorization(bot: Bot) -> OAuth2GetAuthorization needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_my_oauth2_authorization()? }
+}
+
+pub fn Bot.get_my_oauth2_application(bot: Bot) -> Application needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_my_oauth2_application()? }
+}
+
+pub fn Bot.get_public_keys(bot: Bot) -> OAuth2GetKeys needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_public_keys()? }
+}
+
+pub fn Bot.get_openid_connect_userinfo(bot: Bot) -> OAuth2GetOpenIDConnectUserInfo needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_openid_connect_userinfo()? }
+}
+
+pub fn Bot.update_user_message_external_moderation_metadata(bot: Bot, user_id_1: UserId, user_id_2: UserId, message_id: MessageId, body: Map<str, str>) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_user_message_external_moderation_metadata(user_id_1, user_id_2, message_id, body)? }
+}
+
+pub fn Bot.partner_sdk_unmerge_provisional_account(bot: Bot, body: PartnerSdkUnmergeProvisionalAccount) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { partner_sdk_unmerge_provisional_account(body)? }
+}
+
+pub fn Bot.bot_partner_sdk_unmerge_provisional_account(bot: Bot, body: BotPartnerSdkUnmergeProvisionalAccount) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { bot_partner_sdk_unmerge_provisional_account(body)? }
+}
+
+pub fn Bot.partner_sdk_token(bot: Bot, body: PartnerSdkToken) -> ProvisionalToken needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { partner_sdk_token(body)? }
+}
+
+pub fn Bot.bot_partner_sdk_token(bot: Bot, body: BotPartnerSdkToken) -> ProvisionalToken needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { bot_partner_sdk_token(body)? }
+}
+
+pub fn Bot.get_sku_subscriptions(bot: Bot, sku_id: SkuId, query: GetSkuSubscriptionsQuery = GetSkuSubscriptionsQuery {}) -> Vec<Subscription> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_sku_subscriptions(sku_id, query)? }
+}
+
+pub fn Bot.get_sku_subscription(bot: Bot, sku_id: SkuId, subscription_id: SubscriptionId, query: GetSkuSubscriptionQuery = GetSkuSubscriptionQuery {}) -> Subscription needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_sku_subscription(sku_id, subscription_id, query)? }
+}
+
+pub fn Bot.get_soundboard_default_sounds(bot: Bot) -> Vec<SoundboardSound> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_soundboard_default_sounds()? }
+}
+
+pub fn Bot.create_stage_instance(bot: Bot, body: CreateStageInstance) -> StageInstance needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_stage_instance(body)? }
+}
+
+pub fn Bot.get_stage_instance(bot: Bot, channel_id: ChannelId) -> StageInstance needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_stage_instance(channel_id)? }
+}
+
+pub fn Bot.update_stage_instance(bot: Bot, channel_id: ChannelId, body: UpdateStageInstance = UpdateStageInstance {}) -> StageInstance needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_stage_instance(channel_id, body)? }
+}
+
+pub fn Bot.delete_stage_instance(bot: Bot, channel_id: ChannelId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_stage_instance(channel_id)? }
+}
+
+pub fn Bot.list_sticker_packs(bot: Bot) -> StickerPackCollection needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_sticker_packs()? }
+}
+
+pub fn Bot.get_sticker_pack(bot: Bot, pack_id: StickerPackId) -> StickerPack needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_sticker_pack(pack_id)? }
+}
+
+pub fn Bot.get_sticker(bot: Bot, sticker_id: StickerId) -> Sticker needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_sticker(sticker_id)? }
+}
+
+pub fn Bot.get_my_user(bot: Bot) -> User needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_my_user()? }
+}
+
+pub fn Bot.update_my_user(bot: Bot, body: CurrentUserEdit) -> User needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_my_user(body)? }
+}
+
+pub fn Bot.get_current_user_application_entitlements(bot: Bot, access_token: str, application_id: ApplicationId, query: GetCurrentUserApplicationEntitlementsQuery = GetCurrentUserApplicationEntitlementsQuery {}) -> Vec<Entitlement> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_current_user_application_entitlements(access_token, application_id, query)? }
+}
+
+pub fn Bot.get_application_user_role_connection(bot: Bot, access_token: str, application_id: ApplicationId) -> ApplicationUserRoleConnection needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_application_user_role_connection(access_token, application_id)? }
+}
+
+pub fn Bot.update_application_user_role_connection(bot: Bot, access_token: str, application_id: ApplicationId, body: UpdateApplicationUserRoleConnection = UpdateApplicationUserRoleConnection {}) -> ApplicationUserRoleConnection needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_application_user_role_connection(access_token, application_id, body)? }
+}
+
+pub fn Bot.delete_application_user_role_connection(bot: Bot, access_token: str, application_id: ApplicationId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_application_user_role_connection(access_token, application_id)? }
+}
+
+pub fn Bot.create_dm(bot: Bot, body: PrivateChannelCreate = PrivateChannelCreate {}) -> Channel needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_dm(body)? }
+}
+
+pub fn Bot.list_my_connections(bot: Bot) -> Vec<ConnectedAccount> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_my_connections()? }
+}
+
+pub fn Bot.list_my_guilds(bot: Bot, query: ListMyGuildsQuery = ListMyGuildsQuery {}) -> Vec<MyGuild> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_my_guilds(query)? }
+}
+
+pub fn Bot.leave_guild(bot: Bot, guild_id: GuildId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { leave_guild(guild_id)? }
+}
+
+pub fn Bot.get_my_guild_member(bot: Bot, access_token: str, guild_id: GuildId) -> GuildMember needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_my_guild_member(access_token, guild_id)? }
+}
+
+pub fn Bot.get_user(bot: Bot, user_id: UserId) -> User needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_user(user_id)? }
+}
+
+pub fn Bot.list_voice_regions(bot: Bot) -> Vec<VoiceRegion> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_voice_regions()? }
+}
+
+pub fn Bot.get_webhook(bot: Bot, webhook_id: WebhookId) -> Webhook needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_webhook(webhook_id)? }
+}
+
+pub fn Bot.update_webhook(bot: Bot, webhook_id: WebhookId, body: UpdateWebhook = UpdateWebhook {}) -> Webhook needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_webhook(webhook_id, body)? }
+}
+
+pub fn Bot.delete_webhook(bot: Bot, webhook_id: WebhookId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_webhook(webhook_id)? }
+}
+
+pub fn Bot.get_webhook_by_token(bot: Bot, webhook_id: WebhookId, webhook_token: str) -> Webhook needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_webhook_by_token(webhook_id, webhook_token)? }
+}
+
+pub fn Bot.execute_webhook(bot: Bot, webhook_id: WebhookId, webhook_token: str, body: WebhookMessageCreate = WebhookMessageCreate {}, query: ExecuteWebhookQuery = ExecuteWebhookQuery {}, files: Vec<Upload> = []) -> Option<Message> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { execute_webhook(webhook_id, webhook_token, body, query, files)? }
+}
+
+pub fn Bot.update_webhook_by_token(bot: Bot, webhook_id: WebhookId, webhook_token: str, body: UpdateWebhookByToken = UpdateWebhookByToken {}) -> Webhook needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_webhook_by_token(webhook_id, webhook_token, body)? }
+}
+
+pub fn Bot.delete_webhook_by_token(bot: Bot, webhook_id: WebhookId, webhook_token: str) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_webhook_by_token(webhook_id, webhook_token)? }
+}
+
+pub fn Bot.execute_github_compatible_webhook(bot: Bot, webhook_id: WebhookId, webhook_token: str, body: GithubWebhook, query: ExecuteGithubCompatibleWebhookQuery = ExecuteGithubCompatibleWebhookQuery {}) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { execute_github_compatible_webhook(webhook_id, webhook_token, body, query)? }
+}
+
+pub fn Bot.get_original_webhook_message(bot: Bot, webhook_id: WebhookId, webhook_token: str, query: GetOriginalWebhookMessageQuery = GetOriginalWebhookMessageQuery {}) -> Message needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_original_webhook_message(webhook_id, webhook_token, query)? }
+}
+
+pub fn Bot.update_original_webhook_message(bot: Bot, webhook_id: WebhookId, webhook_token: str, body: MessageEdit = MessageEdit {}, query: UpdateOriginalWebhookMessageQuery = UpdateOriginalWebhookMessageQuery {}, files: Vec<Upload> = []) -> Message needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_original_webhook_message(webhook_id, webhook_token, body, query, files)? }
+}
+
+pub fn Bot.delete_original_webhook_message(bot: Bot, webhook_id: WebhookId, webhook_token: str, query: DeleteOriginalWebhookMessageQuery = DeleteOriginalWebhookMessageQuery {}) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_original_webhook_message(webhook_id, webhook_token, query)? }
+}
+
+pub fn Bot.get_webhook_message(bot: Bot, webhook_id: WebhookId, webhook_token: str, message_id: MessageId, query: GetWebhookMessageQuery = GetWebhookMessageQuery {}) -> Message needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_webhook_message(webhook_id, webhook_token, message_id, query)? }
+}
+
+pub fn Bot.update_webhook_message(bot: Bot, webhook_id: WebhookId, webhook_token: str, message_id: MessageId, body: MessageEdit = MessageEdit {}, query: UpdateWebhookMessageQuery = UpdateWebhookMessageQuery {}, files: Vec<Upload> = []) -> Message needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_webhook_message(webhook_id, webhook_token, message_id, body, query, files)? }
+}
+
+pub fn Bot.delete_webhook_message(bot: Bot, webhook_id: WebhookId, webhook_token: str, message_id: MessageId, query: DeleteWebhookMessageQuery = DeleteWebhookMessageQuery {}) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_webhook_message(webhook_id, webhook_token, message_id, query)? }
+}
+
+pub fn Bot.execute_slack_compatible_webhook(bot: Bot, webhook_id: WebhookId, webhook_token: str, body: SlackWebhook = SlackWebhook {}, query: ExecuteSlackCompatibleWebhookQuery = ExecuteSlackCompatibleWebhookQuery {}) -> str needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { execute_slack_compatible_webhook(webhook_id, webhook_token, body, query)? }
+}
+
+pub fn Bot.list_skus(bot: Bot, application_id: ApplicationId) -> Vec<Sku> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_skus(application_id)? }
+}
+
+pub fn Bot.get_application_identity_profile(bot: Bot, application_id: ApplicationId, user_id: UserId, provider_issued_user_id: str) -> ApplicationIdentityProfile needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_application_identity_profile(application_id, user_id, provider_issued_user_id)? }
+}
+
+pub fn Bot.update_application_identity_profile(bot: Bot, application_id: ApplicationId, user_id: UserId, provider_issued_user_id: str, body: UpdateApplicationIdentityProfile = UpdateApplicationIdentityProfile {}) -> Option<ApplicationIdentityProfile> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { update_application_identity_profile(application_id, user_id, provider_issued_user_id, body)? }
+}
+
+pub fn Bot.list_user_application_identities(bot: Bot, user_id: UserId, application_id: ApplicationId) -> ApplicationIdentities needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_user_application_identities(user_id, application_id)? }
+}
+
+pub fn Bot.list_application_identities(bot: Bot, application_id: ApplicationId, provider_type: str, provider_issued_user_id: str, query: ListApplicationIdentitiesQuery = ListApplicationIdentitiesQuery {}) -> ApplicationIdentities needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_application_identities(application_id, provider_type, provider_issued_user_id, query)? }
+}
+
+pub fn Bot.delete_application_identity(bot: Bot, user_id: UserId, application_id: ApplicationId, provider_type: str, provider_issued_user_id: str, body: DeleteApplicationIdentity = DeleteApplicationIdentity {}) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { delete_application_identity(user_id, application_id, provider_type, provider_issued_user_id, body)? }
+}

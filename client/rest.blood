@@ -50,11 +50,11 @@ priv fn api_error_from(status: u16, body: str) -> ApiError {
     ApiError.Refused { status, code: parsed.code, message: if parsed.errors == "" { parsed.message } else { "${parsed.message} ${parsed.errors}" } }
 }
 
-priv layer HttpExchange(config: Config): Exchange needs { http.Client, std.sys.Random } {
-    fn exchange(request: Request) -> Answer fails { ApiError } { http_exchange(config, request)? }
+priv layer HttpExchange(bot: Bot): Exchange needs { http.Client, std.sys.Random } {
+    fn exchange(request: Request) -> Answer fails { ApiError } { http_exchange(bot, request)? }
 }
 
-priv fn http_exchange(config: Config, request: Request) -> Answer needs { http.Client, std.sys.Random } fails { ApiError } {
+priv fn http_exchange(bot: Bot, request: Request) -> Answer needs { http.Client, std.sys.Random } fails { ApiError } {
     let method: http.Method = match request.method {
         .Get => .Get,
         .Post => .Post,
@@ -63,9 +63,9 @@ priv fn http_exchange(config: Config, request: Request) -> Answer needs { http.C
         .Delete => .Delete,
     }
     try {
-        let call = http.ClientRequest.new(method, "${config.api_url}${request.path}")
-            .with_header("Authorization", if request.access_token == "" { "Bot ${config.token}" } else { "Bearer ${request.access_token}" })?
-            .with_header("User-Agent", config.user_agent)?
+        let call = http.ClientRequest.new(method, "${bot.config.api_url}${request.path}")
+            .with_header("Authorization", if request.access_token == "" { "Bot ${bot.token}" } else { "Bearer ${request.access_token}" })?
+            .with_header("User-Agent", bot.config.user_agent)?
         if request.reason != "" { call = call.with_header("X-Audit-Log-Reason", url_part(request.reason))? }
         if request.parts.len() > 0 {
             let boundary = "bloodcord-${random_below(1 << 63)}-${random_below(1 << 63)}"

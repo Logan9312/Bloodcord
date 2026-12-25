@@ -44,8 +44,9 @@ pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {
 
 pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
     provide { bloodcord.Host } {
-        let config = bloodcord.Config.from_env()?
-        provide { bloodcord.Live(config), MyBot } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot), MyBot } {
             let app = bloodcord.get_my_application()?
             let _ = app.overwrite_commands(.Global)?
             bloodcord.run()?
@@ -57,6 +58,7 @@ pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.Ap
 - **`Greet`** is what your handler receives. An `Option` field is an optional option in Discord.
 - **`GREET`** is what Discord shows people. Leaving out or misspelling an option won't compile.
 - **`bot.route`** connects the two.
+- **`bloodcord.bot`** makes the bot, and `bloodcord.run` connects it and handles events until it stops.
 
 The [API reference](https://logan9312.github.io/Bloodcord/) lists every public function and type.
 
@@ -72,6 +74,7 @@ More examples, each a complete bot in one `main.blood`:
 - [`events`](examples/events/main.blood): reacting to events, setting the bot's status and stopping cleanly
 - [`replies`](examples/replies/main.blood): replying to a message
 - [`permissions`](examples/permissions/main.blood): checking what someone may do, using the cache
+- [`several_bots`](examples/several_bots/main.blood): two bots with the same commands in one program
 
 Fields can also be an enum, which Discord shows as a list to pick from. Choices are named after their variants unless you describe them:
 
@@ -92,6 +95,14 @@ Every call has a function named after it in Discord's API, such as `create_messa
 ```rust
 let message = bloodcord.create_message(channel_id, bloodcord.MessageCreate { content: "Hello" })?
 bloodcord.update_message(channel_id, message.id, bloodcord.MessageEdit { content: .Set("Bye"), embeds: .Clear })?
+```
+
+Inside a handler, calls come from the bot that received the event. Anywhere else, call them on the bot itself. It doesn't need to be running:
+
+```rust
+let bot = bloodcord.bot(token)
+defer bot.close()
+bot.create_message(channel_id, bloodcord.MessageCreate { content: "Hello" })?
 ```
 
 In an edit, `.Set` changes a field, `.Clear` removes it, and fields you leave out stay as they are.
@@ -119,9 +130,24 @@ fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
 }
 ```
 
-Some intents have to be switched on in the Developer Portal first. Reading the text of every message also needs `intents: [.MessageContent]` in `Config`.
+Some intents have to be switched on in the Developer Portal first. Reading the text of every message also needs an intent when you make the bot: `bloodcord.bot(token, .{ intents: [.MessageContent] })`.
+
+## Several bots
+
+Make as many bots as you like, at any time. Each has its own token and rate limits, and they can share the same handlers:
+
+```rust
+let _ = all {
+    { provide { bloodcord.Live(main_bot), MyBot } { bloodcord.run()? } },
+    { provide { bloodcord.Live(custom_bot), MyBot } { bloodcord.run()? } },
+}
+```
+
+With `all`, an error that stops one bot stops the others too. To keep them apart, catch each bot's errors or start it with `fork`. A crash, such as a number overflow, always stops the whole program.
 
 ## Stopping
+
+`bot.stop()` disconnects one bot, and its `bloodcord.run()` returns once its handlers finish. A stopped bot can't run again, so make a new one.
 
 `bloodcord.run_until_stopped()` runs the bot until Ctrl+C or a `SIGTERM`. It then goes offline, lets handlers that already started finish, and returns, so a `defer` after it can close your database. A second Ctrl+C quits at once. On Linux, call it before starting tasks of your own with `fork`, or the first Ctrl+C quits at once too. Calling Discord first is fine.
 
@@ -129,10 +155,10 @@ Calls to Discord share connections, which `bloodcord.Host` keeps for 30 seconds 
 
 ## Remembering servers
 
-Add `bloodcord.Cached` to keep servers, channels and roles in memory, so looking one up doesn't call Discord:
+Add `bloodcord.Cached` to keep servers, channels, threads and roles in memory, so looking one up doesn't call Discord:
 
 ```rust
-provide { bloodcord.Live(config) } {
+provide { bloodcord.Live(bot) } {
     provide { bloodcord.Cached, MyBot } {
         bloodcord.run()?
     }
@@ -147,7 +173,9 @@ let allowed = bloodcord.Cache.permissions(guild_id, channel_id, user_id, member)
 if allowed is .Some(permissions) && permissions.has(.PinMessages) { bloodcord.create_pin(channel_id, message_id)? }
 ```
 
-The cache is up to date with an event before your handler gets it. It never calls Discord, so anything it doesn't know is `None`. Members, messages and threads aren't kept.
+The cache is up to date with an event before your handler gets it. It never calls Discord, so anything it doesn't know is `None`. Members and messages aren't kept, and neither are archived threads.
+
+A thread follows the permissions of its channel, and `SendMessages` tells you whether someone can send in the thread. For a private thread the answer is `None` unless they can manage threads or can't see its channel, because the cache doesn't know who was added to it.
 
 ## Sharding
 
@@ -168,7 +196,7 @@ Working:
 - Reconnecting by itself and resuming, so events sent during a short drop still arrive. The bot only stops for problems a retry can't fix, such as a wrong token or an intent you haven't enabled
 - Sharding, all in one process
 - Rate limits. Requests wait their turn instead of failing. If the wait would be longer than two minutes, the call fails with `RateLimited`, which says how long to wait. Change that with `longest_rate_limit_wait_ms` in `Config`
-- An optional cache of servers, channels and roles, which also works out a member's permissions
+- An optional cache of servers, channels, threads and roles, which also works out a member's permissions
 - Handling events at the same time, so a slow handler doesn't hold up the others
 
 The API types are generated from Discord's published API, and a daily check reports when Discord changes it.

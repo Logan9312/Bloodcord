@@ -11,7 +11,7 @@ pub fn count_words(command: bloodcord.MessageCommand) needs { bloodcord.Rest } f
     command.reply("${command.message.content.split(" ").len()} words")?
 }
 
-pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {
     fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
         bot.user_command("Show avatar", show_avatar)?
         bot.message_command("Count words", count_words)?
@@ -20,8 +20,9 @@ pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
 
 pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
     provide { bloodcord.Host } {
-        let config = bloodcord.Config.from_env()?
-        provide { bloodcord.Live(config), Bot } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot), MyBot } {
             let app = bloodcord.get_my_application()?
             let _ = app.overwrite_commands(.Global)?
             bloodcord.run()?

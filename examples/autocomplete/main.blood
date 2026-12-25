@@ -19,7 +19,7 @@ pub fn suggest_fruit(typing: bloodcord.Typing) -> Vec<bloodcord.Choice> {
     [bloodcord.Choice { name: fruit.clone(), value: .Text(fruit.clone()) } for fruit in FRUITS if fruit.starts_with(typing.text)]
 }
 
-pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {
     fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
         bot.route(EAT, eat)?
         bot.autocomplete(EAT, suggest_fruit)?
@@ -28,8 +28,9 @@ pub layer Bot: bloodcord.Handler needs { bloodcord.Rest } {
 
 pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
     provide { bloodcord.Host } {
-        let config = bloodcord.Config.from_env()?
-        provide { bloodcord.Live(config), Bot } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot), MyBot } {
             let app = bloodcord.get_my_application()?
             let _ = app.overwrite_commands(.Global)?
             bloodcord.run()?
