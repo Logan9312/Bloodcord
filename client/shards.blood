@@ -3,61 +3,61 @@ namespace bloodcord
 @derive(Copy, Eq, std.Show)
 priv struct Shard { index: u64 = 0, count: u64 = 1 }
 
-priv fn belongs_to(guild_id: GuildId, shard: Shard) -> bool { (guild_id.value >> 22) % shard.count == shard.index }
+@derive(Copy, Eq, std.Show)
+priv struct ShardRange { first: u64, count: u64, total: u64 }
 
-priv const SPARE_SESSION_STARTS: i64 = 5
-priv const START_LIMIT_GOES_STALE_MS: u64 = 300_000
-priv const SLOT_CHECK_MS: u64 = 100
+priv const INVALID_SHARD: u16 = 4010
 
-@derive(Copy)
-priv struct StartSlot { last_ms: Option<u64> = .None, in_use: bool = false }
-
-priv struct SessionStarts {
-    slots: Vec<StartSlot>,
-    allowance: IdentifyAllowance,
-    limit: SessionStartLimit,
-    limit_from_ms: u64,
+priv fn shard_range(shards: Shards, recommended: u64) -> ShardRange fails { GatewayError } {
+    let range = match shards {
+        .Recommended => ShardRange { first: 0, count: recommended, total: recommended },
+        .All { total } => ShardRange { first: 0, count: total, total },
+        .Range { first, count, total } => ShardRange { first, count, total },
+    }
+    if range.count == 0 || range.first >= range.total || range.count > range.total - range.first {
+        fail .Refused { code: INVALID_SHARD, reason: "${range.count} shards from ${range.first} don't fit in a total of ${range.total}" }
+    }
+    range
 }
 
-@derive(Copy, Eq, std.Show)
-priv enum StartTurn { Go, Wait { ms: u64 }, AskForLimit }
+priv fn runs_here(guild_id: GuildId, range: ShardRange) -> bool {
+    let index = (guild_id.value >> 22) % range.total
+    index >= range.first && index < range.first + range.count
+}
 
-priv fn session_starts_new(limit: SessionStartLimit, shards: u64, now_ms: u64) -> SessionStarts {
-    SessionStarts {
-        slots: [StartSlot {} for _ in 0..std.num.max(limit.max_concurrency, 1).to_u64()],
-        allowance: identify_allowance(std.num.max(limit.total, 1).to_u64(), shards, now_ms),
-        limit: limit.clone(),
-        limit_from_ms: now_ms,
+priv fn belongs_to(guild_id: GuildId, shard: Shard) -> bool { (guild_id.value >> 22) % shard.count == shard.index }
+
+priv fn check_logins_left(limit: SessionStartLimit, range: ShardRange) fails { GatewayError } {
+    let remaining = std.num.max(limit.remaining, 0).to_u64()
+    if remaining < range.count {
+        fail .NotEnoughLogins { remaining, resets_after_ms: std.num.max(limit.reset_after, 0).to_u64() }
     }
 }
 
-priv fn start_turn(mut starts: SessionStarts, shard: Shard, now_ms: u64) -> StartTurn {
-    let at = shard.index % starts.slots.len()
-    if starts.slots[at].in_use { return .Wait { ms: SLOT_CHECK_MS } }
-    let wait_ms = identify_wait_ms(mut starts.allowance, starts.slots[at].last_ms, now_ms)
-    if wait_ms > 0 { return .Wait { ms: wait_ms } }
-    let limit_age_ms = now_ms - starts.limit_from_ms
-    let few_left = starts.limit.remaining <= SPARE_SESSION_STARTS * starts.slots.len().to_i64()
-    let resets_after_ms = std.num.max(starts.limit.reset_after, 0).to_u64()
-    if few_left && limit_age_ms < resets_after_ms { return .Wait { ms: resets_after_ms - limit_age_ms } }
-    if few_left || limit_age_ms >= START_LIMIT_GOES_STALE_MS { return .AskForLimit }
-    starts.slots[at].in_use = true
-    starts.allowance.available -= 1
-    starts.limit.remaining -= 1
-    .Go
+priv const LOGIN_GAP_MS: u64 = 6_000
+priv const SLOT_CHECK_MS: u64 = 100
+
+@derive(Copy)
+priv struct LoginSlot { last_ms: Option<u64> = .None, in_use: bool = false }
+
+priv struct LoginSlots { slots: Vec<LoginSlot> }
+
+priv fn login_slots(max_concurrency: i64) -> LoginSlots {
+    LoginSlots { slots: [LoginSlot {} for _ in 0..std.num.max(max_concurrency, 1).to_u64()] }
 }
 
-priv fn start_sent(mut starts: SessionStarts, shard: Shard, now_ms: u64) {
-    starts.slots[shard.index % starts.slots.len()] = StartSlot { last_ms: .Some(now_ms) }
+priv fn take_login_slot(mut logins: LoginSlots, shard: Shard, now_ms: u64) -> Option<u64> {
+    let at = shard.index % logins.slots.len()
+    if logins.slots[at].in_use { return .Some(SLOT_CHECK_MS) }
+    if logins.slots[at].last_ms is .Some(last) && now_ms < last + LOGIN_GAP_MS { return .Some(last + LOGIN_GAP_MS - now_ms) }
+    logins.slots[at].in_use = true
+    .None
 }
 
-priv fn start_unused(mut starts: SessionStarts, shard: Shard) {
-    starts.slots[shard.index % starts.slots.len()].in_use = false
-    starts.allowance.available = std.num.min(starts.allowance.available + 1, starts.allowance.burst)
-    starts.limit.remaining += 1
+priv fn login_sent(mut logins: LoginSlots, shard: Shard, now_ms: u64) {
+    logins.slots[shard.index % logins.slots.len()] = LoginSlot { last_ms: .Some(now_ms) }
 }
 
-priv fn limit_reported(mut starts: SessionStarts, limit: SessionStartLimit, now_ms: u64) {
-    starts.limit = limit.clone()
-    starts.limit_from_ms = now_ms
+priv fn login_unused(mut logins: LoginSlots, shard: Shard) {
+    logins.slots[shard.index % logins.slots.len()].in_use = false
 }

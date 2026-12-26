@@ -77,11 +77,11 @@ priv fn serve_one_shard(listener: std.os.Fd, shards: u64, all_ready: std.sync.At
 
 priv struct ShardRun { identities: Vec<str>, readies: u64, ended: Option<GatewayError>, problems: Vec<str> }
 
-priv fn run_against(listener: std.os.Fd, bot: Bot, shards: u64, last_code: u16) -> ShardRun
+priv fn run_against(listener: std.os.Fd, bot: Bot, gateway: GatewayConfig, shards: u64, last_code: u16) -> ShardRun
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, http.Client, std.tasks.Tasks, std.Log } {
     let all_ready = std.sync.Atomic.new(0u64)
     let readies = std.sync.Atomic.new(0u64)
-    provide { bloodcord.Live(bot) } {
+    provide { bloodcord.Live(bot, gateway) } {
         scope {
             let servers = Vec.new_linear<std.tasks.Task<FakeDiscordLog, std.tasks.NoError>>()
             for _ in 0..shards { servers.push_linear(fork { serve_shard(listener, shards, all_ready, last_code) }) }
@@ -109,7 +109,7 @@ test "as many shards connect as Discord recommends, and one fatal error stops th
             defer std.sys.Net.close_quiet(move listener)
             let bot = local_bot(listener)?
             defer bot.close()
-            let seen = run_against(listener, bot, shards, 4014)
+            let seen = run_against(listener, bot, local_gateway(listener)?, shards, 4014)
             assert seen.problems == []
             let expected: Vec<str> = ["\"shard\":[$i,$shards]}" for i in 0..shards]
             expected.sort()
@@ -133,21 +133,103 @@ priv fn serve_twice(listener: std.os.Fd, comes_back: bool, first: std.sync.Atomi
 
 test "a bot that outgrows its shards starts again with more, unless you chose the number" {
     provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
-        for chosen in [Option<u64>.None, .Some(1)] {
+        for chosen in [Shards.Recommended, .All { total: 1 }] {
             let listener = fake_discord_listen()?
             defer std.sys.Net.close_quiet(move listener)
             let first = std.sync.Atomic.new(0u64)
             let second = std.sync.Atomic.new(0u64)
-            let bot = local_bot(listener, chosen)?
+            let gateway = local_gateway(listener, chosen)?
+            let bot = local_bot(listener)?
             defer bot.close()
-            provide { bloodcord.Live(bot) } {
+            provide { bloodcord.Live(bot, gateway) } {
                 scope {
-                    let discord = fork { serve_twice(listener, chosen is .None, first, second) }
+                    let discord = fork { serve_twice(listener, chosen is .Recommended, first, second) }
                     let ended: Option<GatewayError> = try { run_with([]) { _ => Result<(), ApiError>.Ok(()) }?; .None } catch { err => .Some(err) }
                     assert std.tasks.Task.join_ok(move discord) == ""
-                    if chosen is .None { assert ended == .Some(.DisallowedIntents) } else { assert ended is .Some(.Refused { code: 4011, .. }) }
+                    if chosen is .Recommended { assert ended == .Some(.DisallowedIntents) } else { assert ended is .Some(.Refused { code: 4011, .. }) }
                 }
             }
         }
     }
+}
+
+test "a range runs only its own shards, numbered out of the total" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let gateway = local_gateway(listener, .Range { first: 2, count: 2, total: 5 })?
+        let bot = local_bot(listener)?
+        defer bot.close()
+        let ready = std.sync.Atomic.new(0u64)
+        provide { bloodcord.Live(bot, gateway) } {
+            scope {
+                let one = fork { serve_shard(listener, 2, ready, 4014) }
+                let other = fork { serve_shard(listener, 2, ready, 4014) }
+                let running = fork { let _ = try run_with([]) { _ => Result<(), ApiError>.Ok(()) } }
+                let give_up_at = deadline_in(10_000)
+                while ready.load(.SeqCst) < 2 && std.sys.Clock.now() < give_up_at { let _ = try std.tasks.sleep(std.time.millis(5)) }
+                bot.stop()
+                std.tasks.Task.join_ok(move running)
+                let logs = [std.tasks.Task.join_ok(move one), std.tasks.Task.join_ok(move other)]
+                let identities: Vec<str> = [log.openings[0].d[(log.openings[0].d.find("\"shard\"") ?? 0)..].clone() for log in logs]
+                identities.sort()
+                assert identities == [r#""shard":[2,5]}"#, r#""shard":[3,5]}"#]
+            }
+        }
+    }
+}
+
+test "shards that don't fit in the total are refused before connecting" {
+    assert shard_range(.Recommended, 3)? == ShardRange { first: 0, count: 3, total: 3 }
+    assert shard_range(.All { total: 4 }, 3)? == ShardRange { first: 0, count: 4, total: 4 }
+    assert shard_range(.Range { first: 8, count: 8, total: 16 }, 3)? == ShardRange { first: 8, count: 8, total: 16 }
+    let impossible: Vec<Shards> = [.All { total: 0 }, .Range { first: 0, count: 0, total: 4 }, .Range { first: 4, count: 1, total: 4 }, .Range { first: 3, count: 2, total: 4 }]
+    for shards in impossible { assert (try shard_range(shards, 3)) is .Err(.Refused { code: INVALID_SHARD, .. }) }
+}
+
+test "commands for servers in another process are dropped instead of waiting forever" {
+    let queue = CommandQueue {}
+    queue_command(mut queue, .RequestGuildMembers(GuildMembersRequest { guild_id: guild(FIRST_ON[0]) }))
+    queue_command(mut queue, .RequestSoundboardSounds(SoundboardSoundsRequest { guild_ids: [guild(FIRST_ON[0]), guild(FIRST_ON[1])] }))
+    assert drop_unreachable(mut queue, ShardRange { first: 0, count: 2, total: 2 }) == 0
+    assert drop_unreachable(mut queue, ShardRange { first: 0, count: 1, total: 2 }) == 2
+    let sent = SentCommands {}
+    assert next_command(mut queue, Shard { index: 0, count: 2 }, mut sent, 0) == .Some(r#"{"op":31,"d":{"guild_ids":["8388608"]}}"#)
+    assert queue.waiting.len() == 0
+}
+
+priv fn answer_one_login_left(listener: std.os.Fd) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return "no request" }
+    let sock = move accepted
+    let path = try {
+        let request = read_request(mut sock)?
+        respond(mut sock, 200, r#"{"url":"wss://gateway.discord.gg","shards":5,"session_start_limit":{"total":1000,"remaining":1,"reset_after":60000,"max_concurrency":1}}"#)?
+        request.call.path.clone()
+    } catch { _ => "connection failed" }
+    sock.close_before(deadline_in(1_000))
+    path
+}
+
+test "a bot without enough logins left stops before logging in and says when they reset" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let gateway = local_gateway(listener, .Range { first: 2, count: 2, total: 5 })?
+        let bot = local_bot(listener)?
+        defer bot.close()
+        provide { bloodcord.Live(bot, gateway) } {
+            scope {
+                let discord = fork { answer_one_login_left(listener) }
+                let ended: Option<GatewayError> = try { run_with([]) { _ => Result<(), ApiError>.Ok(()) }?; .None } catch { err => .Some(err) }
+                assert std.tasks.Task.join_ok(move discord) == "/api/v10/gateway/bot"
+                assert ended == .Some(.NotEnoughLogins { remaining: 1, resets_after_ms: 60_000 })
+            }
+        }
+    }
+}
+
+test "only this process's shards need a login" {
+    let limit = SessionStartLimit { total: 1_000, remaining: 2, reset_after: 60_000, max_concurrency: 1 }
+    assert (try check_logins_left(limit, ShardRange { first: 2, count: 2, total: 5 })) is .Ok(_)
+    assert (try check_logins_left(limit, ShardRange { first: 0, count: 3, total: 5 })) is .Err(_)
 }

@@ -46,7 +46,9 @@ test "each bot calls Discord as itself, with its own limits shared between tasks
     }
 }
 
-priv fn bot_without_discord() -> Bot { bloodcord.bot("test-token", Config { api_url: "http://127.0.0.1:1", gateway_url: "ws://127.0.0.1:1/" }) }
+priv fn bot_without_discord() -> Bot { bloodcord.bot("test-token", Config { api_url: "http://127.0.0.1:1" }) }
+
+priv const NOWHERE: GatewayConfig = GatewayConfig { gateway_url: "ws://127.0.0.1:1/" }
 
 priv layer NoHandlers: Handler {}
 
@@ -58,9 +60,9 @@ test "stopping one bot leaves the other running" {
         defer second.close()
         let second_ended = std.sync.Atomic.new(false)
         scope {
-            let running_first = fork { provide { Live(first), NoHandlers } { bloodcord.run()? } }
+            let running_first = fork { provide { Live(first, NOWHERE), NoHandlers } { bloodcord.run()? } }
             let running_second = fork {
-                provide { Live(second), NoHandlers } { bloodcord.run()? }
+                provide { Live(second, NOWHERE), NoHandlers } { bloodcord.run()? }
                 second_ended.store(true, .SeqCst)
             }
             let _ = try std.tasks.sleep(std.time.millis(100))
@@ -77,9 +79,10 @@ test "a bot that failed can run again, and a stopped one can't" {
     provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
+        let gateway = local_gateway(listener)?
         let bot = local_bot(listener)?
         defer bot.close()
-        provide { bloodcord.Live(bot) } {
+        provide { bloodcord.Live(bot, gateway) } {
             for _ in 0..2u64 {
                 let (seen, ended) = play(listener, ping_script()) { event =>
                     match event { .InteractionCreate(interaction) => try interaction.reply("Pong!"), _ => .Ok(()) }

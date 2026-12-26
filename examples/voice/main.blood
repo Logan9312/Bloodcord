@@ -22,7 +22,7 @@ pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError } {
     provide { bloodcord.Host } {
         let bot = bloodcord.bot(bloodcord.token_from_env()?)
         defer bot.close()
-        provide { bloodcord.Live(bot) } {
+        provide { bloodcord.Live(bot, .{}) } {
             provide { bloodcord.Cached(.{ voice: true }), MyBot } {
                 bloodcord.run()?
             }

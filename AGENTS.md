@@ -2,6 +2,7 @@
 
 - `api/` mirrors Discord, `client/` connects to it, `kit/` holds the opinionated helpers. Names and fields in `api/` stay the same as Discord's.
 - Never edit `api/generated/`. Change the files in `tools/` and run `blood run` there. `tools/` is its own workspace, so it still runs when the generated code is broken.
+- Don't make assumptions Discord doesn't make. Defaults are Discord's defaults, limits are the ones Discord documents, and an event that doesn't match its type is rejected whole, not repaired. Another library doing it differently is not a reason to change.
 - The generator stops on anything it doesn't understand. Handle it or add a reasoned override; don't make it skip silently.
 - Our own names go in `tools/overrides.blood`, and fixes for mistakes in Discord's docs or OpenAPI file in `tools/corrections.blood`. The generator stops when an entry is no longer needed, so delete it.
 - Calls that Discord documents but leaves out of its OpenAPI file go in `tools/missing_calls.json`, written the way Discord's file is.

@@ -30,7 +30,7 @@ pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.Ap
     provide { bloodcord.Host } {
         let bot = bloodcord.bot(bloodcord.token_from_env()?)
         defer bot.close()
-        provide { bloodcord.Live(bot), MyBot } {
+        provide { bloodcord.Live(bot, .{}), MyBot } {
             let app = bloodcord.get_my_application()?
             let _ = app.overwrite_commands(.Global)?
             bloodcord.run()?

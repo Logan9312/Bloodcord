@@ -1,0 +1,23 @@
+namespace sharding
+
+priv const TOTAL: u64 = 4
+priv const PER_PROCESS: u64 = 2
+
+pub fn ready(event: bloodcord.ReadyEvent) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("shard ${event.shard} is ready with ${event.guilds.len()} servers")
+}
+
+pub layer MyBot: bloodcord.Handler needs { std.sys.Stdio } {
+    fn events(mut on: bloodcord.Events) { on.ready(ready) }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, std.Malformed, std.Overflow } {
+    provide { bloodcord.Host } {
+        let process = std.num.parse_u64(std.sys.Env.var("PROCESS") ?? "0")?
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot, .{ shards: .Range { first: process * PER_PROCESS, count: PER_PROCESS, total: TOTAL } }), MyBot } {
+            bloodcord.run()?
+        }
+    }
+}

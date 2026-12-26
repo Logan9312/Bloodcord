@@ -19,8 +19,8 @@ pub fn main() fails { bloodcord.GatewayError } {
         let custom_bot = bloodcord.bot(tokens[1])
         defer custom_bot.close()
         let _ = all {
-            { provide { bloodcord.Live(main_bot), MyBot } { bloodcord.run()? } },
-            { provide { bloodcord.Live(custom_bot), MyBot } { bloodcord.run()? } },
+            { provide { bloodcord.Live(main_bot, .{}), MyBot } { bloodcord.run()? } },
+            { provide { bloodcord.Live(custom_bot, .{}), MyBot } { bloodcord.run()? } },
         }
     }
 }

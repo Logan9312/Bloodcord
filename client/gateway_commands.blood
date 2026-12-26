@@ -90,7 +90,7 @@ priv fn next_command(mut queue: CommandQueue, shard: Shard, mut sent: SentComman
 
 priv fn take_command(mut waiting: Vec<GatewayCommand>, shard: Shard) -> Option<str> {
     for i in 0..waiting.len() {
-        let (mine, others) = split_command(waiting[i], shard)
+        let (mine, others) = split_command(waiting[i]) { id => belongs_to(id, shard) }
         let .Some(command) = mine else { continue }
         if others is .Some(rest) { waiting[i] = rest.clone() } else { let _ = try waiting.remove(i) }
         return .Some(command_payload(command))
@@ -98,15 +98,28 @@ priv fn take_command(mut waiting: Vec<GatewayCommand>, shard: Shard) -> Option<s
     .None
 }
 
-priv fn split_command(command: GatewayCommand, shard: Shard) -> (Option<GatewayCommand>, Option<GatewayCommand>) {
+priv fn drop_unreachable(mut queue: CommandQueue, range: ShardRange) -> u64 {
+    if range.count == range.total { return 0 }
+    let reachable: Vec<GatewayCommand> = []
+    let dropped: u64 = 0
+    for command in queue.waiting {
+        let (mine, others) = split_command(command) { id => runs_here(id, range) }
+        if mine is .Some(kept) { reachable.push(kept.clone()) }
+        if others is .Some(_) { dropped += 1 }
+    }
+    queue.waiting = reachable
+    dropped
+}
+
+priv fn split_command(command: GatewayCommand, takes: |GuildId| -> bool) -> (Option<GatewayCommand>, Option<GatewayCommand>) {
     let is_mine = match command {
         .UpdatePresence(_) => true,
-        .UpdateVoiceState(state) => belongs_to(state.guild_id, shard),
-        .RequestGuildMembers(request) => belongs_to(request.guild_id, shard),
-        .RequestChannelInfo(request) => belongs_to(request.guild_id, shard),
+        .UpdateVoiceState(state) => takes(state.guild_id),
+        .RequestGuildMembers(request) => takes(request.guild_id),
+        .RequestChannelInfo(request) => takes(request.guild_id),
         .RequestSoundboardSounds(request) => {
-            let mine: Vec<GuildId> = [id for id in request.guild_ids if belongs_to(id, shard)]
-            let others: Vec<GuildId> = [id for id in request.guild_ids if !belongs_to(id, shard)]
+            let mine: Vec<GuildId> = [id for id in request.guild_ids if takes(id)]
+            let others: Vec<GuildId> = [id for id in request.guild_ids if !takes(id)]
             return (sounds_request(mine), sounds_request(others))
         },
     }

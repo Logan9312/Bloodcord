@@ -89,6 +89,7 @@ priv const FIRST_CLEANUP_AT: u64 = 256
 priv struct RateLimits {
     discord_names: Map<str, str>,
     buckets: Map<str, Bucket>,
+    application_id: Option<str> = .None,
     recent_ms: Vec<u64> = [],
     blocked_until_ms: u64 = 0,
     clean_up_at: u64 = FIRST_CLEANUP_AT,
@@ -103,18 +104,26 @@ priv fn bucket_key(limits: RateLimits, route: Route) -> str {
     "$name|${route.resource}"
 }
 
+priv fn has_global_limit(limits: RateLimits, route: Route) -> bool {
+    let .Some(id) = limits.application_id else { return true }
+    !route.resource.starts_with("webhooks/$id/")
+}
+
 priv fn take_turn(mut limits: RateLimits, route: Route, now_ms: u64) -> (Turn, Ticket) {
     let key = bucket_key(limits, route)
     let nothing = Ticket { bucket: "", generation: 0 }
-    if limits.blocked_until_ms > now_ms { return (.WaitUntil { ms: limits.blocked_until_ms }, nothing) }
-    limits.recent_ms = [at for at in limits.recent_ms if at + GLOBAL_WINDOW_MS > now_ms]
-    if limits.recent_ms.len() >= GLOBAL_LIMIT { return (.WaitUntil { ms: limits.recent_ms[0] + GLOBAL_WINDOW_MS }, nothing) }
+    let counts_globally = has_global_limit(limits, route)
+    if counts_globally {
+        if limits.blocked_until_ms > now_ms { return (.WaitUntil { ms: limits.blocked_until_ms }, nothing) }
+        limits.recent_ms = [at for at in limits.recent_ms if at + GLOBAL_WINDOW_MS > now_ms]
+        if limits.recent_ms.len() >= GLOBAL_LIMIT { return (.WaitUntil { ms: limits.recent_ms[0] + GLOBAL_WINDOW_MS }, nothing) }
+    }
 
     let bucket = limits.buckets.get_cloned(key) ?? Bucket {}
     let turn = bucket_turn(mut bucket, now_ms)
     let _ = limits.buckets.put(key.clone(), bucket)
     if turn is .Go { generation } {
-        limits.recent_ms.push(now_ms)
+        if counts_globally { limits.recent_ms.push(now_ms) }
         clean_up(mut limits, now_ms)
         return (turn, Ticket { bucket: key, generation })
     }
@@ -148,13 +157,18 @@ priv fn turn_finished(mut limits: RateLimits, route: Route, ticket: Ticket, name
     }
     match block {
         .Nothing => (),
-        .Everything { ms } => limits.blocked_until_ms = std.num.max(limits.blocked_until_ms, now_ms + ms),
-        .ThisBucket { ms } => {
-            let blocked = limits.buckets.get_cloned(key) ?? Bucket {}
-            blocked.blocked_until_ms = std.num.max(blocked.blocked_until_ms, now_ms + ms)
-            let _ = limits.buckets.put(key, blocked)
+        .Everything { ms } => {
+            limits.blocked_until_ms = std.num.max(limits.blocked_until_ms, now_ms + ms)
+            if !has_global_limit(limits, route) { block_bucket(mut limits, key, now_ms + ms) }
         },
+        .ThisBucket { ms } => block_bucket(mut limits, key, now_ms + ms),
     }
+}
+
+priv fn block_bucket(mut limits: RateLimits, key: str, until_ms: u64) {
+    let blocked = limits.buckets.get_cloned(key) ?? Bucket {}
+    blocked.blocked_until_ms = std.num.max(blocked.blocked_until_ms, until_ms)
+    let _ = limits.buckets.put(key.clone(), blocked)
 }
 
 priv fn is_id(part: str) -> bool {

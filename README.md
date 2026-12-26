@@ -46,7 +46,7 @@ pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.Ap
     provide { bloodcord.Host } {
         let bot = bloodcord.bot(bloodcord.token_from_env()?)
         defer bot.close()
-        provide { bloodcord.Live(bot), MyBot } {
+        provide { bloodcord.Live(bot, .{}), MyBot } {
             let app = bloodcord.get_my_application()?
             let _ = app.overwrite_commands(.Global)?
             bloodcord.run()?
@@ -66,6 +66,7 @@ More examples, each a complete bot in one `main.blood`:
 
 - [`ping`](examples/ping/main.blood): the smallest bot
 - [`options`](examples/options/main.blood): choices, optional options, limits and translations
+- [`sharding`](examples/sharding/main.blood): one bot split over several processes
 - [`subcommands`](examples/subcommands/main.blood): `/shop buy` and `/shop sell`
 - [`autocomplete`](examples/autocomplete/main.blood): suggestions while someone types
 - [`components`](examples/components/main.blood): buttons, a menu and a modal
@@ -131,7 +132,7 @@ fn events(mut on: bloodcord.Events) fails { bloodcord.ApiError } {
 }
 ```
 
-Some intents have to be switched on in the Developer Portal first. Reading the text of every message also needs an intent when you make the bot: `bloodcord.bot(token, .{ intents: [.MessageContent] })`.
+Some intents have to be switched on in the Developer Portal first. Reading the text of every message needs one more than your events ask for: `bloodcord.Live(bot, .{ extra_intents: [.MessageContent] })`.
 
 ## Several bots
 
@@ -139,8 +140,8 @@ Make as many bots as you like, at any time. Each has its own token and rate limi
 
 ```rust
 let _ = all {
-    { provide { bloodcord.Live(main_bot), MyBot } { bloodcord.run()? } },
-    { provide { bloodcord.Live(custom_bot), MyBot } { bloodcord.run()? } },
+    { provide { bloodcord.Live(main_bot, .{}), MyBot } { bloodcord.run()? } },
+    { provide { bloodcord.Live(custom_bot, .{}), MyBot } { bloodcord.run()? } },
 }
 ```
 
@@ -159,7 +160,7 @@ Calls to Discord share connections, which `bloodcord.Host` keeps for 30 seconds 
 Add `bloodcord.Cached` to keep servers, channels, threads and roles in memory, so looking one up doesn't call Discord:
 
 ```rust
-provide { bloodcord.Live(bot) } {
+provide { bloodcord.Live(bot, .{}) } {
     provide { bloodcord.Cached(.{}), MyBot } {
         bloodcord.run()?
     }
@@ -199,7 +200,22 @@ bloodcord.Cached(.{ members: true, voice: true })
 
 Discord makes bots in more than 2,500 servers split their servers over several connections, called shards. Bloodcord opens as many as Discord recommends, all in one process, so your code stays the same. Every shard shares the same rate limits, handlers and cache, and a status you set appears on all of them.
 
-`ready` runs once for each shard. To choose the number yourself, set `shards` in `Config`.
+`ready` runs once for each shard. To choose the number yourself, use `bloodcord.Live(bot, .{ shards: .All { total: 16 } })`.
+
+Discord allows a bot about 1,000 logins a day, and resets its token if it goes over. If fewer are left than the shards need, `run()` fails with `NotEnoughLogins`, which says when they reset. Logins after that aren't counted.
+
+To split one bot over several processes, give each a part of the shards and all of them the same total:
+
+```rust
+bloodcord.Live(bot, .{ shards: .Range { first: 8, count: 8, total: 16 } })
+```
+
+[`sharding`](examples/sharding/main.blood) is a complete bot that does this. Each process only knows its own servers, requests and logins:
+
+- Discord's limits are for the whole bot, so start the processes one after another, and expect some rate limits if together they make more than 50 requests a second.
+- Direct messages only arrive in the process with shard 0.
+- A status you set, and commands sent with `send_command`, only reach the shards of that process.
+- Register commands from one process.
 
 ## Status
 
@@ -212,14 +228,14 @@ Working:
 - Embeds, files, polls and Discord's newer message layouts
 - Setting the bot's status and sending the other gateway commands
 - Reconnecting by itself and resuming, so events sent during a short drop still arrive. The bot only stops for problems a retry can't fix, such as a wrong token or an intent you haven't enabled
-- Sharding, all in one process
+- Sharding, in one process or several
 - Rate limits. Requests wait their turn instead of failing. If the wait would be longer than two minutes, the call fails with `RateLimited`, which says how long to wait. Change that with `longest_rate_limit_wait_ms` in `Config`
 - An optional cache of servers, channels, threads and roles, and of members and voice if you want them. It also works out what the bot or a member may do
 - Handling events at the same time, so a slow handler doesn't hold up the others
 
 The API types are generated from Discord's published API, and a daily check reports when Discord changes it.
 
-Voice audio and running one bot across several processes aren't supported yet.
+Voice audio isn't supported yet.
 
 ## Add it to a project
 
