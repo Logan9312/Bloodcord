@@ -44,8 +44,7 @@ priv fn OAuth2Client.post_form(client: OAuth2Client, path: str, fields: Vec<(str
     let form = ""
     for (name, value) in fields {
         if form != "" { form.push("&") }
-        form.push("$name=")
-        std.url.encode_form(mut form, value)
+        std.url.push_query(mut form, name, value)
     }
     let credentials = std.enc.base64_str("${client.id}:${client.secret}", .Standard)
     let answer = try {
