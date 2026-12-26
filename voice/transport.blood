@@ -34,28 +34,18 @@ priv fn transport_key(mode: TransportMode, secret: Vec<u8>) -> Option<TransportK
     .Some(TransportKey { mode, key })
 }
 
-priv fn u32_le_at(bytes: [u8], at: u64) -> u32 {
-    let value: u32 = 0
-    for i in 0..4 { value |= bytes[at + i].to_u32() << (8 * i.to_u32()) }
-    value
-}
-
-priv fn put_u32_le(mut out: [u8], at: u64, value: u32) {
-    for i in 0..4 { out[at + i] = ((value >> (8 * i.to_u32())) & 0xff).to_u8() }
-}
-
 priv const CHACHA_CONSTANTS: [u8; 16] = [101, 120, 112, 97, 110, 100, 32, 51, 50, 45, 98, 121, 116, 101, 32, 107]
 
 priv fn hchacha20(key: [u8; 32], input: [u8]) -> [u8; 32] requires input.len() == 16 {
     let nonce: [u8; 12] = [0; 12]
     for i in 0..12 { nonce[i] = input[4 + i] }
     let block: [u8; 64] = [0; 64]
-    std.crypto.chacha20_block(key, u32_le_at(input, 0), nonce, mut block[..])
+    std.crypto.chacha20_block(key, std.bytes.load_u32_le(input, 0), nonce, mut block[..])
     let out: [u8; 32] = [0; 32]
     for word in 0..4 {
         let at: u64 = word * 4
-        put_u32_le(mut out[..], at, u32_le_at(block[..], at).wrapping_sub(u32_le_at(CHACHA_CONSTANTS[..], at)))
-        put_u32_le(mut out[..], 16 + at, u32_le_at(block[..], 48 + at).wrapping_sub(u32_le_at(input, at)))
+        std.bytes.store_u32_le_slice(mut out[..], at, std.bytes.load_u32_le(block[..], at).wrapping_sub(std.bytes.load_u32_le(CHACHA_CONSTANTS[..], at)))
+        std.bytes.store_u32_le_slice(mut out[..], 16 + at, std.bytes.load_u32_le(block[..], 48 + at).wrapping_sub(std.bytes.load_u32_le(input, at)))
     }
     out
 }

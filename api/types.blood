@@ -84,12 +84,14 @@ impl std.Json for Timestamp {
     fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a date and time", found: .Missing } }
 }
 
-@derive(Copy, Eq, std.Ord, std.Hash)
+@derive(std.Json, Copy, Eq, std.Ord, std.Hash)
+@std.Json(transparent)
 pub struct UnixSeconds { pub value: i64 }
 
 pub fn UnixSeconds.time(x: UnixSeconds) -> Timestamp { Timestamp.from_unix_ms(std.num.max(-FURTHEST_MS, std.num.min(x.value, FURTHEST_MS)) * 1000) }
 
-@derive(Copy, Eq, std.Ord, std.Hash)
+@derive(std.Json, Copy, Eq, std.Ord, std.Hash)
+@std.Json(transparent)
 pub struct UnixMillis { pub value: i64 }
 
 pub fn UnixMillis.time(x: UnixMillis) -> Timestamp { Timestamp.from_unix_ms(x.value) }
@@ -98,22 +100,8 @@ impl std.Show for UnixSeconds {
     fn show(x: Self, mut s: str) { s.push("${x.value}") }
 }
 
-impl std.Json for UnixSeconds {
-    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.value, mut out, mut at) }
-    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
-    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { UnixSeconds { value: std.Json.from_json_at<i64>(bytes, mut at, depth)? } }
-    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a Unix time", found: .Missing } }
-}
-
 impl std.Show for UnixMillis {
     fn show(x: Self, mut s: str) { s.push("${x.value}") }
-}
-
-impl std.Json for UnixMillis {
-    fn to_json(x: Self, mut out: [u8], mut at: u64) { std.Json.to_json(x.value, mut out, mut at) }
-    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
-    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } { UnixMillis { value: std.Json.from_json_at<i64>(bytes, mut at, depth)? } }
-    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a Unix time", found: .Missing } }
 }
 
 @derive(std.Json, Eq, std.Show)

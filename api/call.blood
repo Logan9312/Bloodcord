@@ -53,8 +53,7 @@ priv fn url_part(text: str) -> str {
 
 priv fn push_query(mut path: str, name: str, value: str) {
     path.push(if path.contains("?") { "&" } else { "?" })
-    path.push("$name=")
-    std.url.encode_component(mut path, value)
+    std.url.push_query(mut path, name, value, .Percent)
 }
 
 priv fn push_query_joined(mut path: str, name: str, values: Vec<str>) {
