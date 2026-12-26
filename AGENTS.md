@@ -8,6 +8,7 @@
 - Calls that Discord documents but leaves out of its OpenAPI file go in `tools/missing_calls.json`, written the way Discord's file is.
 - To take Discord's newest API, update the commits in `tools/sources.json` and regenerate.
 - New features get a short example in `examples/`.
+- There are no releases. Bots follow `main`, so it must always work, and a pull request that breaks existing bots says what to change in them.
 - Prefer deleting code to adding options. Almost no comments, no planning documents.
 - Never retry a request whose outcome is unknown.
 - `voice/fetch-official-data.sh` downloads the official MLS test files that `blood test` reads. They have no licence, so don't commit them.
