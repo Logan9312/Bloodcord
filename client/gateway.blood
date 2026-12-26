@@ -72,7 +72,7 @@ priv fn gateway_send(mut conn: http.WsConn, text: str)
     }
 }
 
-priv fn gateway_receive(mut conn: http.WsConn, deadline: u64) -> Option<Payload>
+priv fn gateway_receive(mut conn: http.WsConn, mut unpacker: Unpacker, deadline: u64) -> Option<Payload>
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
     loop {
         let event = try { conn.next_event(deadline)? } catch {
@@ -80,13 +80,18 @@ priv fn gateway_receive(mut conn: http.WsConn, deadline: u64) -> Option<Payload>
             err => fail dropped(err),
         }
         match move event {
-            .Some(.Message(.Text(text))) => return try { .Some(std.json.decode<Payload>(text)?) } catch {
-                std.json.Bad { at, expected, .. } => fail .Protocol { detail: "expected $expected at byte $at" },
-            },
+            .Some(.Message(.Text(text))) => return .Some(payload_from(text)?),
+            .Some(.Message(.Binary(packed))) => return .Some(payload_from(unpack(mut unpacker, packed)?)?),
             .Some(.Closed(.Clean(.Status { code, reason }))) => fail .Closed { code, reason },
             .Some(.Closed(_)) | .None => fail .Dropped { detail: "closed without a reason" },
             .Some(_) => (),
         }
+    }
+}
+
+priv fn payload_from(text: str) -> Payload fails { Disconnect } {
+    try { std.json.decode<Payload>(text)? } catch {
+        std.json.Bad { at, expected, .. } => fail .Protocol { detail: "expected $expected at byte $at" },
     }
 }
 
@@ -95,9 +100,9 @@ priv fn heartbeat_send(mut conn: http.WsConn, seq: Option<u64>)
     gateway_send(mut conn, std.json.encode(Outgoing<Option<u64>> { op: OP_HEARTBEAT, d: seq }))?
 }
 
-priv fn receive_hello(mut conn: http.WsConn) -> u64
+priv fn receive_hello(mut conn: http.WsConn, mut unpacker: Unpacker) -> u64
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
-    let first = gateway_receive(mut conn, http.read_deadline(std.sys.Clock.now(), HELLO_TIMEOUT_MS))?
+    let first = gateway_receive(mut conn, mut unpacker, http.read_deadline(std.sys.Clock.now(), HELLO_TIMEOUT_MS))?
     let .Some(hello) = first else { fail .Unresponsive }
     if hello.op == OP_RECONNECT { fail .ReconnectRequested }
     if hello.op != OP_HELLO { fail .Protocol { detail: "expected Hello, got op ${hello.op}" } }
@@ -136,7 +141,8 @@ priv fn gateway_session(
     mut conn: http.WsConn, bot: Bot, login: Login, sink: std.sync.Channel<Event>,
     logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>, opening: Opening, mut link: Link, mut progress: Progress,
 ) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { Disconnect } {
-    let interval_ms = receive_hello(mut conn)?
+    let unpacker = unpacker()
+    let interval_ms = receive_hello(mut conn, mut unpacker)?
     let random_first_delay_ms = random_below(interval_ms)
     let beat = Heartbeat { interval_ms, next_at: http.read_deadline(std.sys.Clock.now(), random_first_delay_ms), acked: true }
     send_opening(mut conn, bot, login, opening, logins, mut progress)?
@@ -150,7 +156,7 @@ priv fn gateway_session(
             beat.acked = false
             beat.next_at = http.read_deadline(std.sys.Clock.now(), beat.interval_ms)
         }
-        let .Some(message) = gateway_receive(mut conn, std.num.min(beat.next_at, http.read_deadline(std.sys.Clock.now(), COMMAND_CHECK_MS)))? else { continue }
+        let .Some(message) = gateway_receive(mut conn, mut unpacker, std.num.min(beat.next_at, http.read_deadline(std.sys.Clock.now(), COMMAND_CHECK_MS)))? else { continue }
         match message.op {
             OP_DISPATCH => {
                 let name = message.t ?? ""
@@ -323,7 +329,7 @@ priv fn gateway_listen(bot: Bot, config: GatewayConfig, intents: u64, sink: std.
         let range = shard_range(config.shards, std.num.max(gateway.shards, 1).to_u64())?
         if range.total <= too_few { fail .Refused { code: NEEDS_MORE_SHARDS, reason: "Discord wants more than ${range.total} shards" } }
         check_logins_left(gateway.session_start_limit, range)?
-        let ended = run_shards(bot, config.gateway_url, intents, range, gateway.session_start_limit.max_concurrency, sink)
+        let ended = run_shards(bot, compressed_url(config.gateway_url, config.compression), intents, range, gateway.session_start_limit.max_concurrency, sink)
         match ended {
             .None => return,
             .Some(.Refused { code: NEEDS_MORE_SHARDS, .. }) if config.shards is .Recommended => {

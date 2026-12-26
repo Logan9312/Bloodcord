@@ -1,0 +1,22 @@
+namespace bloodcord
+
+priv struct Unpacker { decoder: std.compress.zstd.Decoder }
+
+priv fn unpacker() -> Unpacker {
+    Unpacker { decoder: std.compress.zstd.Decoder.with_options(std.compress.zstd.DecodeOptions { max_out: std.u64.MAX }) }
+}
+
+priv fn unpack(mut unpacker: Unpacker, packed: [u8]) -> str fails { Disconnect } {
+    let unpacked: Vec<u8> = []
+    try {
+        let (_, produced) = unpacker.decoder.push_bounded(packed, MAX_MESSAGE_BYTES, mut unpacked)?
+        if produced < MAX_MESSAGE_BYTES { return std.text.from_utf8(unpacked)? }
+    } catch { _ => fail .Protocol { detail: "couldn't unpack a compressed message" } }
+    fail .Protocol { detail: "a compressed message is too large" }
+}
+
+priv fn compressed_url(gateway_url: str, compression: Compression) -> str {
+    let url = gateway_url.clone()
+    if compression is .ZstdStream { push_query(mut url, "compress", "zstd-stream") }
+    url
+}

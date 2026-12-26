@@ -139,6 +139,25 @@ test "a dropped connection resumes and receives what it missed" {
     }
 }
 
+test "a compressed connection reads events, and resumes compressed" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let gateway = GatewayConfig { compression: .ZstdStream, ..local_gateway(listener)? }
+        let bot = local_bot(listener)?
+        defer bot.close()
+        provide { bloodcord.Live(bot, gateway) } {
+            let compressed: Vec<str> = [opening.replace("json ", "json&compress=zstd-stream ") for opening in [IDENTIFIED, RESUMED_AT_1]]
+            std.test.assert_eq("openings", openings_after(listener, .Drop), compressed)
+        }
+    }
+}
+
+test "a damaged compressed message ends the connection" {
+    let unpacker = unpacker()
+    assert (try unpack(mut unpacker, utf8_bytes("{\"op\":10}"))) is .Err(.Protocol { .. })
+}
+
 test "a connection that ignores heartbeats is replaced and resumed" {
     provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?

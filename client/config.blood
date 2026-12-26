@@ -13,9 +13,13 @@ pub enum Shards {
     Range { first: u64, count: u64, total: u64 },
 }
 
+@derive(Copy, Eq, std.Show)
+pub enum Compression { None, ZstdStream }
+
 pub struct GatewayConfig {
     pub extra_intents: Vec<Intent> = [],
     pub shards: Shards = .Recommended,
+    pub compression: Compression = .None,
     pub gateway_url: str = "wss://gateway.discord.gg/?v=10&encoding=json",
 }
 

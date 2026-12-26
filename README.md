@@ -203,6 +203,8 @@ Discord makes bots in more than 2,500 servers split their servers over several c
 
 `ready` runs once for each shard. To choose the number yourself, use `bloodcord.Live(bot, .{ shards: .All { total: 16 } })`.
 
+To have Discord compress what it sends, use `bloodcord.Live(bot, .{ compression: .ZstdStream })`. It saves bandwidth, mostly for larger bots.
+
 Discord allows a bot about 1,000 logins a day, and resets its token if it goes over. If fewer are left than the shards need, `run()` fails with `NotEnoughLogins`, which says when they reset. Logins after that aren't counted.
 
 To split one bot over several processes, give each a part of the shards and all of them the same total:
