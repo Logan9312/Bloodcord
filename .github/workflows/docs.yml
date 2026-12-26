@@ -15,10 +15,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: bloodcord
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Logan9312/bloody-docs
           ref: 394670f08a223f29e4aaa5991870a8ed5c82d935
@@ -38,7 +38,7 @@ jobs:
           mkdir "$RUNNER_TEMP/site"
           "$RUNNER_TEMP/bloody-docs" build --package bloodcord --format html --no-watch -o "$RUNNER_TEMP/site/index.html"
           chmod 644 "$RUNNER_TEMP/site/index.html"
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ runner.temp }}/site
 
@@ -53,5 +53,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/deploy-pages@v5
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deploy
