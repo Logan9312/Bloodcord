@@ -71,6 +71,18 @@ priv fn http_exchange(bot: Bot, request: Request) -> Answer needs { http.Client,
             let boundary = "bloodcord-${random_below(1 << 63)}-${random_below(1 << 63)}"
             call = call.with_header("Content-Type", "multipart/form-data; boundary=$boundary")?.with_bytes_body(multipart_body(request, boundary))
         } else if request.body is .Some(json) { call = call.with_json_body(json) }
+        answer_to(move call)?
+    } catch {
+        http.InvalidHeader.EmptyName
+            | http.InvalidHeader.EmptyBearerToken
+            | http.InvalidHeader.BadNameByte { .. }
+            | http.InvalidHeader.BadValueByte { .. } => fail .Transport { detail: "the token or user agent has a character headers can't carry" },
+        err => fail err,
+    }
+}
+
+priv fn answer_to(move call: http.ClientRequest) -> Answer needs { http.Client } fails { ApiError } {
+    try {
         let reply = http.Client.execute(call)?
         Answer {
             status: reply.status,
@@ -82,10 +94,6 @@ priv fn http_exchange(bot: Bot, request: Request) -> Answer needs { http.Client,
             retry_after: reply.header("Retry-After"),
         }
     } catch {
-        http.InvalidHeader.EmptyName
-            | http.InvalidHeader.EmptyBearerToken
-            | http.InvalidHeader.BadNameByte { .. }
-            | http.InvalidHeader.BadValueByte { .. } => fail .Transport { detail: "the token or user agent has a character headers can't carry" },
         http.ClientError.Request { kind, .. } => fail .Transport { detail: "$kind" },
         http.ClientError.Response { status, kind, .. } => fail .Transport { detail: "unreadable response with status $status: $kind" },
     }

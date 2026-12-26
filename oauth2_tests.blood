@@ -1,0 +1,64 @@
+namespace bloodcord
+
+priv const GRANTED: str = r#"{"access_token":"access","token_type":"Bearer","expires_in":604800,"refresh_token":"refresh","scope":"identify email"}"#
+
+priv fn answer_forms(listener: std.os.Fd, answers: Vec<(u16, str)>) -> Vec<FakeDiscordCall>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    let calls: Vec<FakeDiscordCall> = []
+    for (status, body) in answers {
+        let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return calls }
+        let sock = move accepted
+        try {
+            calls.push(read_request(mut sock)?.call.clone())
+            respond(mut sock, status, body)?
+        } catch { _ => () }
+        sock.close_before(deadline_in(1_000))
+    }
+    calls
+}
+
+test "a code becomes a token, which can be refreshed and revoked" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let client = OAuth2Client { id: .{ value: 2000 }, secret: "hush", api_url: "http://127.0.0.1:${std.sys.Net.local_port(listener)?}/api/v10" }
+        scope {
+            let discord = fork { answer_forms(listener, [(200, GRANTED), (200, GRANTED), (200, "{}")]) }
+            let token = try client.exchange_code("a&b c", "https://example.com/back?x=1")
+            let refreshed = try client.refresh("refresh")
+            let revoked = try client.revoke("access")
+            let calls = std.tasks.Task.join_ok(move discord)
+            let expected = AccessToken { access_token: "access", token_type: "Bearer", expires_in: 604_800, refresh_token: "refresh", scope: "identify email" }
+            assert token is .Ok(granted) && granted == expected
+            assert refreshed is .Ok(granted) && granted == expected
+            assert revoked is .Ok(_)
+            assert ["${call.method} ${call.path} ${call.body}" for call in calls] == [
+                "Method.Post /api/v10/oauth2/token grant_type=authorization_code&code=a%26b+c&redirect_uri=https%3A%2F%2Fexample.com%2Fback%3Fx%3D1",
+                "Method.Post /api/v10/oauth2/token grant_type=refresh_token&refresh_token=refresh",
+                "Method.Post /api/v10/oauth2/token/revoke token=access",
+            ]
+            assert calls.all { call => call.authorization == "Basic MjAwMDpodXNo" }
+        }
+    }
+}
+
+test "OAuth2 refusals say why, and a rate limit says how long to wait" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let client = OAuth2Client { id: .{ value: 2000 }, secret: "hush", api_url: "http://127.0.0.1:${std.sys.Net.local_port(listener)?}/api/v10" }
+        scope {
+            let discord = fork {
+                answer_forms(listener, [
+                    (400, r#"{"error":"invalid_grant","error_description":"Invalid \"code\" in request."}"#),
+                    (429, r#"{"message":"slow down","retry_after":1.5,"global":false}"#),
+                ])
+            }
+            let refused = try client.exchange_code("old", "https://example.com")
+            let limited = try client.refresh("refresh")
+            let _ = std.tasks.Task.join_ok(move discord)
+            assert refused is .Err(why) && why == .Refused { status: 400, code: 0, message: "invalid_grant: Invalid \"code\" in request." }
+            assert limited is .Err(.RateLimited { retry_after_ms }) && retry_after_ms >= 1_500
+        }
+    }
+}

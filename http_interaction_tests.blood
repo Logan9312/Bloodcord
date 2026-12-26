@@ -1,0 +1,44 @@
+namespace bloodcord
+
+priv const SEED: [u8; 32] = [7u8; 32]
+
+priv fn hex_of(bytes: [u8]) -> str {
+    let hex = ""
+    for byte in bytes {
+        hex.push_byte(std.enc.hex_digit_lower((byte >> 4).to_u64()))
+        hex.push_byte(std.enc.hex_digit_lower((byte & 15).to_u64()))
+    }
+    hex
+}
+
+priv fn signed_by(seed: [u8; 32], timestamp: str, body: str) -> str { hex_of(std.crypto.ed25519_sign_bytes(seed, utf8_bytes("$timestamp$body"))) }
+
+test "only what Discord signed is read" {
+    let key = public_key(hex_of(std.crypto.ed25519_public(SEED)))?
+    let signature = signed_by(SEED, "100", PING_COMMAND)
+    assert key.read(signature, "100", utf8_bytes(PING_COMMAND)) is .Received(interaction) && interaction.id.value == 3000
+    assert key.read(signature, "101", utf8_bytes(PING_COMMAND)) is .Unverified
+    assert key.read(signature, "100", utf8_bytes(PING_COMMAND.replace("ping", "pong"))) is .Unverified
+    assert key.read(signed_by([8u8; 32], "100", PING_COMMAND), "100", utf8_bytes(PING_COMMAND)) is .Unverified
+    for wrong in ["", "zz", signature[2..].clone(), "${signature}00"] { assert key.read(wrong, "100", utf8_bytes(PING_COMMAND)) is .Unverified }
+}
+
+test "Discord's check of the address is a ping, and other signed bodies are malformed" {
+    let key = public_key(hex_of(std.crypto.ed25519_public(SEED)))?
+    let ping = r#"{"id":"1","application_id":"2","type":1,"token":"t","version":1,"user":{"id":"3","username":"discord","discriminator":"0"}}"#
+    assert key.read(signed_by(SEED, "1", ping), "1", utf8_bytes(ping)) is .Ping
+    assert key.read(signed_by(SEED, "1", "{}"), "1", utf8_bytes("{}")) is .Malformed
+}
+
+test "a public key is 64 hexadecimal digits" {
+    for wrong in ["", "ab", "${"0".repeat(63)}g", "0".repeat(66)] { assert (try public_key(wrong)) is .Err(_) }
+}
+
+test "an interaction from HTTP runs the same handlers" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { std.Log.Null, Recorded(sent) } {
+        provide { TestBot } { handle_interaction(Interaction.from_json_str(PING_COMMAND)?) }
+    }
+    assert sent.try_recv()? == r#"{"type":4,"data":{"content":"Pong!"}}"#
+}

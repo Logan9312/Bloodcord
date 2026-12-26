@@ -175,10 +175,10 @@ pub fn command_definitions() -> Vec<ApplicationCommandCreate> needs { Handler } 
 priv fn handle(event: Event) needs { Handler } fails { ApiError, BadCommand } {
     let events = Events { received: .Some(event.clone()) }
     Handler.events(mut events)?
-    if event is .InteractionCreate(interaction) { handle_interaction(interaction)? }
+    if event is .InteractionCreate(interaction) { route_interaction(interaction)? }
 }
 
-priv fn handle_interaction(interaction: Interaction) needs { Handler } fails { ApiError, BadCommand } {
+priv fn route_interaction(interaction: Interaction) needs { Handler } fails { ApiError, BadCommand } {
     let (incoming, unknown): (Incoming, BadCommand) = match interaction.data {
         .ApplicationCommand(data) => (
             .Command(ReceivedCommand { interaction: interaction.clone(), data: data.clone(), suggesting: false }),

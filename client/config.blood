@@ -1,9 +1,12 @@
 namespace bloodcord
 
+priv const API_URL: str = "https://discord.com/api/v10"
+priv const USER_AGENT: str = "DiscordBot (https://github.com/Logan9312/Bloodcord, 0.5.1)"
+
 pub struct Config {
     pub longest_rate_limit_wait_ms: u64 = 120_000,
-    pub api_url: str = "https://discord.com/api/v10",
-    pub user_agent: str = "DiscordBot (https://github.com/Logan9312/Bloodcord, 0.5.1)",
+    pub api_url: str = API_URL,
+    pub user_agent: str = USER_AGENT,
 }
 
 @derive(Copy, Eq, std.Show)

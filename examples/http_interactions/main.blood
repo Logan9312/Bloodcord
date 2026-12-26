@@ -1,0 +1,70 @@
+namespace http_interactions
+
+priv const WORKERS: u64 = 16
+
+pub const PING: bloodcord.Command<()> = bloodcord.Command {
+    name: "ping",
+    description: "Replies with Pong!",
+    options: bloodcord.no_options(),
+}
+
+pub fn ping(command: bloodcord.SlashCommand<()>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    command.reply("Pong!")?
+}
+
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.route(PING, ping)?
+    }
+}
+
+pub layer Website(key: bloodcord.PublicKey, received: std.sync.Channel<bloodcord.Interaction>): http.App {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } { b.add(.Post, "/interactions", 1)? }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(response) { return response }
+        let signature = req.header("X-Signature-Ed25519") ?? ""
+        let timestamp = req.header("X-Signature-Timestamp") ?? ""
+        match key.read(signature, timestamp, req.body_bytes()) {
+            .Unverified => http.Response.status(401),
+            .Malformed => http.Response.status(400),
+            .Ping => http.Response.json(200, Pong { type: 1 }),
+            .Received(interaction) => {
+                let _ = received.try_send(interaction)
+                http.Response.empty(202)
+            },
+        }
+    }
+}
+
+@derive(std.Json)
+priv struct Pong { type: u32 }
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.BadPublicKey, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let key = bloodcord.public_key(std.sys.Env.var("DISCORD_PUBLIC_KEY") ?? "")?
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        let received = std.sync.Channel.new<bloodcord.Interaction>(0)
+        defer std.sync.Channel.release(move received)
+        provide { bloodcord.Live(bot, .{}), MyBot, Website(key, received) } {
+            let app = bloodcord.get_my_application()?
+            let _ = app.overwrite_commands(.Global)?
+            scope {
+                let workers = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+                for _ in 0..WORKERS {
+                    workers.push_linear(fork {
+                        loop {
+                            let interaction = try { received.recv()? } catch { std.sync.ChannelClosed { .. } => break }
+                            bloodcord.handle_interaction(interaction)
+                        }
+                    })
+                }
+                let served: Option<()> = try http.serve(8080)
+                std.sync.Channel.close(received)
+                for worker in move workers { std.tasks.Task.join_ok(move worker) }
+                if served is .None { std.sys.Stdio.eprintln("couldn't listen on port 8080") }
+            }
+        }
+    }
+}

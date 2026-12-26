@@ -1,0 +1,78 @@
+namespace bloodcord
+
+pub struct OAuth2Client {
+    pub id: ApplicationId,
+    pub secret: str,
+    pub api_url: str = API_URL,
+}
+
+@derive(std.Json, Eq)
+pub struct AccessToken {
+    pub access_token: str,
+    pub token_type: str,
+    pub expires_in: i64,
+    pub refresh_token: str,
+    pub scope: str,
+}
+
+@derive(std.Json)
+priv struct OAuth2Refusal { error: str, error_description: str = "" }
+
+pub fn OAuth2Client.exchange_code(client: OAuth2Client, code: str, redirect_uri: str) -> AccessToken needs { CallsDiscord } fails { ApiError } {
+    client.request_token([("grant_type", "authorization_code"), ("code", code.clone()), ("redirect_uri", redirect_uri.clone())])?
+}
+
+pub fn OAuth2Client.refresh(client: OAuth2Client, refresh_token: str) -> AccessToken needs { CallsDiscord } fails { ApiError } {
+    client.request_token([("grant_type", "refresh_token"), ("refresh_token", refresh_token.clone())])?
+}
+
+pub fn OAuth2Client.revoke(client: OAuth2Client, token: str) needs { CallsDiscord } fails { ApiError } {
+    let _ = client.post_form("/oauth2/token/revoke", [("token", token.clone())])?
+}
+
+priv fn OAuth2Client.request_token(client: OAuth2Client, fields: Vec<(str, str)>) -> AccessToken needs { CallsDiscord } fails { ApiError } {
+    let path = "/oauth2/token"
+    let reply = client.post_form(path, fields)?
+    try { std.json.decode<AccessToken>(reply)? } catch {
+        std.json.Bad { at, field, expected, found } => fail .UnexpectedReply {
+            path, problem: "expected $expected, found $found at byte $at in ${field ?? "the reply"}", reply: "",
+        },
+    }
+}
+
+priv fn OAuth2Client.post_form(client: OAuth2Client, path: str, fields: Vec<(str, str)>) -> str needs { CallsDiscord } fails { ApiError } {
+    let form = ""
+    for (name, value) in fields {
+        if form != "" { form.push("&") }
+        form.push("$name=")
+        std.url.encode_form(mut form, value)
+    }
+    let credentials = std.enc.base64_str(utf8_bytes("${client.id}:${client.secret}"), .Standard)
+    let answer = try {
+        answer_to(http.ClientRequest.new(.Post, "${client.api_url}$path")
+            .with_header("Authorization", "Basic $credentials")?
+            .with_header("User-Agent", USER_AGENT)?
+            .with_header("Content-Type", "application/x-www-form-urlencoded")?
+            .with_bytes_body(utf8_bytes(form)))?
+    } catch {
+        http.InvalidHeader.EmptyName
+            | http.InvalidHeader.EmptyBearerToken
+            | http.InvalidHeader.BadNameByte { .. }
+            | http.InvalidHeader.BadValueByte { .. } => fail .Transport { detail: "the client ID or secret can't be sent" },
+        err => fail err,
+    }
+    match block_from(answer) {
+        .ThisBucket { ms } | .Everything { ms } => fail .RateLimited { retry_after_ms: ms },
+        .Nothing => (),
+    }
+    if answer.status < 200 || answer.status > 299 { fail oauth2_error_from(answer) }
+    answer.body
+}
+
+priv fn oauth2_error_from(answer: Answer) -> ApiError {
+    try {
+        let refusal = std.json.decode<OAuth2Refusal>(answer.body)?
+        let message = if refusal.error_description == "" { refusal.error } else { "${refusal.error}: ${refusal.error_description}" }
+        .Refused { status: answer.status, code: 0, message }
+    } catch { std.json.Bad { .. } => api_error_from(answer.status, answer.body) }
+}

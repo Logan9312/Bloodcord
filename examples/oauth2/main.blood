@@ -1,0 +1,17 @@
+namespace oauth2
+
+priv const REDIRECT_URI: str = "http://localhost:8080/login"
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.ApiError } {
+    provide { bloodcord.Host } {
+        let client = bloodcord.OAuth2Client {
+            id: .{ value: std.num.parse_u64(std.sys.Env.var("DISCORD_CLIENT_ID") ?? "") ?? fail bloodcord.MissingEnv { name: "DISCORD_CLIENT_ID" } },
+            secret: std.sys.Env.var("DISCORD_CLIENT_SECRET") ?? fail bloodcord.MissingEnv { name: "DISCORD_CLIENT_SECRET" },
+        }
+        let code = std.sys.Env.var("CODE") ?? fail bloodcord.MissingEnv { name: "CODE" }
+        let token = client.exchange_code(code, REDIRECT_URI)?
+        std.sys.Stdio.eprintln("allowed: ${token.scope}, for ${token.expires_in} seconds")
+        let renewed = client.refresh(token.refresh_token)?
+        client.revoke(renewed.access_token)?
+    }
+}
