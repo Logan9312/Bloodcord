@@ -14,11 +14,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install Blood
-        run: |
-          curl -fsSLO --retry 5 --output-dir "$RUNNER_TEMP" https://raw.githubusercontent.com/anomalyco/blood/41b020de0f8213cccfbd1d538d937ca0eb4b9c1a/tools/install/install.sh
-          sh "$RUNNER_TEMP/install.sh" --version 0.0.24
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - uses: anomalyco/blood/.github/actions/setup-blood@41b020de0f8213cccfbd1d538d937ca0eb4b9c1a # v0.0.24
       - name: Generated code matches Discord's latest API
         working-directory: tools
         run: blood pkg fetch && blood run -- --check --latest
