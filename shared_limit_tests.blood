@@ -29,7 +29,7 @@ priv fn shared_route(route: u64) -> Route { Route { template: if route == 0 { "r
 priv fn limits_in(world: SharedWorld) -> RateLimits {
     let limits = rate_limits_new()
     for (template, name) in world.names { let _ = limits.discord_names.put(template.clone(), name.clone()) }
-    for (key, bucket) in world.buckets { let _ = limits.buckets.put(key.clone(), bucket) }
+    for (key, bucket) in world.buckets { let _ = limits.buckets.put(key.clone(), bucket.clone()) }
     limits
 }
 

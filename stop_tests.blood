@@ -48,8 +48,8 @@ test "a bot that Discord refuses ends without waiting for a signal" {
         let steps = std.sync.Channel.new<str>(0)
         defer std.sync.Channel.release(move steps)
         provide { SlowBot(steps) } {
-            let refused = try { bloodcord.run_until_stopped()?; false } catch { GatewayError.InvalidToken => true, _ => false }
-            assert refused
+            let ended: Option<GatewayError> = try { bloodcord.run_until_stopped()?; .None } catch { std.sys.IoError { .. } => .None, err => .Some(err) }
+            assert ended == .Some(.InvalidToken)
         }
         assert std.sys.Signals.Test.open_count() == 0
     }

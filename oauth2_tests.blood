@@ -11,7 +11,7 @@ priv fn answer_forms(listener: std.os.Fd, answers: Vec<(u16, str)>) -> Vec<FakeD
         try {
             calls.push(read_request(mut sock)?.call.clone())
             respond(mut sock, status, body)?
-        } catch { _ => () }
+        } catch { _ => assert false }
         sock.close_before(deadline_in(1_000))
     }
     calls

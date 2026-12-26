@@ -92,11 +92,7 @@ test "slash commands are handled at the same time" {
                 match event {
                     .InteractionCreate(interaction) => {
                         let _ = running.fetch_add(1, .SeqCst)
-                        let give_up_at = std.sys.Clock.now() + 3_000_000_000
-                        while running.load(.SeqCst) < commands && std.sys.Clock.now() < give_up_at {
-                            let _ = try std.tasks.sleep(std.time.millis(5))
-                        }
-                        if running.load(.SeqCst) < commands { let _ = missed.fetch_add(1, .SeqCst) }
+                        if !wait_for_count(running, commands, deadline_in(3_000)) { let _ = missed.fetch_add(1, .SeqCst) }
                         try interaction.reply("Pong!")
                     }
                     _ => .Ok(())
@@ -155,7 +151,7 @@ test "a compressed connection reads events, and resumes compressed" {
 
 test "a damaged compressed message ends the connection" {
     let unpacker = unpacker()
-    assert (try unpack(mut unpacker, utf8_bytes("{\"op\":10}"))) is .Err(.Protocol { .. })
+    assert (try unpack(mut unpacker, std.bytes.of_str("{\"op\":10}"))) is .Err(.Protocol { .. })
 }
 
 test "a connection that ignores heartbeats is replaced and resumed" {
@@ -281,15 +277,17 @@ test "a bot that is waiting to reconnect can still be stopped" {
         let bot = bloodcord.bot("test-token")
         let gateway = GatewayConfig { gateway_url: "ws://127.0.0.1:1/" }
         defer bot.close()
-        provide { bloodcord.Live(bot, gateway) } {
+        let waiting = std.sync.Channel.new<()>(0)
+        defer std.sync.Channel.release(move waiting)
+        provide { WarnsOn(waiting) } { provide { bloodcord.Live(bot, gateway) } {
             let started = std.sys.Clock.now()
             let stopped = race {
                 { let _ = try run_with([]) { _event => Result<(), ApiError>.Ok(()) }; false },
-                { std.tasks.sleep(std.time.millis(200))?; true },
+                { waiting.recv()?; true },
             }
             assert stopped
             assert std.sys.Clock.now() - started < 2_000_000_000
-        }
+        } }
     }
 }
 
@@ -303,7 +301,7 @@ priv fn answer_on_one_connection(listener: std.os.Fd, requests: u64) -> Vec<str>
             paths.push(read_request(mut sock)?.call.path.clone())
             respond(mut sock, 204, "", false)?
         }
-    } catch { _ => paths.push("connection ended") }
+    } catch { std.sys.IoError { .. } | std.Malformed { .. } => paths.push("connection ended"), err => paths.push("tls error: $err") }
     sock.close_before(deadline_in(1_000))
     paths
 }

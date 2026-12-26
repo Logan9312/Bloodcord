@@ -92,7 +92,7 @@ priv fn take_command(mut waiting: Vec<GatewayCommand>, shard: Shard) -> Option<s
     for i in 0..waiting.len() {
         let (mine, others) = split_command(waiting[i]) { id => belongs_to(id, shard) }
         let .Some(command) = mine else { continue }
-        if others is .Some(rest) { waiting[i] = rest.clone() } else { let _ = try waiting.remove(i) }
+        if others is .Some(rest) { waiting[i] = rest.clone() } else { let _ = waiting.try_remove(i) }
         return .Some(command_payload(command))
     }
     .None

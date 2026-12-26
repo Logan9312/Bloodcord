@@ -52,7 +52,7 @@ fn fake_discord_listen() -> std.os.Fd needs { std.sys.Net } fails { std.sys.IoEr
 }
 
 fn accept_soon(listener: std.os.Fd) -> Option<http.Socket> needs { std.sys.Net, std.sys.Poll } {
-    try { .Some(http.Socket.from_fd(std.sys.Net.accept_nonblocking(listener)?)?) } catch { _ => .None }
+    try { .Some(http.Socket.from_fd(std.sys.Net.accept_nonblocking(listener)?)?) } catch { std.sys.IoError { .. } => .None }
 }
 
 fn accept_before(listener: std.os.Fd, deadline: u64) -> Option<http.Socket>
@@ -62,6 +62,24 @@ fn accept_before(listener: std.os.Fd, deadline: u64) -> Option<http.Socket>
         let _ = try std.tasks.sleep(std.time.millis(5))
     }
     .None
+}
+
+fn wait_for_count(count: std.sync.Atomic<u64>, wanted: u64, deadline: u64) -> bool needs { std.sys.Clock, std.tasks.Tasks } {
+    while count.load(.SeqCst) < wanted {
+        if std.sys.Clock.now() >= deadline || !pause(5) { return false }
+    }
+    true
+}
+
+layer WarnsOn(warnings: std.sync.Channel<()>): std.Log {
+    fn enabled(_level: std.log.Level, _target: str) -> bool { true }
+    fn emit(level: std.log.Level, _target: str, _ctx: Option<std.log.SpanContext>, _msg: str, _fields: [std.log.Field]) {
+        if level is .Warn { let _ = warnings.try_send(()) }
+    }
+    fn begin_span(_level: std.log.Level, _target: str, _parent: Option<std.log.SpanContext>, _name: str, _fields: [std.log.Field]) -> Option<std.log.SpanOpen> { .None }
+    fn end_span(move open: std.log.SpanOpen, _status: std.log.SpanStatus, _fields: [std.log.Field]) {
+        let _ = std.log.SpanOpen.into_parts(move open)
+    }
 }
 
 fn read_request(mut sock: http.Socket) -> FakeRequest
@@ -140,7 +158,7 @@ fn fake_discord_serve(listener: std.os.Fd, script: FakeDiscordScript, timeout_ms
     try { play_script(listener, script, timeout_ms, mut log)? } catch {
         std.sys.IoError { path, kind } => log.problem = "socket error: $kind $path",
         std.Malformed { at } => log.problem = "the bot sent a bad request at byte $at",
-        _ => log.problem = "tls error",
+        err => log.problem = "tls error: $err",
     }
     log
 }
@@ -171,7 +189,7 @@ fn send_payload(mut ws: http.Socket, mut packer: Packer, json: str)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
     if !packer.packs { return send_text(mut ws, json)? }
     let packed: Vec<u8> = []
-    packer.encoder.push(utf8_bytes(json), mut packed)
+    packer.encoder.push(std.bytes.of_str(json), mut packed)
     packer.encoder.flush(mut packed)
     send_frame(mut ws, http.WS_OPCODE_BINARY, packed)?
 }

@@ -8,7 +8,7 @@ pub struct Upload {
 }
 
 pub fn Upload.text(filename: str, text: str) -> Upload {
-    Upload { filename: filename.clone(), data: utf8_bytes(text), content_type: "text/plain; charset=utf-8" }
+    Upload { filename: filename.clone(), data: std.bytes.of_str(text), content_type: "text/plain; charset=utf-8" }
 }
 
 @derive(Eq, std.Show)
@@ -67,18 +67,13 @@ priv fn push_query_repeated(mut path: str, name: str, values: Vec<str>) {
 
 priv fn json_list(items: Vec<str>) -> str { "[${std.text.join(items, ",")}]" }
 
-priv fn utf8_bytes(text: str) -> Vec<u8> {
-    let bytes: [u8] = text
-    [byte for byte in bytes]
-}
-
 priv fn file_part(name: str, file: Upload) -> Part {
     Part { name: name.clone(), filename: file.filename.clone(), content_type: file.content_type.clone(), data: file.data.clone() }
 }
 
 priv fn form_parts(json: str) -> Vec<Part> {
     let fields = try { std.json.decode<Map<str, str>>(json)? } catch { std.json.Bad { .. } => Map.new<str, str>() }
-    [Part { name: name.clone(), data: utf8_bytes(value) } for (name, value) in fields.entries()]
+    [Part { name: name.clone(), data: std.bytes.of_str(value) } for (name, value) in fields.entries()]
 }
 
 priv fn joined_parts(groups: Vec<Vec<Part>>) -> Vec<Part> {
@@ -96,11 +91,11 @@ priv fn optional_file(name: str, file: Option<Upload>) -> Vec<Part> {
 priv fn multipart_body(request: Request, boundary: str) -> Vec<u8> {
     let body = std.bytes.Bytes.new()
     if request.body is .Some(json) {
-        push_part(mut body, boundary, Part { name: "payload_json", content_type: "application/json", data: utf8_bytes(json) })
+        push_part(mut body, boundary, Part { name: "payload_json", content_type: "application/json", data: std.bytes.of_str(json) })
     }
     for part in request.parts { push_part(mut body, boundary, part) }
     body.push_str("--$boundary--\r\n")
-    [byte for byte in body.view_of()]
+    body.into_vec()
 }
 
 priv fn push_part(mut body: std.bytes.Bytes, boundary: str, part: Part) {
@@ -108,7 +103,7 @@ priv fn push_part(mut body: std.bytes.Bytes, boundary: str, part: Part) {
     if part.filename != "" { body.push_str("; filename=\"${quoted_header_text(part.filename)}\"") }
     if part.content_type != "" { body.push_str("\r\nContent-Type: ${quoted_header_text(part.content_type)}") }
     body.push_str("\r\n\r\n")
-    for byte in part.data { body.push_byte(byte) }
+    body.push_bytes(part.data)
     body.push_str("\r\n")
 }
 

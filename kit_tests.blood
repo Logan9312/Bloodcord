@@ -43,7 +43,7 @@ priv layer MenuBot: Handler needs { Rest } {
     }
 }
 
-priv fn menu_bot_sends(event: Event) -> str needs { std.tasks.Tasks } fails { ApiError, BadCommand } {
+priv fn menu_bot_sends(event: Event) -> str fails { ApiError, BadCommand } {
     let sent = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move sent)
     provide { Recorded(sent) } { provide { MenuBot } { handle(event)? } }
@@ -51,12 +51,10 @@ priv fn menu_bot_sends(event: Event) -> str needs { std.tasks.Tasks } fails { Ap
 }
 
 test "commands on users and messages receive what was clicked" {
-    provide { std.tasks.PoolTasks } {
-        let on_user = "{\"id\":\"9\",\"type\":2,\"name\":\"ping\",\"target_id\":\"7\",\"resolved\":{\"users\":{\"7\":$ADA}}}"
-        assert menu_bot_sends(received(2, on_user))? == r#"{"type":4,"data":{"content":"Hi ada"}}"#
-        let on_message = "{\"id\":\"9\",\"type\":3,\"name\":\"Quote\",\"target_id\":\"20\",\"resolved\":{\"messages\":{\"20\":${hello_message()}}}}"
-        assert menu_bot_sends(received(2, on_message))? == r#"{"type":4,"data":{"content":"> hello"}}"#
-    }
+    let on_user = "{\"id\":\"9\",\"type\":2,\"name\":\"ping\",\"target_id\":\"7\",\"resolved\":{\"users\":{\"7\":$ADA}}}"
+    assert menu_bot_sends(received(2, on_user))? == r#"{"type":4,"data":{"content":"Hi ada"}}"#
+    let on_message = "{\"id\":\"9\",\"type\":3,\"name\":\"Quote\",\"target_id\":\"20\",\"resolved\":{\"messages\":{\"20\":${hello_message()}}}}"
+    assert menu_bot_sends(received(2, on_message))? == r#"{"type":4,"data":{"content":"> hello"}}"#
 }
 
 test "commands of different types can share a name" {
@@ -72,34 +70,26 @@ test "commands of different types can share a name" {
 }
 
 test "a button passes on what follows its id and can open a modal" {
-    provide { std.tasks.PoolTasks } {
-        assert menu_bot_sends(received(3, r#"{"custom_id":"ban:7","component_type":2}"#))?
-            == r#"{"type":9,"data":{"custom_id":"reason:7","title":"Why?","components":[{"type":18,"label":"Reason","component":{"type":4,"custom_id":"why","style":1}}]}}"#
-    }
+    assert menu_bot_sends(received(3, r#"{"custom_id":"ban:7","component_type":2}"#))?
+        == r#"{"type":9,"data":{"custom_id":"reason:7","title":"Why?","components":[{"type":18,"label":"Reason","component":{"type":4,"custom_id":"why","style":1}}]}}"#
 }
 
 test "a menu passes on its choices and can change its message" {
-    provide { std.tasks.PoolTasks } {
-        assert menu_bot_sends(received(3, r#"{"custom_id":"colours","component_type":3,"values":["red","blue"]}"#))?
-            == r#"{"type":7,"data":{"content":"red+blue","components":null}}"#
-    }
+    assert menu_bot_sends(received(3, r#"{"custom_id":"colours","component_type":3,"values":["red","blue"]}"#))?
+        == r#"{"type":7,"data":{"content":"red+blue","components":null}}"#
 }
 
 test "a modal's fields are found by id" {
-    provide { std.tasks.PoolTasks } {
-        let filled_in = r#"{"custom_id":"reason:7","components":[{"type":18,"id":1,"component":{"type":4,"id":2,"custom_id":"why","value":"spam"}},{"type":18,"id":3,"component":{"type":3,"id":4,"custom_id":"tags","values":["a","b"]}}]}"#
-        assert menu_bot_sends(received(5, filled_in))? == r#"{"type":4,"data":{"content":"7: spam a+b"}}"#
-    }
+    let filled_in = r#"{"custom_id":"reason:7","components":[{"type":18,"id":1,"component":{"type":4,"id":2,"custom_id":"why","value":"spam"}},{"type":18,"id":3,"component":{"type":3,"id":4,"custom_id":"tags","values":["a","b"]}}]}"#
+    assert menu_bot_sends(received(5, filled_in))? == r#"{"type":4,"data":{"content":"7: spam a+b"}}"#
 }
 
 test "a component without a handler is reported" {
-    provide { std.tasks.PoolTasks } {
-        let problem = try { let _ = menu_bot_sends(received(3, r#"{"custom_id":"bandage","component_type":2}"#))?; Option<BadCommand>.None } catch {
-            ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
-            err => .Some(err),
-        }
-        assert problem == .Some(.UnknownComponent { custom_id: "bandage" })
+    let problem = try { let _ = menu_bot_sends(received(3, r#"{"custom_id":"bandage","component_type":2}"#))?; Option<BadCommand>.None } catch {
+        ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
+        err => .Some(err),
     }
+    assert problem == .Some(.UnknownComponent { custom_id: "bandage" })
 }
 
 test "handling an event asks Discord for that event and nothing else" {
