@@ -20,6 +20,8 @@ pub struct GatewayConfig {
     pub extra_intents: Vec<Intent> = [],
     pub shards: Shards = .Recommended,
     pub compression: Compression = .None,
+    pub resume: Vec<GatewaySession> = [],
+    pub keep_sessions: bool = false,
     pub gateway_url: str = "wss://gateway.discord.gg/?v=10&encoding=json",
 }
 

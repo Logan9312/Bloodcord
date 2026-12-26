@@ -1,0 +1,26 @@
+namespace resuming
+
+priv const SAVED_SESSIONS: str = "sessions.json"
+
+pub fn log_message(event: bloodcord.MessageCreateEvent) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("${event.message.author.username} wrote a message")
+}
+
+pub layer MyBot: bloodcord.Handler needs { std.sys.Stdio } {
+    fn events(mut on: bloodcord.Events) { on.message_create(log_message) }
+}
+
+priv fn saved_sessions() -> Vec<bloodcord.GatewaySession> needs { std.sys.Fs } {
+    try { std.json.decode<Vec<bloodcord.GatewaySession>>(std.sys.Fs.read_text(SAVED_SESSIONS)?)? } catch { _ => [] }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, std.sys.IoError } {
+    provide { bloodcord.Host } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot, .{ resume: saved_sessions(), keep_sessions: true }), MyBot } {
+            bloodcord.run_until_stopped()?
+        }
+        std.sys.Fs.write(SAVED_SESSIONS, std.bytes.of_str(std.json.encode(bot.sessions())))?
+    }
+}

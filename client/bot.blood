@@ -7,6 +7,7 @@ pub struct Bot {
     priv config: Config,
     priv limits: std.sync.Shared<std.sync.Mutex<RateLimits>>,
     priv commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>,
+    priv sessions: std.sync.Shared<std.sync.Mutex<Map<u64, GatewaySession>>>,
     priv stopped: std.sync.Channel<()>,
 }
 
@@ -16,6 +17,7 @@ pub fn bot(token: str, config: Config = Config {}) -> Bot {
         config: config.clone(),
         limits: std.sync.Shared.new_mutex<RateLimits>(rate_limits_new()),
         commands: std.sync.Shared.new_mutex<CommandQueue>(CommandQueue {}),
+        sessions: std.sync.Shared.new_mutex<Map<u64, GatewaySession>>(Map.new<u64, GatewaySession>()),
         stopped: std.sync.Channel.new<()>(0),
     }
 }
@@ -25,9 +27,10 @@ pub fn Bot.stop(bot: Bot) { std.sync.Channel.close(bot.stopped) }
 pub fn Bot.is_stopped(bot: Bot) -> bool { bot.stopped.try_recv() is .Err(.Closed) }
 
 pub fn Bot.close(move bot: Bot) {
-    let Bot { limits, commands, stopped, .. } = move bot
+    let Bot { limits, commands, sessions, stopped, .. } = move bot
     std.sync.Shared.release_mutex(move limits)
     std.sync.Shared.release_mutex(move commands)
+    std.sync.Shared.release_mutex(move sessions)
     std.sync.Channel.release(move stopped)
 }
 

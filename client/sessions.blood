@@ -1,0 +1,44 @@
+namespace bloodcord
+
+@derive(std.Json, Eq, std.Show)
+pub struct GatewaySession {
+    pub shard: u64,
+    pub total: u64,
+    pub id: str,
+    pub sequence: u64,
+    pub resume_url: str,
+}
+
+pub fn Bot.sessions(bot: Bot) -> Vec<GatewaySession> {
+    let sessions = std.sync.Shared.with_mutex(bot.sessions) { mut open => [session.clone() for session in open.values_view()] }
+    sessions.sort_by_key { session => session.shard }
+    sessions
+}
+
+priv fn note_session(bot: Bot, shard: Shard, link: Link) {
+    std.sync.Shared.with_mutex(bot.sessions) { mut open =>
+        if link.session is .Some(session) && link.last_seq is .Some(sequence) {
+            let _ = open.put(shard.index, GatewaySession {
+                shard: shard.index, total: shard.count, id: session.id.clone(), sequence, resume_url: session.resume_url.clone() ?? "",
+            })
+        } else { let _ = open.remove(shard.index) }
+    }
+}
+
+priv fn note_no_session(bot: Bot, shard: Shard) { note_session(bot, shard, Link {}) }
+
+priv fn session_for(sessions: Vec<GatewaySession>, shard: Shard) -> Option<GatewaySession> {
+    sessions.find { session => session.shard == shard.index && session.total == shard.count }
+}
+
+priv fn starting_link(bot: Bot, resume: Vec<GatewaySession>, shard: Shard) -> Link {
+    for sessions in [bot.sessions(), resume.clone()] {
+        if session_for(sessions, shard) is .Some(session) { return link_from(session) }
+    }
+    Link {}
+}
+
+priv fn link_from(session: GatewaySession) -> Link {
+    let resume_url: Option<str> = if session.resume_url == "" { .None } else { .Some(session.resume_url.clone()) }
+    Link { session: .Some(Session { id: session.id.clone(), resume_url, failed_resumes: 0 }), last_seq: .Some(session.sequence) }
+}

@@ -66,6 +66,7 @@ More examples, each a complete bot in one `main.blood`:
 
 - [`ping`](examples/ping/main.blood): the smallest bot
 - [`options`](examples/options/main.blood): choices, optional options, limits and translations
+- [`resuming`](examples/resuming/main.blood): events sent during a restart still arrive
 - [`sharding`](examples/sharding/main.blood): one bot split over several processes
 - [`subcommands`](examples/subcommands/main.blood): `/shop buy` and `/shop sell`
 - [`autocomplete`](examples/autocomplete/main.blood): suggestions while someone types
@@ -155,6 +156,21 @@ With `all`, an error that stops one bot stops the others too. To keep them apart
 `bloodcord.run_until_stopped()` runs the bot until Ctrl+C or a `SIGTERM`. It then goes offline, lets handlers that already started finish, and returns, so a `defer` after it can close your database. A second Ctrl+C quits at once. On Linux, call it before starting tasks of your own with `fork`, or the first Ctrl+C quits at once too. Calling Discord first is fine.
 
 Calls to Discord share connections, which `bloodcord.Host` keeps for 30 seconds after their last use. To keep them longer, provide your own client next to `bloodcord.Live`, such as `http.Client.Reactor(http.ClientReactorConfig { idle_pool_timeout_ms: 90_000 })`.
+
+## Resuming after a restart
+
+Discord can hold on to a bot's events for a few minutes while it restarts:
+
+```rust
+provide { bloodcord.Live(bot, .{ resume: saved, keep_sessions: true }), MyBot } {
+    bloodcord.run_until_stopped()?
+}
+save(bot.sessions())
+```
+
+`keep_sessions` leaves the sessions open when the bot stops, so it looks online until they run out. Store `bot.sessions()` anywhere, such as in a file, and pass it as `resume` next time. A session that Discord no longer has is replaced by a normal login. [`resuming`](examples/resuming/main.blood) is a complete bot that does this.
+
+Discord doesn't send `ready` or the bot's servers again after a resume, so `bloodcord.Cached` starts empty.
 
 ## Remembering servers
 
