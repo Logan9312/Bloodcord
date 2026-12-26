@@ -42,7 +42,10 @@ priv struct Login { intents: u64, shard: Shard }
 priv struct Resume { token: str, session_id: str, seq: u64 }
 
 @derive(std.Json)
-priv struct SessionStart { session_id: str, resume_gateway_url: str }
+priv struct SessionApplication { id: str }
+
+@derive(std.Json)
+priv struct SessionStart { session_id: str, resume_gateway_url: str, application: SessionApplication }
 
 @derive(std.Json)
 priv struct Outgoing<T> { op: u32, d: T }
@@ -151,7 +154,7 @@ priv fn gateway_session(
         match message.op {
             OP_DISPATCH => {
                 let name = message.t ?? ""
-                if name == "READY" { remember_session(mut link, message.d) }
+                if name == "READY" { remember_session(bot, mut link, message.d) }
                 if message.s is .Some(seq) { event_received(mut link, seq) }
                 if progress.ready_at is .None { progress.ready_at = .Some(now_ms()) }
                 let _ = sink.try_send(Event.from_dispatch(name, message.d))
@@ -174,10 +177,11 @@ priv fn send_waiting_commands(mut conn: http.WsConn, commands: std.sync.Shared<s
     }
 }
 
-priv fn remember_session(mut link: Link, ready: str) {
+priv fn remember_session(bot: Bot, mut link: Link, ready: str) {
     try {
         let start = std.json.decode<SessionStart>(ready)?
         session_started(mut link, start.session_id, start.resume_gateway_url)
+        std.sync.Shared.with_mutex(bot.limits) { mut limits => limits.application_id = .Some(start.application.id.clone()) }
     } catch {
         std.json.Bad { .. } => forget_session(mut link),
     }

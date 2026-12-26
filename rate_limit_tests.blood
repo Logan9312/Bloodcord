@@ -224,6 +224,46 @@ test "routes Discord puts in the same bucket share its limit" {
     assert turn == .WaitUntil { ms: 510 }
 }
 
+test "interaction follow-ups don't wait for the global limit or count towards it" {
+    let limits = rate_limits_new()
+    limits.application_id = .Some("2000")
+    for i in 0..60u64 {
+        let (turn, _) = take_turn(mut limits, route_of(.Post, "/webhooks/2000/token$i"), 0)
+        assert turn is .Go { .. }
+    }
+    for i in 0..50u64 {
+        let (turn, _) = take_turn(mut limits, route_of(.Post, "/channels/$i/messages"), 0)
+        assert turn is .Go { .. }
+    }
+    let (follow_up, _) = take_turn(mut limits, route_of(.Patch, "/webhooks/2000/token/messages/@original"), 0)
+    assert follow_up is .Go { .. }
+    let (other_webhook, _) = take_turn(mut limits, route_of(.Post, "/webhooks/1/secret"), 0)
+    assert other_webhook == .WaitUntil { ms: 1_000 }
+}
+
+test "a global refusal doesn't hold up other follow-ups, but a refused one waits" {
+    let limits = rate_limits_new()
+    limits.application_id = .Some("2000")
+    let refused = route_of(.Post, "/webhooks/2000/token")
+    let (_, ticket) = take_turn(mut limits, refused, 0)
+    turn_finished(mut limits, refused, ticket, .None, .Unknown, .Everything { ms: 3_000 }, 10)
+    let (again, _) = take_turn(mut limits, refused, 20)
+    assert again == .WaitUntil { ms: 3_010 }
+    let (message, _) = take_turn(mut limits, route_of(.Post, "/channels/1/messages"), 20)
+    assert message == .WaitUntil { ms: 3_010 }
+    let (follow_up, _) = take_turn(mut limits, route_of(.Post, "/webhooks/2000/other"), 20)
+    assert follow_up is .Go { .. }
+}
+
+test "the bot learns its application ID when a session starts" {
+    let bot = bot("token")
+    defer bot.close()
+    let link = Link {}
+    remember_session(bot, mut link, r#"{"session_id":"s","resume_gateway_url":"wss://x","application":{"id":"2000","flags":0}}"#)
+    assert link.session is .Some(_)
+    assert std.sync.Shared.with_mutex(bot.limits) { mut limits => limits.application_id.clone() } == .Some("2000")
+}
+
 test "limits that are no longer needed are forgotten" {
     let limits = rate_limits_new()
     for i in 0..5_000u64 {
