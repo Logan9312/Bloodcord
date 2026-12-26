@@ -226,17 +226,14 @@ test "a free-form value is read as the type you expect, or refused" {
     assert (try names.read<i64>()) is .Err(_)
 }
 
-test "a null where Discord promises text counts as missing" {
-    let image = r#"{"image":{"url":"a","description":null}}"#
+test "a null where Discord promises text rejects the whole event" {
     let author = r#"{"id":"3","username":"ada","discriminator":"0"}"#
-    let json = "{\"type\":0,\"id\":\"1\",\"channel_id\":\"2\",\"author\":$author,\"content\":\"hi\",\"timestamp\":\"2026-12-24T00:00:00Z\",\"edited_timestamp\":null,\"mentions\":[],\"mention_roles\":[],\"attachments\":[],\"pinned\":false,\"mention_everyone\":false,\"tts\":false,\"embeds\":[{\"title\":null},$image,$image]}"
-    let event = Event.from_dispatch("MESSAGE_CREATE", json)
-    let .MessageCreate(created) = event else { assert "$event" == "a message"; return }
-    let described = Embed { image: .Some(EmbedImage { url: "a" }) }
-    assert created.message.embeds == [Embed {}, described.clone(), described]
+    let message = "{\"type\":0,\"id\":\"1\",\"channel_id\":\"2\",\"author\":$author,\"content\":\"hi\",\"timestamp\":\"2026-12-24T00:00:00Z\",\"edited_timestamp\":null,\"mentions\":[],\"mention_roles\":[],\"attachments\":[],\"pinned\":false,\"mention_everyone\":false,\"tts\":false,\"embeds\":[{TITLE}]}"
+    assert Event.from_dispatch("MESSAGE_CREATE", message.replace("TITLE", "")) is .MessageCreate(_)
+    assert Event.from_dispatch("MESSAGE_CREATE", message.replace("TITLE", "\"title\":null")) is .Malformed { .. }
 }
 
-test "a null in a field Discord must send is still reported" {
+test "a null in a field Discord must send rejects the whole event" {
     let event = Event.from_dispatch("TYPING_START", r#"{"channel_id":null,"user_id":"3","timestamp":1}"#)
     assert event is .Malformed { .. }
 }

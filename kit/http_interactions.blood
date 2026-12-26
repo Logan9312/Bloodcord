@@ -20,7 +20,7 @@ pub fn PublicKey.read(key: PublicKey, signature: str, timestamp: str, body: [u8]
     signed.push_bytes(body)
     if !(std.crypto.ed25519_verify_bytes(key.bytes, signed, signature_bytes) is .Valid) { return .Unverified }
     try {
-        let interaction = without_unexpected_nulls(std.bytes.to_str(body)?) { text => try Interaction.from_json_str(text) }?
+        let interaction = Interaction.from_json_str(std.bytes.to_str(body)?)?
         if interaction.type is .Ping { .Ping } else { .Received(interaction) }
     } catch { _ => .Malformed }
 }
