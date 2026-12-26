@@ -1,0 +1,34 @@
+namespace bloodcord
+
+pub struct PublicKey { priv bytes: [u8; 32] }
+
+@derive(Copy, Eq, std.Show)
+pub struct BadPublicKey {}
+
+pub enum HttpInteraction { Unverified, Malformed, Ping, Received(Interaction) }
+
+pub fn public_key(hex: str) -> PublicKey fails { BadPublicKey } {
+    let bytes = [0u8; 32]
+    if !read_hex(hex, mut bytes) { fail BadPublicKey {} }
+    PublicKey { bytes }
+}
+
+pub fn PublicKey.read(key: PublicKey, signature: str, timestamp: str, body: [u8]) -> HttpInteraction {
+    let signature_bytes = [0u8; 64]
+    if !read_hex(signature, mut signature_bytes) { return .Unverified }
+    let signed = utf8_bytes(timestamp)
+    signed.push_bytes(body)
+    if !(std.crypto.ed25519_verify_bytes(key.bytes, signed, signature_bytes) is .Valid) { return .Unverified }
+    try {
+        let interaction = without_unexpected_nulls(std.bytes.to_str(body)?) { text => try Interaction.from_json_str(text) }?
+        if interaction.type is .Ping { .Ping } else { .Received(interaction) }
+    } catch { _ => .Malformed }
+}
+
+pub fn handle_interaction(interaction: Interaction) needs { Handler, std.Log } {
+    if dispatch(.InteractionCreate(interaction.clone())) is .Err(err) { std.Log.error("event handler failed: $err") }
+}
+
+priv fn read_hex(hex: str, mut bytes: [u8]) -> bool {
+    hex.len() == bytes.len() * 2 && (try std.enc.hex_decode(hex, mut bytes)) is .Ok(_)
+}

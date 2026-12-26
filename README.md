@@ -66,6 +66,8 @@ More examples, each a complete bot in one `main.blood`:
 
 - [`ping`](examples/ping/main.blood): the smallest bot
 - [`options`](examples/options/main.blood): choices, optional options, limits and translations
+- [`http_interactions`](examples/http_interactions/main.blood): commands over HTTP, without a gateway connection
+- [`oauth2`](examples/oauth2/main.blood): turning a login code into a user's access token
 - [`resuming`](examples/resuming/main.blood): events sent during a restart still arrive
 - [`sharding`](examples/sharding/main.blood): one bot split over several processes
 - [`subcommands`](examples/subcommands/main.blood): `/shop buy` and `/shop sell`
@@ -156,6 +158,33 @@ With `all`, an error that stops one bot stops the others too. To keep them apart
 `bloodcord.run_until_stopped()` runs the bot until Ctrl+C or a `SIGTERM`. It then goes offline, lets handlers that already started finish, and returns, so a `defer` after it can close your database. A second Ctrl+C quits at once. On Linux, call it before starting tasks of your own with `fork`, or the first Ctrl+C quits at once too. Calling Discord first is fine.
 
 Calls to Discord share connections, which `bloodcord.Host` keeps for 30 seconds after their last use. To keep them longer, provide your own client next to `bloodcord.Live`, such as `http.Client.Reactor(http.ClientReactorConfig { idle_pool_timeout_ms: 90_000 })`.
+
+## Commands over HTTP
+
+Discord can send interactions to your own web server instead of the gateway. Bloodcord checks the signature and runs the same handlers:
+
+```rust
+let key = bloodcord.public_key(public_key_from_the_developer_portal)?
+match key.read(signature, timestamp, body) {
+    .Unverified => respond(401),
+    .Malformed => respond(400),
+    .Ping => respond_json(200, r#"{"type":1}"#),
+    .Received(interaction) => { queue(interaction); respond(202) },
+}
+```
+
+Answer Discord first, then call `bloodcord.handle_interaction(interaction)` from another task. [`http_interactions`](examples/http_interactions/main.blood) is a complete bot that does this.
+
+## Log in with Discord
+
+`OAuth2Client` turns the code from Discord's login page into a user's access token, refreshes it and revokes it. It uses the application's client secret, not a bot token:
+
+```rust
+let client = bloodcord.OAuth2Client { id: application_id, secret: client_secret }
+let token = client.exchange_code(code, redirect_uri)?
+```
+
+Create a random `state` for each login and check it when the user comes back, as Discord advises.
 
 ## Resuming after a restart
 

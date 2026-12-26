@@ -1,0 +1,8 @@
+Package {
+    name: "http_interactions"
+    entry: "http_interactions.main"
+    deps: [
+        Dep { name: "bloodcord", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+}
