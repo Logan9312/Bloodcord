@@ -160,7 +160,20 @@ fn send_close(mut ws: http.Socket, code: u16, reason: str)
 
 fn send_event(mut ws: http.Socket, seq: u64, name: str, json: str)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
-    send_text(mut ws, "{\"op\":0,\"s\":$seq,\"t\":\"$name\",\"d\":$json}")?
+    send_text(mut ws, event_text(seq, name, json))?
+}
+
+fn event_text(seq: u64, name: str, json: str) -> str { "{\"op\":0,\"s\":$seq,\"t\":\"$name\",\"d\":$json}" }
+
+struct Packer { encoder: std.compress.zstd.Encoder, packs: bool }
+
+fn send_payload(mut ws: http.Socket, mut packer: Packer, json: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    if !packer.packs { return send_text(mut ws, json)? }
+    let packed: Vec<u8> = []
+    packer.encoder.push(utf8_bytes(json), mut packed)
+    packer.encoder.flush(mut packed)
+    send_frame(mut ws, http.WS_OPCODE_BINARY, packed)?
 }
 
 fn play_script(listener: std.os.Fd, script: FakeDiscordScript, timeout_ms: u64, mut log: FakeDiscordLog)
@@ -180,7 +193,8 @@ fn play_connection(
     listener: std.os.Fd, mut ws: http.Socket, path: str, script: FakeDiscordScript,
     interruption: Option<Interruption>, deadline: u64, mut log: FakeDiscordLog,
 ) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error, std.Malformed } {
-    send_text(mut ws, "{\"op\":10,\"d\":{\"heartbeat_interval\":${script.heartbeat_ms}}}")?
+    let packer = Packer { encoder: std.compress.zstd.Encoder.new(), packs: path.contains("compress=zstd-stream") }
+    send_payload(mut ws, mut packer, "{\"op\":10,\"d\":{\"heartbeat_interval\":${script.heartbeat_ms}}}")?
     let resume_url = "ws://127.0.0.1:${std.sys.Net.local_port(listener)?}/resume"
     let last_seq: u64 = 0
     let rx = std.bytes.Bytes.new()
@@ -205,13 +219,13 @@ fn play_connection(
             }
             if message.op == OP_HEARTBEAT {
                 log.heartbeats.push(message.d.clone())
-                if !(interruption is .Some(.IgnoreHeartbeats)) { send_text(mut ws, "{\"op\":11}")? }
+                if !(interruption is .Some(.IgnoreHeartbeats)) { send_payload(mut ws, mut packer, "{\"op\":11}")? }
                 if log.calls.len() >= script.calls && message.d == "$last_seq" {
                     return send_close(mut ws, 4004, "script finished")?
                 }
             } else if message.op == OP_IDENTIFY || message.op == OP_RESUME {
                 log.openings.push(FakeOpening { path: path.clone(), op: message.op, d: message.d.clone() })
-                if interruption is .Some(.EndSession) { return send_text(mut ws, "{\"op\":9,\"d\":false}")? }
+                if interruption is .Some(.EndSession) { return send_payload(mut ws, mut packer, "{\"op\":9,\"d\":false}")? }
                 let resumed = message.op == OP_RESUME
                 let seen = if resumed {
                     try { std.json.decode<FakeResume>(message.d)?.seq } catch { std.json.Bad { .. } => 0 }
@@ -219,11 +233,11 @@ fn play_connection(
                 last_seq = if interruption is .Some(_) { std.num.max(seen, 1) } else { script.events.len() }
                 for i in seen..last_seq {
                     let (name, json) = script.events[i]
-                    send_event(mut ws, i + 1, name, json.replace("RESUME_URL", resume_url))?
+                    send_payload(mut ws, mut packer, event_text(i + 1, name, json.replace("RESUME_URL", resume_url)))?
                 }
-                if resumed { last_seq += 1; send_event(mut ws, last_seq, "RESUMED", "{}")? }
+                if resumed { last_seq += 1; send_payload(mut ws, mut packer, event_text(last_seq, "RESUMED", "{}"))? }
                 match interruption {
-                    .Some(.AskToReconnect) => send_text(mut ws, "{\"op\":7,\"d\":null}")?,
+                    .Some(.AskToReconnect) => send_payload(mut ws, mut packer, "{\"op\":7,\"d\":null}")?,
                     .Some(.Close { code }) => return send_close(mut ws, code, "interrupted")?,
                     .Some(.Drop) => return,
                     _ => (),
