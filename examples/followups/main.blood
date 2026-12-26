@@ -1,0 +1,43 @@
+namespace followups
+
+pub const COUNTDOWN: bloodcord.Command<()> = bloodcord.Command {
+    name: "countdown",
+    description: "Counts down in a second message",
+    options: bloodcord.no_options(),
+}
+
+pub fn countdown(command: bloodcord.SlashCommand<()>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    command.interaction.respond(bloodcord.MessageCreate {
+        content: "Ready?",
+        components: [.ActionRow(bloodcord.ActionRow { components: [.Button(bloodcord.Button { custom_id: "ready", label: "Ready", style: .Primary })] })],
+    })?
+}
+
+pub fn start(button: bloodcord.ComponentUse) needs { bloodcord.Rest, std.tasks.Tasks } fails { bloodcord.ApiError } {
+    button.interaction.defer_update()?
+    let count = button.interaction.create_followup(.{ content: "3" })?
+    for left in ["2", "1", "Go!"] {
+        let _ = try std.tasks.sleep(std.time.millis(1_000))
+        let _ = button.interaction.edit_followup(count.id, .{ content: .Set(left.clone()) })?
+    }
+    button.interaction.delete_reply()?
+}
+
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest, std.tasks.Tasks } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.route(COUNTDOWN, countdown)?
+        bot.component("ready", start)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot, .{}), MyBot } {
+            let app = bloodcord.get_my_application()?
+            let _ = app.overwrite_commands(.Global)?
+            bloodcord.run()?
+        }
+    }
+}

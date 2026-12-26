@@ -70,6 +70,7 @@ More examples, each a complete bot in one `main.blood`:
 - [`subcommands`](examples/subcommands/main.blood): `/shop buy` and `/shop sell`
 - [`autocomplete`](examples/autocomplete/main.blood): suggestions while someone types
 - [`components`](examples/components/main.blood): buttons, a menu and a modal
+- [`followups`](examples/followups/main.blood): several messages from one command, edited and deleted later
 - [`context_menus`](examples/context_menus/main.blood): commands in the right-click menu of users and messages
 - [`embeds`](examples/embeds/main.blood): a reply with an embed and a file
 - [`events`](examples/events/main.blood): reacting to events, setting the bot's status and stopping cleanly
