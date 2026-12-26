@@ -1,0 +1,68 @@
+namespace bloodcord
+
+priv const ONLY_READY: FakeDiscordScript = FakeDiscordScript { events: [("READY", READY)], heartbeat_ms: 50 }
+
+priv fn sessions_after_stopping(listener: std.os.Fd, keep_sessions: bool) -> Vec<GatewaySession>
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, http.Client, std.tasks.Tasks, std.Log } fails { std.sys.IoError } {
+    let gateway = GatewayConfig { keep_sessions, ..local_gateway(listener)? }
+    let bot = local_bot(listener)?
+    defer bot.close()
+    provide { bloodcord.Live(bot, gateway) } {
+        let _ = play(listener, ONLY_READY) { event =>
+            if event is .Ready(_) { bot.stop() }
+            .Ok(())
+        }
+    }
+    bot.sessions()
+}
+
+test "a new process resumes a kept session and gets what it missed" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let kept = sessions_after_stopping(listener, true)?
+        assert kept == [GatewaySession {
+            shard: 0, total: 1, id: "session", sequence: 1, resume_url: "ws://127.0.0.1:${std.sys.Net.local_port(listener)?}/resume",
+        }]
+        let saved = std.json.decode<Vec<GatewaySession>>(std.json.encode(kept))?
+        let gateway = GatewayConfig { resume: saved, ..local_gateway(listener)? }
+        let bot = local_bot(listener)?
+        defer bot.close()
+        provide { bloodcord.Live(bot, gateway) } {
+            let (seen, ended) = play(listener, ping_script()) { event =>
+                match event { .InteractionCreate(interaction) => try interaction.reply("Pong!"), _ => .Ok(()) }
+            }
+            assert seen.problem == ""
+            assert ["${opening.path} ${opening.op} ${opening.d}" for opening in seen.openings] == [RESUMED_AT_1]
+            assert seen.calls.len() == 1
+            assert ended == .Some(.InvalidToken)
+            assert bot.sessions() == []
+        }
+    }
+}
+
+test "stopping normally ends the session" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        assert sessions_after_stopping(listener, false)? == []
+    }
+}
+
+test "a session Discord refuses is replaced by a new login" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let saved = GatewaySession { shard: 0, total: 1, id: "old", sequence: 9, resume_url: "" }
+        let gateway = GatewayConfig { resume: [saved], ..local_gateway(listener)? }
+        let bot = local_bot(listener)?
+        defer bot.close()
+        provide { bloodcord.Live(bot, gateway) } {
+            let (seen, _) = play(listener, FakeDiscordScript { interruptions: [.EndSession], ..ping_script() }) { event =>
+                match event { .InteractionCreate(interaction) => try interaction.reply("Pong!"), _ => .Ok(()) }
+            }
+            assert seen.problem == ""
+            assert [opening.op for opening in seen.openings] == [OP_RESUME, OP_IDENTIFY]
+        }
+    }
+}

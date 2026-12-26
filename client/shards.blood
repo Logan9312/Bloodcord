@@ -27,9 +27,17 @@ priv fn runs_here(guild_id: GuildId, range: ShardRange) -> bool {
 
 priv fn belongs_to(guild_id: GuildId, shard: Shard) -> bool { (guild_id.value >> 22) % shard.count == shard.index }
 
-priv fn check_logins_left(limit: SessionStartLimit, range: ShardRange) fails { GatewayError } {
+priv fn logins_needed(range: ShardRange, resume: Vec<GatewaySession>) -> u64 {
+    let needed: u64 = 0
+    for index in range.first..range.first + range.count {
+        if session_for(resume, Shard { index, count: range.total }) is .None { needed += 1 }
+    }
+    needed
+}
+
+priv fn check_logins_left(limit: SessionStartLimit, needed: u64) fails { GatewayError } {
     let remaining = std.num.max(limit.remaining, 0).to_u64()
-    if remaining < range.count {
+    if remaining < needed {
         fail .NotEnoughLogins { remaining, resets_after_ms: std.num.max(limit.reset_after, 0).to_u64() }
     }
 }

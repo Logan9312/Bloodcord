@@ -228,8 +228,13 @@ test "a bot without enough logins left stops before logging in and says when the
     }
 }
 
-test "only this process's shards need a login" {
+test "only this process's shards that can't resume need a login" {
+    let range = ShardRange { first: 2, count: 2, total: 5 }
+    let saved = GatewaySession { shard: 2, total: 5, id: "s", sequence: 1, resume_url: "" }
+    assert logins_needed(range, []) == 2
+    assert logins_needed(range, [saved.clone()]) == 1
+    assert logins_needed(range, [GatewaySession { total: 4, ..saved.clone() }, GatewaySession { shard: 0, ..saved }]) == 2
     let limit = SessionStartLimit { total: 1_000, remaining: 2, reset_after: 60_000, max_concurrency: 1 }
-    assert (try check_logins_left(limit, ShardRange { first: 2, count: 2, total: 5 })) is .Ok(_)
-    assert (try check_logins_left(limit, ShardRange { first: 0, count: 3, total: 5 })) is .Err(_)
+    assert (try check_logins_left(limit, 2)) is .Ok(_)
+    assert (try check_logins_left(limit, 3)) is .Err(_)
 }

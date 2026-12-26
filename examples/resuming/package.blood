@@ -1,0 +1,5 @@
+Package {
+    name: "resuming"
+    entry: "resuming.main"
+    deps: [Dep { name: "bloodcord", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+}

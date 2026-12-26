@@ -36,7 +36,7 @@ priv struct IdentifyProperties { os: str, browser: str, device: str }
 @derive(std.Json)
 priv struct Identify { token: str, properties: IdentifyProperties, intents: u64, shard: Vec<u64> }
 
-priv struct Login { url: str, intents: u64, shard: Shard, range: ShardRange }
+priv struct Login { url: str, intents: u64, shard: Shard, range: ShardRange, keep_session: bool }
 
 @derive(std.Json)
 priv struct Resume { token: str, session_id: str, seq: u64 }
@@ -162,6 +162,7 @@ priv fn gateway_session(
                 let name = message.t ?? ""
                 if name == "READY" { remember_session(bot, mut link, message.d) }
                 if message.s is .Some(seq) { event_received(mut link, seq) }
+                note_session(bot, login.shard, link)
                 if progress.ready_at is .None { progress.ready_at = .Some(now_ms()) }
                 let _ = sink.try_send(Event.from_dispatch(name, message.d))
             },
@@ -229,7 +230,7 @@ priv fn gateway_connection(
         err => fail Disconnect.Unreachable { detail: "$err" },
     }
     let ended = try gateway_session(mut conn, bot, login, sink, logins, opening, mut link, mut progress)
-    if std.tasks.scope_cancelled() { conn.close(http.WsClose.normal(), 1_000) } else { conn.abort() }
+    if std.tasks.scope_cancelled() && !login.keep_session { conn.close(http.WsClose.normal(), 1_000) } else { conn.abort() }
     ended?
 }
 
@@ -268,11 +269,11 @@ priv fn wait_to_login(login: Login, logins: std.sync.Shared<std.sync.Mutex<Login
 
 priv fn run_shard(
     bot: Bot, login: Login, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>,
-    sink: std.sync.Channel<Event>,
+    move link: Link, sink: std.sync.Channel<Event>,
 )
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log }
     fails { GatewayError } {
-    let link = Link {}
+    errdefer note_no_session(bot, login.shard)
     let name = if login.shard.count == 1 { "" } else { "shard ${login.shard.index}: " }
     loop {
         let opening = next_opening(link)
@@ -283,32 +284,38 @@ priv fn run_shard(
         let progress = Progress {}
         let ended = try gateway_connection(bot, login, sink, logins, opening, mut link, mut progress)
         if opening is .Identify && !progress.identified { std.sync.Shared.with_mutex(logins) { mut state => login_unused(mut state, login.shard) } }
-        if std.tasks.scope_cancelled() { return }
+        if std.tasks.scope_cancelled() {
+            if !login.keep_session { note_no_session(bot, login.shard) }
+            return
+        }
         let .Err(why) = ended else { continue }
         let lasted: Lasted = match progress.ready_at {
             .None => .NothingReceived,
             .Some(at) => if now_ms() - at >= LONG_ENOUGH_MS { .LongEnough } else { .Briefly },
         }
         link_disconnected(mut link, why, lasted)?
+        note_session(bot, login.shard, link)
         let next = if next_opening(link) is .Identify { "starting a new session" } else { "resuming" }
         if why is .ReconnectRequested { std.Log.info("${name}Discord asked for a reconnect, $next") } else { std.Log.warn("${name}gateway connection ended: $why, $next") }
     }
 }
 
 priv fn run_shards(
-    bot: Bot, url: str, intents: u64, range: ShardRange, max_concurrency: i64, sink: std.sync.Channel<Event>,
+    bot: Bot, config: GatewayConfig, intents: u64, range: ShardRange, max_concurrency: i64, sink: std.sync.Channel<Event>,
 ) -> Option<GatewayError>
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log } {
     let logins = std.sync.Shared.new_mutex<LoginSlots>(login_slots(max_concurrency))
     defer std.sync.Shared.release_mutex(move logins)
+    let url = compressed_url(config.gateway_url, config.compression)
     let endings = std.sync.Channel.new<Option<GatewayError>>(0)
     defer std.sync.Channel.release(move endings)
     scope {
         let shards = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
         for index in range.first..range.first + range.count {
             shards.push_linear(fork {
-                let login = Login { url: url.clone(), intents, shard: Shard { index, count: range.total }, range }
-                let ended = try run_shard(bot, login, logins, sink)
+                let shard = Shard { index, count: range.total }
+                let login = Login { url: url.clone(), intents, shard, range, keep_session: config.keep_sessions }
+                let ended = try run_shard(bot, login, logins, starting_link(bot, config.resume, shard), sink)
                 let _ = endings.try_send(ended.err())
             })
         }
@@ -328,8 +335,8 @@ priv fn gateway_listen(bot: Bot, config: GatewayConfig, intents: u64, sink: std.
         let .Some(gateway) = wait_for_gateway(bot)? else { return }
         let range = shard_range(config.shards, std.num.max(gateway.shards, 1).to_u64())?
         if range.total <= too_few { fail .Refused { code: NEEDS_MORE_SHARDS, reason: "Discord wants more than ${range.total} shards" } }
-        check_logins_left(gateway.session_start_limit, range)?
-        let ended = run_shards(bot, compressed_url(config.gateway_url, config.compression), intents, range, gateway.session_start_limit.max_concurrency, sink)
+        check_logins_left(gateway.session_start_limit, logins_needed(range, config.resume))?
+        let ended = run_shards(bot, config, intents, range, gateway.session_start_limit.max_concurrency, sink)
         match ended {
             .None => return,
             .Some(.Refused { code: NEEDS_MORE_SHARDS, .. }) if config.shards is .Recommended => {
