@@ -128,14 +128,14 @@ priv fn received(type: u32, data: str) -> Event {
     Event.from_dispatch("INTERACTION_CREATE", "{\"id\":\"1\",\"application_id\":\"2\",\"token\":\"t\",\"type\":$type,\"data\":$data}")
 }
 
-priv fn reply_to(event: Event) -> str needs { std.tasks.Tasks } fails { ApiError, BadCommand } {
+priv fn reply_to(event: Event) -> str fails { ApiError, BadCommand } {
     let sent = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move sent)
     provide { Recorded(sent) } { provide { TestBot } { handle(event)? } }
     sent.try_recv().ok() ?? "no reply"
 }
 
-priv fn refusal(event: Event) -> Option<BadCommand> needs { std.tasks.Tasks } {
+priv fn refusal(event: Event) -> Option<BadCommand> {
     try { let _ = reply_to(event)?; .None } catch {
         ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
         problem => .Some(problem),
@@ -172,44 +172,34 @@ test "choices without details are named after their variants" {
 
 test "a handler reads every option type" {
     let options = REQUIRED_OPTIONS.concat(r#",{"name":"players","type":4,"value":8},{"name":"ping","type":8,"value":"7"},{"name":"invite","type":9,"value":"5"},{"name":"banner","type":11,"value":"8"},{"name":"hidden","type":5,"value":true}"#)
-    provide { std.tasks.PoolTasks } {
-        assert reply_to(event_command(options))?.contains("Finals, EventKind.GameNight, sam, general, 2.5h, 8, players, user sam, a.png 12, true")
-    }
+    assert reply_to(event_command(options))?.contains("Finals, EventKind.GameNight, sam, general, 2.5h, 8, players, user sam, a.png 12, true")
 }
 
 test "options the user left out are None" {
-    provide { std.tasks.PoolTasks } {
-        assert reply_to(event_command(REQUIRED_OPTIONS))?.contains("2.5h, any, nobody, nobody, none, false")
-    }
+    assert reply_to(event_command(REQUIRED_OPTIONS))?.contains("2.5h, any, nobody, nobody, none, false")
 }
 
 test "a mentionable can be a role" {
-    provide { std.tasks.PoolTasks } {
-        assert reply_to(event_command(REQUIRED_OPTIONS.concat(r#",{"name":"invite","type":9,"value":"7"}"#)))?.contains("role players")
-    }
+    assert reply_to(event_command(REQUIRED_OPTIONS.concat(r#",{"name":"invite","type":9,"value":"7"}"#)))?.contains("role players")
 }
 
 test "a missing required option, a wrong type and an unknown command are reported" {
-    provide { std.tasks.PoolTasks } {
-        assert refusal(event_command(r#"{"name":"kind","type":3,"value":"game_night"}"#)) == .Some(.MissingOption { name: "title" })
-        assert refusal(event_command(r#"{"name":"title","type":4,"value":5}"#)) == .Some(.WrongOptionType { name: "title" })
-        assert refusal(received(2, r#"{"id":"9","type":1,"name":"gone"}"#)) == .Some(.UnknownCommand { name: "gone" })
-    }
+    assert refusal(event_command(r#"{"name":"kind","type":3,"value":"game_night"}"#)) == .Some(.MissingOption { name: "title" })
+    assert refusal(event_command(r#"{"name":"title","type":4,"value":5}"#)) == .Some(.WrongOptionType { name: "title" })
+    assert refusal(received(2, r#"{"id":"9","type":1,"name":"gone"}"#)) == .Some(.UnknownCommand { name: "gone" })
 }
 
 test "groups inside groups register and run" {
-    provide { std.tasks.PoolTasks } {
-        let sent = std.sync.Channel.new<str>(0)
-        defer std.sync.Channel.release(move sent)
-        provide { Recorded(sent) } {
-            provide { TestBot } {
-                assert std.json.encode(command_definitions()?[2]) == r#"{"name":"admin","description":"Admin","options":[{"type":2,"name":"events","name_localizations":{"fr":"evenements"},"description":"Events","options":[{"type":1,"name":"remove","name_localizations":{"fr":"supprimer"},"description":"Removes an event","options":[{"type":3,"name":"title","description":"Which one","required":true,"autocomplete":true}]}]}],"default_member_permissions":"8"}"#
-            }
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent) } {
+        provide { TestBot } {
+            assert std.json.encode(command_definitions()?[2]) == r#"{"name":"admin","description":"Admin","options":[{"type":2,"name":"events","name_localizations":{"fr":"evenements"},"description":"Events","options":[{"type":1,"name":"remove","name_localizations":{"fr":"supprimer"},"description":"Removes an event","options":[{"type":3,"name":"title","description":"Which one","required":true,"autocomplete":true}]}]}],"default_member_permissions":"8"}"#
         }
-        let chosen = r#"{"id":"9","type":1,"name":"admin","options":[{"name":"events","type":2,"options":[{"name":"remove","type":1,"options":[{"name":"title","type":3,"value":"F","focused":true}]}]}]}"#
-        assert reply_to(received(2, chosen))?.contains("Removed F")
-        assert reply_to(received(4, chosen))? == r#"{"type":8,"data":{"choices":[{"name":"Finals","value":"Finals"},{"name":"Friendly","value":"Friendly"}]}}"#
     }
+    let chosen = r#"{"id":"9","type":1,"name":"admin","options":[{"name":"events","type":2,"options":[{"name":"remove","type":1,"options":[{"name":"title","type":3,"value":"F","focused":true}]}]}]}"#
+    assert reply_to(received(2, chosen))?.contains("Removed F")
+    assert reply_to(received(4, chosen))? == r#"{"type":8,"data":{"choices":[{"name":"Finals","value":"Finals"},{"name":"Friendly","value":"Friendly"}]}}"#
 }
 
 test "a command routed twice can't be registered" {

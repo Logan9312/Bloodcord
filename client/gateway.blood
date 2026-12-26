@@ -199,7 +199,7 @@ priv fn remember_session(bot: Bot, mut link: Link, ready: str) {
 priv fn now_ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
 
 priv fn random_below(limit: u64) -> u64 needs { std.sys.Random } {
-    let bytes = try { std.sys.Random.bytes(8)? } catch { _ => return limit / 2 }
+    let bytes = try { std.sys.Random.bytes(8)? } catch { std.os.Errno { .. } => return limit / 2 }
     let n: u64 = 0
     for b in bytes { n = (n << 8) | b.to_u64() }
     n % limit

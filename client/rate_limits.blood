@@ -1,6 +1,6 @@
 namespace bloodcord
 
-@derive(Copy, Eq, Ord, Hash, std.Show)
+@derive(Eq, Ord, Hash, std.Show)
 priv struct Bucket {
     limit: u64 = 1,
     remaining: u64 = 1,
@@ -173,7 +173,7 @@ priv fn block_bucket(mut limits: RateLimits, key: str, until_ms: u64) {
 
 priv fn is_id(part: str) -> bool {
     let bytes: [u8] = part
-    for byte in bytes { if byte < 48 || byte > 57 { return false } }
+    for byte in bytes { if !std.text.is_ascii_digit(byte) { return false } }
     bytes.len > 0
 }
 

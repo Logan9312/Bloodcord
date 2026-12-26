@@ -47,13 +47,13 @@ priv fn OAuth2Client.post_form(client: OAuth2Client, path: str, fields: Vec<(str
         form.push("$name=")
         std.url.encode_form(mut form, value)
     }
-    let credentials = std.enc.base64_str(utf8_bytes("${client.id}:${client.secret}"), .Standard)
+    let credentials = std.enc.base64_str("${client.id}:${client.secret}", .Standard)
     let answer = try {
         answer_to(http.ClientRequest.new(.Post, "${client.api_url}$path")
             .with_header("Authorization", "Basic $credentials")?
             .with_header("User-Agent", USER_AGENT)?
             .with_header("Content-Type", "application/x-www-form-urlencoded")?
-            .with_bytes_body(utf8_bytes(form)))?
+            .with_bytes_body(std.text.into_bytes(move form).into_vec()))?
     } catch {
         http.InvalidHeader.EmptyName
             | http.InvalidHeader.EmptyBearerToken

@@ -166,10 +166,10 @@ test "damaged events are reported and never crash the bot" {
         ("GUILD_ROLE_DELETE", r#"{"guild_id":"1","role_id":"3"}"#),
     ]
     for (name, json) in samples { assert !(Event.from_dispatch(name, json) is .Malformed { .. } | .Unknown { .. }) }
-    let replacements = utf8_bytes("\"{}[]:,-.0129eEtfn\\u")
+    let replacements = std.bytes.of_str("\"{}[]:,-.0129eEtfn\\u")
     verify.property(name: "damaged events", trials: 2_000) { mut t =>
         let (name, json) = samples[t.pick(samples.len())]
-        let bytes = utf8_bytes(json)
+        let bytes = std.bytes.of_str(json)
         for _ in 0..t.uint_span(1, 4) {
             let at = t.pick(bytes.len())
             match t.pick(3) {

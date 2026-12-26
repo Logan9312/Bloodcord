@@ -16,13 +16,13 @@ pub fn public_key(hex: str) -> PublicKey fails { BadPublicKey } {
 pub fn PublicKey.read(key: PublicKey, signature: str, timestamp: str, body: [u8]) -> HttpInteraction {
     let signature_bytes = [0u8; 64]
     if !read_hex(signature, mut signature_bytes) { return .Unverified }
-    let signed = utf8_bytes(timestamp)
+    let signed = std.bytes.of_str(timestamp)
     signed.push_bytes(body)
     if !(std.crypto.ed25519_verify_bytes(key.bytes, signed, signature_bytes) is .Valid) { return .Unverified }
     try {
         let interaction = Interaction.from_json_str(std.bytes.to_str(body)?)?
         if interaction.type is .Ping { .Ping } else { .Received(interaction) }
-    } catch { _ => .Malformed }
+    } catch { std.Malformed { .. } | std.json.Bad { .. } => .Malformed }
 }
 
 pub fn handle_interaction(interaction: Interaction) needs { Handler, std.Log } {

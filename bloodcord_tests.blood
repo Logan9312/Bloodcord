@@ -155,7 +155,7 @@ test "a compressed connection reads events, and resumes compressed" {
 
 test "a damaged compressed message ends the connection" {
     let unpacker = unpacker()
-    assert (try unpack(mut unpacker, utf8_bytes("{\"op\":10}"))) is .Err(.Protocol { .. })
+    assert (try unpack(mut unpacker, std.bytes.of_str("{\"op\":10}"))) is .Err(.Protocol { .. })
 }
 
 test "a connection that ignores heartbeats is replaced and resumed" {

@@ -61,7 +61,7 @@ priv fn nearest_time(text: str) -> Timestamp fails { std.Malformed } {
 priv fn starts_with_year(text: str) -> bool {
     let bytes: [u8] = text
     if bytes.len < 4 { return false }
-    for byte in bytes[..4] { if byte < 48 || byte > 57 { return false } }
+    for byte in bytes[..4] { if !std.text.is_ascii_digit(byte) { return false } }
     true
 }
 

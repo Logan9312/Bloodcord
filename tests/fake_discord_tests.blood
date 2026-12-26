@@ -171,7 +171,7 @@ fn send_payload(mut ws: http.Socket, mut packer: Packer, json: str)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
     if !packer.packs { return send_text(mut ws, json)? }
     let packed: Vec<u8> = []
-    packer.encoder.push(utf8_bytes(json), mut packed)
+    packer.encoder.push(std.bytes.of_str(json), mut packed)
     packer.encoder.flush(mut packed)
     send_frame(mut ws, http.WS_OPCODE_BINARY, packed)?
 }
