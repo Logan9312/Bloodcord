@@ -1,32 +1,19 @@
 namespace followups
 
-pub const COUNTDOWN: bloodcord.Command<()> = bloodcord.Command {
-    name: "countdown",
-    description: "Counts down in a second message",
+pub const HELLO: bloodcord.Command<()> = bloodcord.Command {
+    name: "hello",
+    description: "Replies, then sends a follow-up",
     options: bloodcord.no_options(),
 }
 
-pub fn countdown(command: bloodcord.SlashCommand<()>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
-    command.interaction.respond(bloodcord.MessageCreate {
-        content: "Ready?",
-        components: [.ActionRow(bloodcord.ActionRow { components: [.Button(bloodcord.Button { custom_id: "ready", label: "Ready", style: .Primary })] })],
-    })?
+pub fn hello(command: bloodcord.SlashCommand<()>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    command.reply("Hello!")?
+    let _ = command.interaction.create_followup(.{ content: "This is a follow-up." })?
 }
 
-pub fn start(button: bloodcord.ComponentUse) needs { bloodcord.Rest, std.tasks.Tasks } fails { bloodcord.ApiError } {
-    button.interaction.defer_update()?
-    button.interaction.delete_reply()?
-    let count = button.interaction.create_followup(.{ content: "3" })?
-    for left in ["2", "1", "Go!"] {
-        let _ = try std.tasks.sleep(std.time.millis(1_000))
-        let _ = button.interaction.edit_followup(count.id, .{ content: .Set(left.clone()) })?
-    }
-}
-
-pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest, std.tasks.Tasks } {
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {
     fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
-        bot.route(COUNTDOWN, countdown)?
-        bot.component("ready", start)?
+        bot.route(HELLO, hello)?
     }
 }
 
