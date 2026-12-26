@@ -33,6 +33,8 @@ priv fn add_corrections(mut rules: Rules) {
 
     rules.mark(.AlwaysNull, ["WidgetMember.avatar"])
 
+    rules.mark(.UndocumentedNull, ["EmbedImage.description", "EmbedVideo.description"])
+
     rules.add(.RetiredCall, [
         ("PATCH /guilds/{}/members/@me/nick", "deprecated for update_my_guild_member"),
         ("PUT /applications/{}/guilds/{}/commands/permissions", "disabled by Discord"),
@@ -50,6 +52,7 @@ priv fn add_corrections(mut rules: Rules) {
         ("InviteApplication", "description flags flags_new verify_key"),
         ("Lobby", "flags"),
         ("Message", "components flags"),
+        ("MinimalContentMessage", "mention_roles"),
         ("Poll", "expiry results"),
         ("ThreadMember", "id user_id"),
         ("User", "flags public_flags"),

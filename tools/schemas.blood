@@ -275,13 +275,17 @@ pub fn Generator.mark_received(mut g: Generator, node: Node) fails { Unhandled }
 }
 
 pub fn Generator.may_be_received_as_null(mut g: Generator, name: str, field: str) -> bool fails { Unhandled } {
+    let corrected = g.rules.has(.UndocumentedNull, "$name.$field")
     for schema in g.struct_named(name)?.schemas {
         if !g.received.contains(schema) { continue }
         for property in g.properties(schema)? {
-            if property.0 == field && g.type_of(property.1, name, field)?.nullable { return true }
+            if property.0 == field && g.type_of(property.1, name, field)?.nullable {
+                if corrected { fail Unhandled { problem: "Discord now says $name.$field can be null; remove it from UndocumentedNull" } }
+                return true
+            }
         }
     }
-    false
+    corrected
 }
 
 pub fn Generator.struct_named(g: Generator, name: str) -> Struct fails { Unhandled } {

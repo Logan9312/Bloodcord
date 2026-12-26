@@ -233,6 +233,20 @@ test "a null where Discord promises text rejects the whole event" {
     assert Event.from_dispatch("MESSAGE_CREATE", message.replace("TITLE", "\"title\":null")) is .Malformed { .. }
 }
 
+test "a forwarded message is read without the role mentions Discord leaves out" {
+    let author = r#"{"id":"3","username":"ada","discriminator":"0"}"#
+    let forwarded = r#"{"type":0,"content":"look","mentions":[],"attachments":[],"embeds":[],"timestamp":"2026-12-25T00:00:00Z","edited_timestamp":null,"flags":0,"components":[]}"#
+    let message = "{\"type\":0,\"id\":\"1\",\"channel_id\":\"2\",\"author\":$author,\"content\":\"\",\"timestamp\":\"2026-12-25T00:00:00Z\",\"edited_timestamp\":null,\"mentions\":[],\"mention_roles\":[],\"attachments\":[],\"embeds\":[],\"pinned\":false,\"mention_everyone\":false,\"tts\":false,\"message_snapshots\":[{\"message\":$forwarded}]}"
+    let .MessageCreate(created) = Event.from_dispatch("MESSAGE_CREATE", message) else { assert "the forwarded message" == "a message"; return }
+    assert created.message.message_snapshots[0].message.content == "look"
+}
+
+test "an embed's picture or video can have a null description" {
+    let media = r#"{"url":"a","description":null}"#
+    let embed = std.json.decode<Embed>("{\"thumbnail\":$media,\"image\":$media,\"video\":$media}")?
+    assert embed.image == .Some(EmbedImage { url: "a" }) && embed.thumbnail == embed.image && embed.video == .Some(EmbedVideo { url: "a" })
+}
+
 test "a null in a field Discord must send rejects the whole event" {
     let event = Event.from_dispatch("TYPING_START", r#"{"channel_id":null,"user_id":"3","timestamp":1}"#)
     assert event is .Malformed { .. }
