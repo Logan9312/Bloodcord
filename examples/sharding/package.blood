@@ -1,0 +1,5 @@
+Package {
+    name: "sharding"
+    entry: "sharding.main"
+    deps: [Dep { name: "bloodcord", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+}

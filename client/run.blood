@@ -2,15 +2,15 @@ namespace bloodcord
 
 priv const SIGNAL_CHECK_NS: u64 = 200_000_000
 
-pub layer Live(bot: Bot): Rest, Gateway
+pub layer Live(bot: Bot, gateway: GatewayConfig): Rest, Gateway
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, http.Client, std.tasks.Tasks, std.Log } {
     fn send(request: Request) -> str fails { ApiError } { send_as(bot, request)? }
 
     fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError } {
         if bot.is_stopped() { return }
-        warn_about_intents(bot.config.intents, handled_events)
+        warn_about_intents(gateway.extra_intents, handled_events)
         provide { HttpExchange(bot) } {
-            race { { gateway_listen(bot, intent_bits(bot.config.intents, handled_events), sink)? }, { let _ = try bot.stopped.recv() } }
+            race { { gateway_listen(bot, gateway, intent_bits(gateway.extra_intents, handled_events), sink)? }, { let _ = try bot.stopped.recv() } }
         }
     }
 
@@ -19,10 +19,10 @@ pub layer Live(bot: Bot): Rest, Gateway
 
 priv fn warn_about_intents(intents: Vec<Intent>, handled_events: Vec<str>) needs { std.Log } {
     if handled_events.contains("MESSAGE_CREATE") && !intents.contains(.MessageContent) {
-        std.Log.warn("message_create only gets the text of direct messages and mentions unless Config.intents has .MessageContent")
+        std.Log.warn("message_create only gets the text of direct messages and mentions unless GatewayConfig.extra_intents has .MessageContent")
     }
     if handled_events.contains("THREAD_MEMBERS_UPDATE") && !intents.contains(.GuildMembers) {
-        std.Log.warn("thread_members_update only reports the bot itself unless Config.intents has .GuildMembers")
+        std.Log.warn("thread_members_update only reports the bot itself unless GatewayConfig.extra_intents has .GuildMembers")
     }
 }
 

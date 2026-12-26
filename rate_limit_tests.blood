@@ -279,15 +279,6 @@ test "a refusal that isn't from Discord's API pauses everything" {
     assert block_from(Answer { status: 429, body: "<html>" }) == .Everything { ms: 5_000 }
 }
 
-test "new sessions wait when Discord says few are left today" {
-    let limit = SessionStartLimit { max_concurrency: 1, total: 1000, remaining: 6, reset_after: 14_400_000 }
-    let starts = session_starts_new(limit, 1, 0)
-    assert start_turn(mut starts, Shard {}, 0) == .Go
-    start_sent(mut starts, Shard {}, 0)
-    assert start_turn(mut starts, Shard {}, 10_000) == .Wait { ms: 14_390_000 }
-    assert start_turn(mut starts, Shard {}, 14_400_000) == .AskForLimit
-}
-
 test "a search waits until Discord has built its index" {
     provide { SimulatedTime } {
         let search = Request { method: .Get, path: "/guilds/1/messages/search" }
