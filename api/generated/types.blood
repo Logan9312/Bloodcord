@@ -988,7 +988,7 @@ pub struct EmbedImage {
     @std.Json(omit_empty) pub content_type: str = "",
     @std.Json(omit_empty) pub placeholder: str = "",
     @std.Json(omit_empty) pub placeholder_version: Option<i64> = .None,
-    @std.Json(omit_empty) pub description: str = "",
+    @std.Json(omit_empty) pub description: Option<str> = .None,
     @std.Json(omit_empty) pub flags: Option<Flags<EmbedMediaFlag>> = .None,
     @std.Json(omit_empty) pub is_animated: Option<bool> = .None,
 }
@@ -1008,7 +1008,7 @@ pub struct EmbedVideo {
     @std.Json(omit_empty) pub content_type: str = "",
     @std.Json(omit_empty) pub placeholder: str = "",
     @std.Json(omit_empty) pub placeholder_version: Option<i64> = .None,
-    @std.Json(omit_empty) pub description: str = "",
+    @std.Json(omit_empty) pub description: Option<str> = .None,
     @std.Json(omit_empty) pub flags: Option<Flags<EmbedMediaFlag>> = .None,
     @std.Json(omit_empty) pub is_animated: Option<bool> = .None,
 }
@@ -2217,7 +2217,7 @@ pub struct MinimalContentMessage {
     pub type: MessageType,
     pub content: str,
     pub mentions: Vec<User>,
-    pub mention_roles: Vec<RoleId>,
+    @std.Json(omit_empty) pub mention_roles: Vec<RoleId> = [],
     pub attachments: Vec<Attachment>,
     pub embeds: Vec<Embed>,
     pub timestamp: Timestamp,

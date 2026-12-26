@@ -6,7 +6,7 @@ pub enum Rule {
     EventDecoder, EventEnum, EventFieldType, EventNotAlwaysSent, EventPayload, EventSameAs, ExtraEventFields, FieldType,
     FlagField, FlagSentAsText, FlagTable, FlagsOf, HandWrittenType, IdField, IdOf, LocaleName, MissingEnumValue, MissingField,
     NotAlwaysSent, OneType, PageOf, ReplyThatIsAnError, RetiredCall, SchemaWithoutContent, SentWhenEmpty, SingleComponentField,
-    SkippedCall, SkippedEvent, UndocumentedFlags,
+    SkippedCall, SkippedEvent, UndocumentedFlags, UndocumentedNull,
 }
 
 pub struct Rules { entries: Map<str, str>, used: Set<str>, ignored: str }
