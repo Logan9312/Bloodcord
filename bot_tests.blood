@@ -16,7 +16,7 @@ priv fn answer_with_limits(listener: std.os.Fd, requests: u64) -> Vec<str>
             let tx = std.bytes.Bytes.new()
             http.write_response(mut tx, reply, HTTP_DATE, true, .Full)
             sock.write_all(tx.view_of(), deadline_in(1_000))?
-        } catch { _ => callers.push("connection ended") }
+        } catch { std.sys.IoError { .. } | std.Malformed { .. } => callers.push("connection ended"), err => callers.push("tls error: $err") }
         sock.close_before(deadline_in(1_000))
     }
     callers
@@ -58,14 +58,19 @@ test "stopping one bot leaves the other running" {
         defer first.close()
         let second = bot_without_discord()
         defer second.close()
+        let first_waiting = std.sync.Channel.new<()>(0)
+        defer std.sync.Channel.release(move first_waiting)
+        let second_waiting = std.sync.Channel.new<()>(0)
+        defer std.sync.Channel.release(move second_waiting)
         let second_ended = std.sync.Atomic.new(false)
         scope {
-            let running_first = fork { provide { Live(first, NOWHERE), NoHandlers } { bloodcord.run()? } }
+            let running_first = fork { provide { WarnsOn(first_waiting) } { provide { Live(first, NOWHERE), NoHandlers } { bloodcord.run()? } } }
             let running_second = fork {
-                provide { Live(second, NOWHERE), NoHandlers } { bloodcord.run()? }
+                provide { WarnsOn(second_waiting) } { provide { Live(second, NOWHERE), NoHandlers } { bloodcord.run()? } }
                 second_ended.store(true, .SeqCst)
             }
-            let _ = try std.tasks.sleep(std.time.millis(100))
+            assert (try first_waiting.recv()) is .Ok(_)
+            assert (try second_waiting.recv()) is .Ok(_)
             first.stop()
             assert std.tasks.Task.join(move running_first) is .Ok(_)
             assert !second_ended.load(.SeqCst)

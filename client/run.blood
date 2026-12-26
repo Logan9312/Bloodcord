@@ -10,7 +10,7 @@ pub layer Live(bot: Bot, gateway: GatewayConfig): Rest, Gateway
         if bot.is_stopped() { return }
         warn_about_intents(gateway.extra_intents, handled_events)
         provide { HttpExchange(bot) } {
-            race { { gateway_listen(bot, gateway, intent_bits(gateway.extra_intents, handled_events), sink)? }, { let _ = try bot.stopped.recv() } }
+            race { { gateway_listen(bot, gateway, intent_bits(gateway.extra_intents, handled_events), sink)? }, { while (try bot.stopped.recv()) is .Ok(_) {} } }
         }
     }
 

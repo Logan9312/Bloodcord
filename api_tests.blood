@@ -178,7 +178,7 @@ test "damaged events are reported and never crash the bot" {
                 _ => { let _ = try bytes.insert(at, '9') },
             }
         }
-        let damaged = try { std.bytes.to_str(bytes)?.clone() } catch { _ => return true }
+        let damaged = try { std.bytes.to_str(bytes)?.clone() } catch { std.Malformed { .. } => return true }
         match Event.from_dispatch(name, damaged) {
             .Malformed { json, .. } => json == damaged,
             .ChannelCreate(channel) => std.json.encode(channel).len() > 0,

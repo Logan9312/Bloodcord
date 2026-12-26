@@ -229,10 +229,9 @@ test "a bot registers its commands, then answers one over the gateway" {
             provide { TestBot } {
                 scope {
                     let server = fork { fake_discord_serve(listener, ping_script(), 10_000) }
-                    let registered = try { let _ = get_my_application()?.overwrite_commands(.Global)?; true } catch { _ => false }
+                    try { let _ = get_my_application()?.overwrite_commands(.Global)? } catch { _ => assert false }
                     let _ = try bloodcord.run()
                     let seen = std.tasks.Task.join_ok(move server)
-                    assert registered
                     assert seen.problem == ""
                     assert ["${call.method} ${call.path}" for call in seen.setup] == ["Method.Get /api/v10/applications/@me", "Method.Put /api/v10/applications/2000/commands"]
                     assert seen.setup[1].body == std.json.encode(command_definitions()?)

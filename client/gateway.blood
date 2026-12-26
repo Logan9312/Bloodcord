@@ -206,7 +206,7 @@ priv fn random_below(limit: u64) -> u64 needs { std.sys.Random } {
 }
 
 priv fn resume_address(resume_url: str, gateway_url: str) -> str {
-    let query = try { gateway_url[gateway_url.find("?")?..] } catch { std.NotFound {} => "" }
+    let query = if (try gateway_url.find("?")) is .Ok(at) { gateway_url[at..] } else { "" }
     let slash = if resume_url.ends_with("/") { "" } else { "/" }
     "$resume_url$slash$query"
 }

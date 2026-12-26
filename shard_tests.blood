@@ -49,7 +49,7 @@ test "a shard coming back only forgets its own servers" {
 priv fn serve_shard(listener: std.os.Fd, shards: u64, all_ready: std.sync.Atomic<u64>, last_code: u16) -> FakeDiscordLog
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
     let log = FakeDiscordLog {}
-    try { serve_one_shard(listener, shards, all_ready, last_code, mut log)? } catch { _ => log.problem = "connection failed" }
+    try { serve_one_shard(listener, shards, all_ready, last_code, mut log)? } catch { std.sys.IoError { .. } | std.Malformed { .. } => log.problem = "connection failed", err => log.problem = "tls error: $err" }
     log
 }
 
@@ -71,7 +71,7 @@ priv fn serve_one_shard(listener: std.os.Fd, shards: u64, all_ready: std.sync.At
     }
     send_event(mut ws, 1, "READY", READY)?
     let _ = all_ready.fetch_add(1, .SeqCst)
-    while all_ready.load(.SeqCst) < shards && std.sys.Clock.now() < deadline { let _ = try std.tasks.sleep(std.time.millis(5)) }
+    let _ = wait_for_count(all_ready, shards, deadline)
     if log.openings[0].d.ends_with("[0,$shards]}") { send_close(mut ws, last_code, "finished")? } else { let _ = ws.read(mut rx, 65536, deadline)? }
 }
 
@@ -166,8 +166,7 @@ test "a range runs only its own shards, numbered out of the total" {
                 let one = fork { serve_shard(listener, 2, ready, 4014) }
                 let other = fork { serve_shard(listener, 2, ready, 4014) }
                 let running = fork { let _ = try run_with([]) { _ => Result<(), ApiError>.Ok(()) } }
-                let give_up_at = deadline_in(10_000)
-                while ready.load(.SeqCst) < 2 && std.sys.Clock.now() < give_up_at { let _ = try std.tasks.sleep(std.time.millis(5)) }
+                assert wait_for_count(ready, 2, deadline_in(10_000))
                 bot.stop()
                 std.tasks.Task.join_ok(move running)
                 let logs = [std.tasks.Task.join_ok(move one), std.tasks.Task.join_ok(move other)]
@@ -205,7 +204,7 @@ priv fn answer_one_login_left(listener: std.os.Fd) -> str needs { std.sys.Net, s
         let request = read_request(mut sock)?
         respond(mut sock, 200, r#"{"url":"wss://gateway.discord.gg","shards":5,"session_start_limit":{"total":1000,"remaining":1,"reset_after":60000,"max_concurrency":1}}"#)?
         request.call.path.clone()
-    } catch { _ => "connection failed" }
+    } catch { std.sys.IoError { .. } | std.Malformed { .. } => "connection failed", err => "tls error: $err" }
     sock.close_before(deadline_in(1_000))
     path
 }
