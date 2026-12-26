@@ -135,6 +135,40 @@ test "responding to a message sends everything create_message can" {
     assert kept.contains(r#""message_id":"20""#) && kept.contains(r#""fail_if_not_exists":false"#)
 }
 
+priv layer RecordedCalls(sent: std.sync.Channel<str>): Rest {
+    fn send(request: Request) -> str fails { ApiError } {
+        let _ = sent.try_send("${request.method} ${request.path} ${request.body.clone() ?? ""}")
+        if request.method is .Delete || request.path.ends_with("/callback") { "" } else { hello_message() }
+    }
+}
+
+test "follow-ups and the first reply use Discord's interaction endpoints" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    let interaction = Interaction.from_json_str(r#"{"id":"1","application_id":"2","type":3,"token":"t","data":{"custom_id":"yes","component_type":2}}"#)?
+    let id = MessageId { value: 20 }
+    provide { RecordedCalls(sent) } {
+        interaction.defer_update()?
+        assert interaction.create_followup(.{ content: "Done" })?.id == id
+        assert interaction.get_followup(id)?.id == id
+        let _ = interaction.edit_followup(id, .{ content: .Set("Really done") })?
+        interaction.delete_followup(id)?
+        let _ = interaction.get_reply()?
+        interaction.delete_reply()?
+    }
+    let calls: Vec<str> = []
+    while sent.try_recv() is .Ok(call) { calls.push(call) }
+    assert calls == [
+        r#"Method.Post /interactions/1/t/callback {"type":6}"#,
+        r#"Method.Post /webhooks/2/t?wait=true {"content":"Done"}"#,
+        "Method.Get /webhooks/2/t/messages/20 ",
+        r#"Method.Patch /webhooks/2/t/messages/20 {"content":"Really done"}"#,
+        "Method.Delete /webhooks/2/t/messages/20 ",
+        "Method.Get /webhooks/2/t/messages/@original ",
+        "Method.Delete /webhooks/2/t/messages/@original ",
+    ]
+}
+
 priv layer RecordedReply(sent: std.sync.Channel<str>): Rest {
     fn send(request: Request) -> str fails { ApiError } {
         let _ = sent.try_send("${request.path} ${request.body.clone() ?? ""}")
