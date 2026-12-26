@@ -15,12 +15,12 @@ pub fn countdown(command: bloodcord.SlashCommand<()>) needs { bloodcord.Rest } f
 
 pub fn start(button: bloodcord.ComponentUse) needs { bloodcord.Rest, std.tasks.Tasks } fails { bloodcord.ApiError } {
     button.interaction.defer_update()?
+    button.interaction.delete_reply()?
     let count = button.interaction.create_followup(.{ content: "3" })?
     for left in ["2", "1", "Go!"] {
         let _ = try std.tasks.sleep(std.time.millis(1_000))
         let _ = button.interaction.edit_followup(count.id, .{ content: .Set(left.clone()) })?
     }
-    button.interaction.delete_reply()?
 }
 
 pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest, std.tasks.Tasks } {
