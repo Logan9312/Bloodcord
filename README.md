@@ -320,7 +320,7 @@ The API types are generated from Discord's published API, and a daily check repo
 
 ## Add it to a project
 
-Copy the commit from the [latest release](https://github.com/Logan9312/Bloodcord/releases/latest) into `package.blood`:
+Add Bloodcord to `package.blood`:
 
 ```rust
 Package {
@@ -330,7 +330,7 @@ Package {
     deps: [
         Dep {
             name: "bloodcord"
-            source: .Git { url: "https://github.com/Logan9312/Bloodcord", rev: "FULL_COMMIT_SHA" }
+            source: .Git { url: "https://github.com/Logan9312/Bloodcord", branch: "main" }
             caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
         }
     ]
@@ -343,7 +343,13 @@ Package {
 }
 ```
 
-Then run `blood pkg lock`. Blood gives packages no permissions by default, so `caps` and `grants` list what Bloodcord and Blood's `http` package need.
+Then run `blood pkg lock`. It saves the exact commit in `package.lock`, so your bot stays on that version until you update it:
+
+```sh
+blood pkg update bloodcord
+```
+
+Blood gives packages no permissions by default, so `caps` and `grants` list what Bloodcord and Blood's `http` package need.
 
 ## Try the examples
 
