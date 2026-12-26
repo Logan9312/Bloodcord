@@ -1,0 +1,47 @@
+namespace echo
+
+@derive(bloodcord.Options)
+pub struct Echo { channel: bloodcord.Channel }
+
+pub const ECHO: bloodcord.Command<Echo> = bloodcord.Command {
+    name: "echo",
+    description: "Joins a voice channel and repeats what it hears",
+    options: Echo.options(channel: .{ description: "Which channel", channel_types: [.GuildVoice] }),
+}
+
+pub fn repeat(guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId) needs { bloodcord.voice.Voice } fails { bloodcord.voice.VoiceError } {
+    let call = bloodcord.voice.join(guild_id, channel_id)?
+    defer call.leave()
+    for _ in 0..500 {
+        let packet = call.receive()?
+        call.send(packet.opus)?
+    }
+}
+
+pub fn echo(command: bloodcord.SlashCommand<Echo>) needs { bloodcord.Rest, bloodcord.voice.Voice } fails { bloodcord.ApiError } {
+    let .Some(guild_id) = command.interaction.guild_id else { return }
+    command.reply("Say something!")?
+    if (try repeat(guild_id, command.options.channel.id)) is .Err(why) {
+        let _ = command.interaction.create_followup(.{ content: "The call ended: $why" })?
+    }
+}
+
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.voice.Voice } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.route(ECHO, echo)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot, .{}) } {
+            provide { bloodcord.voice.Live, MyBot } {
+                let app = bloodcord.get_my_application()?
+                let _ = app.overwrite_commands(.Global)?
+                bloodcord.run()?
+            }
+        }
+    }
+}

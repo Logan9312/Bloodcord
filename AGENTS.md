@@ -1,6 +1,6 @@
 # Bloodcord
 
-- `api/` mirrors Discord, `client/` connects to it, `kit/` holds the opinionated helpers. Names and fields in `api/` stay the same as Discord's.
+- `api/` mirrors Discord, `client/` connects to it, `kit/` holds the opinionated helpers and `voice/` handles calls. Names and fields in `api/` stay the same as Discord's.
 - Never edit `api/generated/`. Change the files in `tools/` and run `blood run` there. `tools/` is its own workspace, so it still runs when the generated code is broken.
 - Don't make assumptions Discord doesn't make. Defaults are Discord's defaults, limits are the ones Discord documents, and an event that doesn't match its type is rejected whole, not repaired. Another library doing it differently is not a reason to change.
 - The generator stops on anything it doesn't understand. Handle it or add a reasoned override; don't make it skip silently.
@@ -10,5 +10,6 @@
 - New features get a short example in `examples/`.
 - Prefer deleting code to adding options. Almost no comments, no planning documents.
 - Never retry a request whose outcome is unknown.
+- `voice/fetch-official-data.sh` downloads the official MLS test files that `blood test` reads. They have no licence, so don't commit them.
 - Leave the namespace out of definitions: `pub fn run`, not `pub fn bloodcord.run`.
 - Before committing: `tools/check-names.sh`, `blood run -- --check` in `tools/`, `blood check`, `blood test`. Discord's docs are sometimes wrong, so try new API types against a real server.

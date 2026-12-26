@@ -1,0 +1,128 @@
+namespace bloodcord.voice
+
+priv const LARGEST_PACKET: u64 = 2_048
+priv const DISCOVERY_TRIES: u64 = 5
+priv const DISCOVERY_WAIT_MS: u64 = 1_000
+priv const CANCEL_CHECK_MS: u64 = 100
+priv const KEEP_ALIVE_MS: u64 = 5_000
+priv const SILENT_FRAMES: u64 = 5
+priv const SAMPLES_PER_MS: u64 = 48
+
+priv struct Media { dave: Dave, speakers: Map<u32, u64> }
+
+priv fn wait_for_packets(socket: std.os.Fd, mut poller: std.sys.Poller, ms: u64) -> Vec<Vec<u8>> needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    let ready: Vec<std.sys.PollEvent> = []
+    let packets: Vec<Vec<u8>> = []
+    if std.sys.Poll.wait(mut poller, mut ready, .Some(ms * 1_000_000))? == 0 { return packets }
+    loop {
+        let packet = std.bytes.Bytes.new()
+        if (try std.sys.Net.recv_upto(socket, mut packet, LARGEST_PACKET)).is_err() { return packets }
+        packets.push(packet.view_of().to_vec())
+        if packets.len() == 64 { return packets }
+    }
+}
+
+priv fn watch_socket(socket: std.os.Fd) -> std.sys.Poller needs { std.sys.Poll } fails { std.sys.IoError } {
+    let poller = std.sys.Poll.open()?
+    std.sys.Poll.register_fd(mut poller, socket.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+    poller
+}
+
+priv fn open_udp(ip: str, port: u16) -> std.os.Fd needs { std.sys.Net } fails { SocketEnd } {
+    let address = try { std.sys.SocketAddr.parse_ip(ip, port)? } catch { _ => fail .Dropped { why: "Discord sent an address that isn't one: $ip" } }
+    let socket = try { std.sys.dial_udp(address)? } catch { err => fail .Dropped { why: "couldn't open a UDP socket: $err" } }
+    if (try std.sys.Net.set_nonblocking(socket, true)).is_err() {
+        std.sys.Net.close_quiet(move socket)
+        fail .Dropped { why: "couldn't use the UDP socket" }
+    }
+    socket
+}
+
+priv fn discover(socket: std.os.Fd, ssrc: u32) -> PublicAddress needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { SocketEnd } {
+    let poller = try { watch_socket(socket)? } catch { err => fail .Dropped { why: "couldn't watch the UDP socket: $err" } }
+    defer { let _ = try std.sys.Poll.close(mut poller) }
+    for _ in 0..DISCOVERY_TRIES {
+        let _ = try std.sys.Net.send(socket, discovery_request(ssrc))
+        let until = now_ms() + DISCOVERY_WAIT_MS
+        while now_ms() < until {
+            let packets = try { wait_for_packets(socket, mut poller, until - std.num.min(now_ms(), until))? } catch { std.sys.IoError { .. } => break }
+            for packet in packets { if discovery_answer(packet, ssrc) is .Some(found) { return found.clone() } }
+        }
+        if std.tasks.scope_cancelled() { break }
+    }
+    fail .Dropped { why: "the voice server didn't answer over UDP" }
+}
+
+priv fn hear_packet(mut media: Media, transport: TransportKey, packet: [u8], now: u64) -> Option<VoicePacket> {
+    let .Some(received) = open_packet(transport, packet) else { return .None }
+    let .Some(user) = media.speakers.lookup(received.ssrc) else { return .None }
+    let opus = try { dave_decrypt(mut media.dave, user, received.payload, now)? } catch { MlsError { .. } => .None }
+    if opus is .Some(heard) { .Some(VoicePacket { user_id: bloodcord.UserId { value: user }, opus: heard.clone() }) } else { .None }
+}
+
+priv fn keep_packet(incoming: std.sync.Channel<VoicePacket>, move packet: VoicePacket) {
+    if incoming.try_send(move packet) is .Err(refused) {
+        match move refused {
+            .Full { item } => {
+                let _ = incoming.try_recv()
+                let _ = incoming.try_send(move item)
+            },
+            .Closed { .. } => (),
+        }
+    }
+}
+
+priv fn hear(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket: std.os.Fd, transport: TransportKey)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
+    let poller = try { watch_socket(socket)? } catch { err => { std.Log.warn("can't receive voice: $err"); return } }
+    defer { let _ = try std.sys.Poll.close(mut poller) }
+    while !std.tasks.scope_cancelled() {
+        let packets = try { wait_for_packets(socket, mut poller, CANCEL_CHECK_MS)? } catch { err => { std.Log.warn("stopped receiving voice: $err"); return } }
+        for packet in packets {
+            let now = now_ms()
+            let heard = std.sync.Shared.with_mutex(media) { mut media => hear_packet(mut media, transport, packet, now) }
+            if heard is .Some(voice) { keep_packet(line.incoming, voice.clone()) }
+        }
+    }
+}
+
+priv fn next_frame(outgoing: std.sync.Channel<Vec<u8>>, silent_frames_left: u64) -> std.Result<Vec<u8>, std.sync.RecvTimeoutError> {
+    outgoing.recv_timeout(if silent_frames_left > 0 { 0 } else { KEEP_ALIVE_MS * 1_000_000 })
+}
+
+priv fn speak(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket: std.os.Fd, move sender: PacketSender)
+    needs { std.sys.Net, std.sys.Clock, std.tasks.Tasks } fails { VoiceError } {
+    let silent_frames_left: u64 = 0
+    let next_at: u64 = 0
+    loop {
+        let was_silent = silent_frames_left == 0
+        let frame: Vec<u8> = match next_frame(line.outgoing, silent_frames_left) {
+            .Ok(opus) => {
+                silent_frames_left = SILENT_FRAMES
+                opus.clone()
+            },
+            .Err(why) => {
+                if std.tasks.scope_cancelled() { return }
+                if was_silent {
+                    if why is .Closed { return }
+                    let _ = try std.sys.Net.send(socket, [0, 0, 0, 0, 0, 0, 0, 0])
+                    continue
+                }
+                silent_frames_left -= 1
+                SILENCE.to_vec()
+            },
+        }
+        let samples = opus_samples(frame) ?? 960
+        if was_silent { next_at = std.sys.Clock.now() }
+        let sealed = try { std.sync.Shared.with_mutex(media) { mut media => dave_encrypt(mut media.dave, frame)? } } catch {
+            MlsError { why } => fail .Encryption { detail: why },
+        }
+        if sealed is .Some(payload) {
+            let .Some(packet) = next_packet(mut sender, payload, samples) else { fail .Encryption { detail: "every packet number has been used" } }
+            let _ = try std.sys.Net.send(socket, packet)
+        }
+        next_at += samples.to_u64() * 1_000_000 / SAMPLES_PER_MS
+        let now = std.sys.Clock.now()
+        if next_at > now && (try std.tasks.sleep(std.time.nanos(next_at - now))).is_err() { return }
+    }
+}

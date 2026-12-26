@@ -1,0 +1,106 @@
+namespace bloodcord.voice
+
+@derive(Eq, Ord, Hash, std.Show)
+priv struct VoiceServer { token: str, endpoint: str }
+
+@derive(Copy, Eq, Ord, Hash, std.Show)
+priv enum Stage { Leaving, Joining, Connected, Moving }
+
+@derive(Eq, Ord, Hash, std.Show)
+priv struct Route { stage: Stage, channel: u64, session: Option<str> = .None, server: Option<VoiceServer> = .None }
+
+@derive(Eq, Ord, Hash, std.Show)
+priv enum RouteNews {
+    InChannel { channel: u64, session: str },
+    OutOfChannel,
+    Server(VoiceServer),
+    NoServer,
+}
+
+@derive(Copy, Eq, Ord, Hash, std.Show)
+priv enum RouteStep { Wait, Join, Connect, Stop, Removed }
+
+priv fn route_begin(mut route: Route, in_channel: bool) {
+    route.stage = if in_channel { .Leaving } else { .Joining }
+    route.session = .None
+    route.server = .None
+}
+
+priv fn route_connect(mut route: Route) -> RouteStep {
+    if route.session is .None || route.server is .None { return .Wait }
+    route.stage = .Connected
+    .Connect
+}
+
+priv fn route_news(mut route: Route, news: RouteNews) -> RouteStep {
+    match route.stage {
+        .Leaving => match news {
+            .OutOfChannel => {
+                route.stage = .Joining
+                .Join
+            },
+            .InChannel { channel, .. } => {
+                route.channel = channel
+                .Wait
+            },
+            .Server(_) | .NoServer => .Wait,
+        },
+        .Joining => match news {
+            .OutOfChannel => {
+                route.session = .None
+                route.server = .None
+                .Wait
+            },
+            .InChannel { channel, session } => {
+                route.channel = channel
+                route.session = .Some(session.clone())
+                route_connect(mut route)
+            },
+            .Server(server) => {
+                route.server = .Some(server.clone())
+                route_connect(mut route)
+            },
+            .NoServer => {
+                route.server = .None
+                .Wait
+            },
+        },
+        .Connected | .Moving => match news {
+            .OutOfChannel => .Removed,
+            .InChannel { channel, session } => {
+                route.channel = channel
+                route.session = .Some(session.clone())
+                .Wait
+            },
+            .Server(server) => {
+                if route.stage is .Connected && route.server == .Some(server.clone()) { return .Wait }
+                route.server = .Some(server.clone())
+                route_connect(mut route)
+            },
+            .NoServer => {
+                route.stage = .Moving
+                .Stop
+            },
+        },
+    }
+}
+
+@derive(Copy, Eq, std.Show)
+priv enum AfterClose { Resume, Rejoin, AwaitServer, End }
+
+priv fn after_close(code: u16) -> AfterClose {
+    match code {
+        4006 | 4009 => .Rejoin,
+        4014 | 4022 => .AwaitServer,
+        4001 | 4002 | 4003 | 4004 | 4005 | 4011 | 4012 | 4016 | 4017 | 4020 | 4021 => .End,
+        _ => .Resume,
+    }
+}
+
+priv const LONG_ENOUGH_MS: u64 = 60_000
+priv const MAX_FAILURES: u64 = 6
+
+priv fn retry_wait_ms(failures: u64) -> Option<u64> {
+    if failures > MAX_FAILURES { return .None }
+    .Some(if failures <= 1 { 0 } else { 1_000 << (failures - 2) })
+}

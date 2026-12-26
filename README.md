@@ -75,8 +75,10 @@ More examples, each a complete bot in one `main.blood`:
 - [`components`](examples/components/main.blood): buttons, a menu and a modal
 - [`followups`](examples/followups/main.blood): a second message after the reply
 - [`context_menus`](examples/context_menus/main.blood): commands in the right-click menu of users and messages
+- [`echo`](examples/echo/main.blood): joining a voice channel, hearing people and talking
 - [`embeds`](examples/embeds/main.blood): a reply with an embed and a file
 - [`events`](examples/events/main.blood): reacting to events, setting the bot's status and stopping cleanly
+- [`play`](examples/play/main.blood): playing a sound file in a voice channel
 - [`replies`](examples/replies/main.blood): replying to a message
 - [`permissions`](examples/permissions/main.blood): checking what someone may do, using the cache
 - [`several_bots`](examples/several_bots/main.blood): two bots with the same commands in one program
@@ -242,6 +244,38 @@ bloodcord.Cached(.{ members: true, voice: true })
 
 - `voice` keeps who is in which voice channel, for `Cache.voice_state` and `Cache.voice_states`.
 
+## Voice
+
+Add `bloodcord.voice.Live` inside `bloodcord.Live` to let the bot join voice channels:
+
+```rust
+provide { bloodcord.Live(bot, .{}) } {
+    provide { bloodcord.voice.Live, MyBot } {
+        bloodcord.run()?
+    }
+}
+```
+
+Handlers that ask for `bloodcord.voice.Voice` can then join, talk and listen:
+
+```rust
+let song = bloodcord.voice.opus_frames(std.sys.Fs.read("song.opus")?)
+let call = bloodcord.voice.join(guild_id, channel_id)?
+defer call.leave()
+for frame in song { call.send(frame)? }
+```
+
+Audio is [Opus](https://opus-codec.org) in both directions, 48 kHz stereo. `opus_frames` reads mono and stereo `.opus` files, and gives an empty list for anything else. To make one from another sound file, use `ffmpeg -i song.mp3 -c:a libopus song.opus`.
+
+- `send` waits until there is room for the next frame, so you can send a whole song in a loop. While nobody else is in the channel it keeps time but sends nothing.
+- `receive` waits for the next packet and says who it is from. One task can receive while another sends.
+- Discord doesn't answer when a bot can't join, because the channel is full or the bot isn't allowed in, so `join` keeps waiting. To give up after a while, `race` it against a sleep.
+- When the call ends for good, such as when someone disconnects the bot, `send` and `receive` fail with a `VoiceError` that says why.
+
+Bloodcord reconnects by itself and follows the bot when it is moved to another channel or voice server. Calls are end-to-end encrypted with [DAVE](https://daveprotocol.com), as Discord requires. This encryption hasn't had a security audit, and neither has the cryptography in Blood that it uses.
+
+[`play`](examples/play/main.blood) and [`echo`](examples/echo/main.blood) are complete bots that do this.
+
 ## Sharding
 
 Discord makes bots in more than 2,500 servers split their servers over several connections, called shards. Bloodcord opens as many as Discord recommends, all in one process, so your code stays the same. Every shard shares the same rate limits, handlers and cache, and a status you set appears on all of them.
@@ -279,11 +313,10 @@ Working:
 - Sharding, in one process or several
 - Rate limits. Requests wait their turn instead of failing. If the wait would be longer than two minutes, the call fails with `RateLimited`, which says how long to wait. Change that with `longest_rate_limit_wait_ms` in `Config`
 - An optional cache of servers, channels, threads and roles, and of members and voice if you want them. It also works out what the bot or a member may do
+- Voice calls, with end-to-end encryption
 - Handling events at the same time, so a slow handler doesn't hold up the others
 
 The API types are generated from Discord's published API, and a daily check reports when Discord changes it.
-
-Voice audio isn't supported yet.
 
 ## Add it to a project
 
@@ -334,6 +367,7 @@ Each example replaces every global command the application already has, so use a
 
 ```sh
 blood check
+voice/fetch-official-data.sh
 blood test
 cd tools && blood run
 ```

@@ -1,0 +1,232 @@
+namespace bloodcord.voice
+
+pub struct JoinOptions { pub self_mute: bool = false, pub self_deaf: bool = false }
+
+@derive(Eq, std.Show)
+pub struct VoicePacket { pub user_id: bloodcord.UserId, pub opus: Vec<u8> }
+
+@derive(Eq, std.Show)
+pub enum VoiceError {
+    Disconnected { code: u16, reason: str },
+    Unreachable { detail: str },
+    Encryption { detail: str },
+}
+
+priv const FRAMES_QUEUED: u64 = 5
+priv const PACKETS_KEPT: u64 = 500
+
+priv struct Line {
+    desk: std.sync.Shared<std.sync.Mutex<Desk>>,
+    id: u64,
+    guild_id: bloodcord.GuildId,
+    channel_id: bloodcord.ChannelId,
+    options: JoinOptions,
+    outgoing: std.sync.Channel<Vec<u8>>,
+    incoming: std.sync.Channel<VoicePacket>,
+    joined: std.sync.Channel<()>,
+    left: std.sync.Atomic<bool>,
+    ended: std.sync.Mutex<Option<VoiceError>>,
+}
+
+pub struct Call { priv line: std.sync.Shared<Line> }
+
+pub shareable service Voice {
+    fn join(guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId, options: JoinOptions) -> Call fails { VoiceError };
+}
+
+pub fn join(guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId, options: JoinOptions = .{}) -> Call needs { Voice } fails { VoiceError } {
+    Voice.join(guild_id, channel_id, options)?
+}
+
+priv fn new_line(desk: std.sync.Shared<std.sync.Mutex<Desk>>, guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId, options: JoinOptions) -> std.sync.Shared<Line> {
+    let id = std.sync.Shared.with_mutex(desk) { mut desk => desk.lines_opened += 1; desk.lines_opened }
+    std.sync.Shared.new<Line>(Line {
+        desk: std.sync.Shared.share(desk),
+        id, guild_id, channel_id,
+        options: options.clone(),
+        outgoing: std.sync.Channel.new<Vec<u8>>(FRAMES_QUEUED),
+        incoming: std.sync.Channel.new<VoicePacket>(PACKETS_KEPT),
+        joined: std.sync.Channel.new<()>(1),
+        left: std.sync.Atomic.new(false),
+        ended: std.sync.Mutex.new<Option<VoiceError>>(.None),
+    })
+}
+
+priv fn drop_line(move line: std.sync.Shared<Line>) {
+    std.sync.Shared.release_with(move line) { move last =>
+        let Line { desk, outgoing, incoming, joined, ended, .. } = move last
+        std.sync.Shared.release_mutex(move desk)
+        std.sync.Channel.release(move outgoing)
+        std.sync.Channel.release(move incoming)
+        std.sync.Channel.release(move joined)
+        let _ = std.sync.Mutex.into_inner(move ended)
+    }
+}
+
+priv fn end_line(line: Line, why: VoiceError) {
+    std.sync.Mutex.with(line.ended) { mut ended => if ended is .None { ended = .Some(why.clone()) } }
+    std.sync.Channel.close(line.outgoing)
+    std.sync.Channel.close(line.incoming)
+    std.sync.Channel.close(line.joined)
+}
+
+priv fn why_ended(line: Line) -> VoiceError {
+    let known: Option<VoiceError> = std.sync.Mutex.with(line.ended) { mut ended => ended.clone() }
+    known ?? .Unreachable { detail: "stopped waiting" }
+}
+
+priv fn hang_up(line: Line) {
+    line.left.store(true, .Release)
+    std.sync.Channel.close(line.outgoing)
+}
+
+pub fn Call.send(call: Call, opus: [u8]) fails { VoiceError } {
+    let sent = std.sync.Shared.with(call.line) { line => line.outgoing.send(opus.to_vec()).is_ok() }
+    if !sent { fail std.sync.Shared.with(call.line) { line => why_ended(line) } }
+}
+
+pub fn Call.receive(call: Call) -> VoicePacket fails { VoiceError } {
+    let packet = std.sync.Shared.with(call.line) { line => (try line.incoming.recv()).ok() }
+    let .Some(received) = packet else { fail std.sync.Shared.with(call.line) { line => why_ended(line) } }
+    received
+}
+
+pub fn Call.leave(move call: Call) {
+    let Call { line } = move call
+    std.sync.Shared.with(line) { on => hang_up(on) }
+    drop_line(move line)
+}
+
+priv struct GuildVoice { line: u64 = 0, in_channel: bool = false, news: Vec<RouteNews> = [] }
+
+priv struct Desk { me: Option<bloodcord.UserId> = .None, lines_opened: u64 = 0, guilds: Map<bloodcord.GuildId, GuildVoice> }
+
+priv fn desk_guild(mut desk: Desk, guild_id: bloodcord.GuildId, change: |mut GuildVoice| -> () from { change }) {
+    let guild = desk.guilds.lookup(guild_id) ?? GuildVoice {}
+    change(mut guild)
+    let _ = desk.guilds.put(guild_id, guild)
+}
+
+priv fn desk_news(mut desk: Desk, guild_id: bloodcord.GuildId, news: RouteNews) {
+    desk_guild(mut desk, guild_id) { mut guild =>
+        if news is .InChannel { .. } { guild.in_channel = true }
+        if news is .OutOfChannel { guild.in_channel = false }
+        if guild.line != 0 { guild.news.push(news.clone()) }
+    }
+}
+
+priv fn desk_event(mut desk: Desk, event: bloodcord.Event) {
+    match event {
+        .Ready(ready) => {
+            desk.me = .Some(ready.user.id)
+            for guild_id in desk.guilds.keys() { desk_guild(mut desk, guild_id) { mut guild => guild.in_channel = false } }
+        },
+        .VoiceStateUpdate(state) => {
+            let .Some(guild_id) = state.guild_id else { return }
+            if desk.me != .Some(state.user_id) { return }
+            let news: RouteNews = if state.channel_id is .Some(channel) {
+                .InChannel { channel: channel.value, session: state.session_id.clone() }
+            } else { .OutOfChannel }
+            desk_news(mut desk, guild_id, news)
+        },
+        .VoiceServerUpdate(update) => {
+            let news: RouteNews = if update.endpoint is .Some(endpoint) {
+                .Server(VoiceServer { token: update.token.clone(), endpoint: endpoint.clone() })
+            } else { .NoServer }
+            desk_news(mut desk, update.guild_id, news)
+        },
+        _ => (),
+    }
+}
+
+pub layer Live: Voice, bloodcord.Gateway
+    needs {
+        bloodcord.Gateway, bloodcord.Rest, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots,
+        http.HostLookup, std.tasks.Tasks, std.Log
+    } {
+    let desk: std.sync.Shared<std.sync.Mutex<Desk>> = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
+    let opened: std.sync.Channel<std.sync.Shared<Line>> = std.sync.Channel.new<std.sync.Shared<Line>>(0)
+    defer close_opened(move opened)
+
+    fn join(guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId, options: JoinOptions) -> Call fails { VoiceError } {
+        let line = new_line(desk, guild_id, channel_id, options)
+        if opened.send(std.sync.Shared.share(line)) is .Err(refused) {
+            match move refused { .Full { item } | .Closed { item } => drop_line(move item) }
+            drop_line(move line)
+            fail .Unreachable { detail: "the bot has stopped" }
+        }
+        let joined = std.sync.Shared.with(line) { on => (try on.joined.recv()).is_ok() }
+        if !joined {
+            let why = std.sync.Shared.with(line) { on => hang_up(on); why_ended(on) }
+            drop_line(move line)
+            fail why
+        }
+        Call { line: move line }
+    }
+
+    fn listen(handled_events: Vec<str>, sink: std.sync.Channel<bloodcord.Event>) fails { bloodcord.GatewayError } {
+        let wanted = handled_events.clone()
+        for event in ["VOICE_STATE_UPDATE", "VOICE_SERVER_UPDATE"] { if !wanted.contains(event) { wanted.push(event.clone()) } }
+        let incoming = std.sync.Channel.new<bloodcord.Event>(0)
+        defer std.sync.Channel.release(move incoming)
+        scope {
+            let listening = fork {
+                defer std.sync.Channel.close(incoming)
+                bloodcord.Gateway.listen(wanted, incoming)?
+            }
+            let calls = fork { run_calls(opened) }
+            loop {
+                let event = try { incoming.recv()? } catch { std.sync.ChannelClosed { .. } => break }
+                std.sync.Shared.with_mutex(desk) { mut desk => desk_event(mut desk, event) }
+                let _ = sink.try_send(move event)
+            }
+            std.tasks.Task.cancel(move calls)
+            match std.tasks.Task.join(move listening) {
+                .Ok(_) => (),
+                .Err(err) => fail err,
+            }
+        }
+    }
+
+    fn send_command(command: bloodcord.GatewayCommand) { bloodcord.Gateway.send_command(command) }
+}
+
+priv fn close_opened(move opened: std.sync.Channel<std.sync.Shared<Line>>) {
+    std.sync.Channel.close_drain(move opened) { move line => end_opened(move line) }
+}
+
+priv fn end_opened(move line: std.sync.Shared<Line>) {
+    std.sync.Shared.with(line) { on => end_line(on, .Unreachable { detail: "the bot has stopped" }) }
+    drop_line(move line)
+}
+
+priv bundle CallNeeds = {
+    bloodcord.Gateway, bloodcord.Rest, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots,
+    http.HostLookup, std.tasks.Tasks, std.Log
+}
+
+priv fn run_calls(opened: std.sync.Channel<std.sync.Shared<Line>>) needs { CallNeeds } {
+    let waiting = std.sync.Channel.new<std.sync.Shared<Line>>(0)
+    defer close_opened(move waiting)
+    let unfinished = std.sync.Atomic.new(0u64)
+    scope {
+        let workers = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+        loop {
+            let line = try { opened.recv()? } catch { std.sync.ChannelClosed { .. } => break }
+            let every_worker_is_busy = unfinished.fetch_add(1, .AcqRel) >= workers.len()
+            if waiting.try_send(move line) is .Err(refused) { match move refused { .Full { item } | .Closed { item } => end_opened(move item) } }
+            if every_worker_is_busy {
+                workers.push_linear(fork {
+                    loop {
+                        let next = try { waiting.recv()? } catch { std.sync.ChannelClosed { .. } => break }
+                        std.sync.Shared.with(next) { on => run_call(on) }
+                        drop_line(move next)
+                        let _ = unfinished.fetch_sub(1, .AcqRel)
+                    }
+                })
+            }
+        }
+        std.sync.Channel.close(waiting)
+        for worker in move workers { std.tasks.Task.cancel(move worker) }
+    }
+}

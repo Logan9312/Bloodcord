@@ -1,0 +1,5 @@
+Package {
+    name: "play"
+    entry: "play.main"
+    deps: [Dep { name: "bloodcord", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+}

@@ -1,9 +1,8 @@
 Workspace {
     toolchain: "0.0.24"
-    members: [".", "examples/ping", "examples/options", "examples/subcommands", "examples/autocomplete", "examples/components", "examples/context_menus", "examples/embeds", "examples/events", "examples/followups", "examples/http_interactions", "examples/oauth2", "examples/permissions", "examples/replies", "examples/resuming", "examples/several_bots", "examples/sharding", "examples/voice"]
+    members: [".", "examples/ping", "examples/options", "examples/subcommands", "examples/autocomplete", "examples/components", "examples/context_menus", "examples/echo", "examples/embeds", "examples/events", "examples/followups", "examples/http_interactions", "examples/oauth2", "examples/permissions", "examples/play", "examples/replies", "examples/resuming", "examples/several_bots", "examples/sharding", "examples/voice"]
     grants: [
         Grant { via: ["http", "schedule"], caps: [.Clock] }
-        Grant { via: ["http", "tls"], caps: [.Fs] }
         Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
     ]
 }

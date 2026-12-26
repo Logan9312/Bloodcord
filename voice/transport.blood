@@ -1,0 +1,172 @@
+namespace bloodcord.voice
+
+priv const RTP_HEADER_LEN: u64 = 12
+priv const OPUS_PAYLOAD: u8 = 0x78
+priv const COUNTER_LEN: u64 = 4
+priv const DISCOVERY_LEN: u64 = 74
+
+@derive(Copy, Eq, std.Show)
+priv enum TransportMode { AesGcm, XChaCha }
+
+priv const TRANSPORT_MODES: [(str, TransportMode); 2] = [
+    ("aead_aes256_gcm_rtpsize", .AesGcm),
+    ("aead_xchacha20_poly1305_rtpsize", .XChaCha),
+]
+
+priv struct TransportKey { mode: TransportMode, key: [u8; 32] }
+
+priv struct PacketSender { transport: TransportKey, ssrc: u32, sequence: u16 = 0, timestamp: u32 = 0, packets_sent: u64 = 0 }
+
+priv struct ReceivedPacket { ssrc: u32, payload: Vec<u8> }
+
+@derive(Eq, std.Show)
+priv struct PublicAddress { ip: str, port: u16 }
+
+priv fn choose_mode(offered: Vec<str>) -> Option<(str, TransportMode)> {
+    for (name, mode) in TRANSPORT_MODES { if offered.contains(name) { return .Some((name.clone(), mode)) } }
+    .None
+}
+
+priv fn transport_key(mode: TransportMode, secret: Vec<u8>) -> Option<TransportKey> {
+    if secret.len() != 32 { return .None }
+    let key: [u8; 32] = [0; 32]
+    for i in 0..32 { key[i] = secret[i] }
+    .Some(TransportKey { mode, key })
+}
+
+priv fn u32_le_at(bytes: [u8], at: u64) -> u32 {
+    let value: u32 = 0
+    for i in 0..4 { value |= bytes[at + i].to_u32() << (8 * i.to_u32()) }
+    value
+}
+
+priv fn put_u32_le(mut out: [u8], at: u64, value: u32) {
+    for i in 0..4 { out[at + i] = ((value >> (8 * i.to_u32())) & 0xff).to_u8() }
+}
+
+priv const CHACHA_CONSTANTS: [u8; 16] = [101, 120, 112, 97, 110, 100, 32, 51, 50, 45, 98, 121, 116, 101, 32, 107]
+
+priv fn hchacha20(key: [u8; 32], input: [u8]) -> [u8; 32] requires input.len() == 16 {
+    let nonce: [u8; 12] = [0; 12]
+    for i in 0..12 { nonce[i] = input[4 + i] }
+    let block: [u8; 64] = [0; 64]
+    std.crypto.chacha20_block(key, u32_le_at(input, 0), nonce, mut block[..])
+    let out: [u8; 32] = [0; 32]
+    for word in 0..4 {
+        let at: u64 = word * 4
+        put_u32_le(mut out[..], at, u32_le_at(block[..], at).wrapping_sub(u32_le_at(CHACHA_CONSTANTS[..], at)))
+        put_u32_le(mut out[..], 16 + at, u32_le_at(block[..], 48 + at).wrapping_sub(u32_le_at(input, at)))
+    }
+    out
+}
+
+priv fn xchacha_parts(key: [u8; 32], nonce: [u8; 24]) -> ([u8; 32], [u8; 12]) {
+    let short: [u8; 12] = [0; 12]
+    for i in 0..8 { short[4 + i] = nonce[16 + i] }
+    (hchacha20(key, nonce[..16]), short)
+}
+
+priv fn nonce_from(counter: [u8]) -> [u8; 24] requires counter.len() == 4 {
+    let nonce: [u8; 24] = [0; 24]
+    for i in 0..4 { nonce[i] = counter[i] }
+    nonce
+}
+
+priv fn transport_seal(transport: TransportKey, counter: [u8], header: [u8], plain: [u8]) -> Option<Vec<u8>> {
+    let nonce = nonce_from(counter)
+    let out = std.bytes.Bytes.new()
+    let sealed = match transport.mode {
+        .AesGcm => (try std.crypto.aes_gcm_seal(transport.key[..], nonce[..12], header, plain, mut out)).is_ok(),
+        .XChaCha => {
+            let (key, short) = xchacha_parts(transport.key, nonce)
+            (try std.crypto.chacha20_poly1305_seal(key, short, header, plain, mut out)).is_ok()
+        },
+    }
+    if sealed { .Some(out.view_of().to_vec()) } else { .None }
+}
+
+priv fn transport_open(transport: TransportKey, counter: [u8], header: [u8], sealed: [u8]) -> Option<Vec<u8>> {
+    let nonce = nonce_from(counter)
+    let out = std.bytes.Bytes.new()
+    let opened = match transport.mode {
+        .AesGcm => (try std.crypto.aes_gcm_open(transport.key[..], nonce[..12], header, sealed, mut out)).is_ok(),
+        .XChaCha => {
+            let (key, short) = xchacha_parts(transport.key, nonce)
+            (try std.crypto.chacha20_poly1305_open(key, short, header, sealed, mut out)).is_ok()
+        },
+    }
+    if opened { .Some(out.view_of().to_vec()) } else { .None }
+}
+
+priv fn next_packet(mut sender: PacketSender, payload: [u8], samples: u32) -> Option<Vec<u8>> {
+    if sender.packets_sent > std.u32.MAX.to_u64() { return .None }
+    let packet: Vec<u8> = [0x80, OPUS_PAYLOAD]
+    packet.push_u16_be(sender.sequence)
+    packet.push_u32_be(sender.timestamp)
+    packet.push_u32_be(sender.ssrc)
+    let counter: Vec<u8> = []
+    counter.push_u32_be(sender.packets_sent.to_u32())
+    let .Some(sealed) = transport_seal(sender.transport, counter, packet, payload) else { return .None }
+    sender.sequence = sender.sequence.wrapping_add(1)
+    sender.timestamp = sender.timestamp.wrapping_add(samples)
+    sender.packets_sent += 1
+    packet.push_bytes(sealed)
+    packet.push_bytes(counter)
+    .Some(packet)
+}
+
+priv fn open_packet(transport: TransportKey, packet: [u8]) -> Option<ReceivedPacket> {
+    if packet.len() < RTP_HEADER_LEN || packet[0] >> 6 != 2 || packet[1] & 0x7f != OPUS_PAYLOAD { return .None }
+    let has_padding = packet[0] & 0x20 != 0
+    let has_extension = packet[0] & 0x10 != 0
+    let extension_at = RTP_HEADER_LEN + 4 * (packet[0] & 0x0f).to_u64()
+    let header_len = extension_at + (if has_extension { 4u64 } else { 0u64 })
+    if packet.len() < header_len + TAG_LEN + COUNTER_LEN { return .None }
+    let counter_at = packet.len() - COUNTER_LEN
+    let .Some(plain) = transport_open(transport, packet[counter_at..], packet[..header_len], packet[header_len..counter_at]) else { return .None }
+    let start = if has_extension { 4 * ((packet[extension_at + 2].to_u64() << 8) | packet[extension_at + 3].to_u64()) } else { 0 }
+    let padding: u64 = if has_padding && !plain.is_empty() { plain[plain.len() - 1].to_u64() } else { 0 }
+    if start + padding > plain.len() { return .None }
+    let ssrc = std.bytes.Reader.new(packet[8..12])
+    .Some(ReceivedPacket { ssrc: ssrc.u32_be() ?? 0, payload: plain.view_of()[start..plain.len() - padding].to_vec() })
+}
+
+priv fn opus_samples(frame: [u8]) -> Option<u32> {
+    if frame.is_empty() { return .None }
+    let config = frame[0] >> 3
+    let per_part: u32 = if config < 12 {
+        match config & 3 { 0 => 480, 1 => 960, 2 => 1920, _ => 2880 }
+    } else if config < 16 {
+        if config & 1 == 0 { 480 } else { 960 }
+    } else {
+        match config & 3 { 0 => 120, 1 => 240, 2 => 480, _ => 960 }
+    }
+    let parts: u32 = match frame[0] & 3 {
+        0 => 1,
+        1 | 2 => 2,
+        _ => if frame.len() < 2 { return .None } else { (frame[1] & 0x3f).to_u32() },
+    }
+    let samples = per_part * parts
+    if samples == 0 || samples > 5760 { .None } else { .Some(samples) }
+}
+
+priv fn discovery_request(ssrc: u32) -> Vec<u8> {
+    let out: Vec<u8> = []
+    out.push_u16_be(1)
+    out.push_u16_be(70)
+    out.push_u32_be(ssrc)
+    for _ in 0..66 { out.push_byte(0) }
+    out
+}
+
+priv fn discovery_answer(packet: [u8], ssrc: u32) -> Option<PublicAddress> {
+    if packet.len() != DISCOVERY_LEN { return .None }
+    let from = std.bytes.Reader.new(packet)
+    if from.u16_be() != .Some(2) || from.u16_be() != .Some(70) || from.u32_be() != .Some(ssrc) { return .None }
+    let ip = packet[8..72]
+    let len: u64 = 0
+    while len < ip.len() && ip[len] != 0 { len += 1 }
+    let text = try { std.bytes.to_str(ip[..len])? } catch { std.Malformed { .. } => return .None }
+    if len == 0 { return .None }
+    .Some(PublicAddress { ip: text.clone(), port: (packet[72].to_u16() << 8) | packet[73].to_u16() })
+}

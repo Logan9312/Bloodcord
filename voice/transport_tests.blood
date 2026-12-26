@@ -1,0 +1,88 @@
+namespace bloodcord.voice
+
+@derive(Eq, std.Show)
+priv struct Missing {}
+
+priv fn from_hex(text: str) -> Vec<u8> { std.enc.hex_decode_vec(text) ?? [] }
+
+priv fn counting_key(first: u8) -> [u8; 32] {
+    let key: [u8; 32] = [0; 32]
+    for i in 0..32 { key[i] = first + i.to_u8() }
+    key
+}
+
+test "hchacha20 matches the example in its specification" {
+    let key = hchacha20(counting_key(0), from_hex("000000090000004a0000000031415927"))
+    assert key[..].to_vec() == from_hex("82413b4227b27bfed30e42508a877d73a0f9e4d58a74a853c12ec41326d3ecdc")
+}
+
+test "xchacha20-poly1305 matches the example in its specification" {
+    let nonce: [u8; 24] = [0; 24]
+    for i in 0..24 { nonce[i] = 0x40 + i.to_u8() }
+    let (key, short) = xchacha_parts(counting_key(0x80), nonce)
+    let out = std.bytes.Bytes.new()
+    std.crypto.chacha20_poly1305_seal(key, short, from_hex("50515253c0c1c2c3c4c5c6c7"), b"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.", mut out)?
+    let sealed = out.view_of()
+    assert sealed[sealed.len - 16..].to_vec() == from_hex("c0875924c1c7987947deafd8780acf49")
+}
+
+test "a packet is only opened with its own key and only when nothing changed" {
+    for mode in [TransportMode.AesGcm, .XChaCha] {
+        let transport = TransportKey { mode, key: counting_key(7) }
+        let sender = PacketSender { transport: transport.clone(), ssrc: 99, sequence: 65535, timestamp: std.u32.MAX }
+        let first = next_packet(mut sender, b"audio", 960) ?? fail Missing {}
+        let second = next_packet(mut sender, b"audio", 960) ?? fail Missing {}
+        let opened = open_packet(transport, first) ?? fail Missing {}
+        assert opened.ssrc == 99
+        assert opened.payload == b"audio".to_vec()
+        assert second.view_of()[2..8].to_vec() == [0, 0, 0, 0, 3, 191]
+        assert first.view_of()[12..17].to_vec() != second.view_of()[12..17].to_vec()
+        assert open_packet(TransportKey { mode, key: counting_key(8) }, first) is .None
+        for i in 0..first.len() {
+            let changed = first.clone()
+            changed[i] ^= 1
+            assert open_packet(transport, changed) is .None
+            assert open_packet(transport, first.view_of()[..i]) is .None
+        }
+    }
+}
+
+test "an extension, extra sources and padding are removed from the audio" {
+    let transport = TransportKey { mode: .AesGcm, key: counting_key(7) }
+    let header: Vec<u8> = [0x80 | 0x20 | 0x10 | 1, OPUS_PAYLOAD, 0, 1, 0, 0, 0, 2, 0, 0, 0, 99, 1, 2, 3, 4, 0xbe, 0xde, 0, 1]
+    let counter: Vec<u8> = [0, 0, 0, 5]
+    let packet = header.clone()
+    packet.push_bytes(transport_seal(transport, counter, header, [9, 9, 9, 9, 1, 2, 3, 0, 2]) ?? fail Missing {})
+    packet.push_bytes(counter)
+    let opened = open_packet(transport, packet) ?? fail Missing {}
+    assert opened.payload == [1, 2, 3]
+}
+
+test "no packet is sent once the counter would repeat" {
+    let sender = PacketSender { transport: TransportKey { mode: .AesGcm, key: counting_key(7) }, ssrc: 99, packets_sent: std.u32.MAX.to_u64() }
+    assert next_packet(mut sender, b"audio", 960) is .Some(_)
+    assert next_packet(mut sender, b"audio", 960) is .None
+}
+
+test "the length of an opus frame is read from its first bytes" {
+    assert opus_samples([0xf8, 0xff, 0xfe]) == .Some(960)
+    assert opus_samples([0xfc]) == .Some(960)
+    assert opus_samples([0xf9, 1]) == .Some(1920)
+    assert opus_samples([0x18, 1]) == .Some(2880)
+    assert opus_samples([0xe3, 3]) == .Some(360)
+    assert opus_samples([0xfb, 0]) is .None
+    assert opus_samples([0xfb, 63]) is .None
+    assert opus_samples([0xfb]) is .None
+    assert opus_samples([]) is .None
+}
+
+test "only Discord's answer to our own question gives the public address" {
+    let answer: Vec<u8> = [0, 2, 0, 70, 0, 0, 0, 99]
+    answer.push_bytes(b"203.0.113.7")
+    while answer.len() < 72 { answer.push_byte(0) }
+    answer.push_u16_be(50_000)
+    assert discovery_answer(answer, 99) == .Some(PublicAddress { ip: "203.0.113.7", port: 50_000 })
+    assert discovery_answer(answer, 98) is .None
+    assert discovery_answer(discovery_request(99), 99) is .None
+    assert discovery_request(99).len() == DISCOVERY_LEN
+}

@@ -1,0 +1,46 @@
+namespace play
+
+@derive(bloodcord.Options)
+pub struct Play { channel: bloodcord.Channel }
+
+pub const PLAY: bloodcord.Command<Play> = bloodcord.Command {
+    name: "play",
+    description: "Plays song.opus in a voice channel",
+    options: Play.options(channel: .{ description: "Which channel", channel_types: [.GuildVoice] }),
+}
+
+pub fn play_song(file: [u8], guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId) needs { bloodcord.voice.Voice } fails { bloodcord.voice.VoiceError } {
+    let call = bloodcord.voice.join(guild_id, channel_id)?
+    defer call.leave()
+    for frame in bloodcord.voice.opus_frames(file) { call.send(frame)? }
+}
+
+pub fn play(command: bloodcord.SlashCommand<Play>) needs { bloodcord.Rest, bloodcord.voice.Voice, std.sys.Fs } fails { bloodcord.ApiError } {
+    let .Some(guild_id) = command.interaction.guild_id else { return }
+    let song: Option<Vec<u8>> = try std.sys.Fs.read("song.opus")
+    let .Some(file) = song else { return command.reply("There is no song.opus")? }
+    command.reply("Playing song.opus")?
+    if (try play_song(file, guild_id, command.options.channel.id)) is .Err(why) {
+        let _ = command.interaction.create_followup(.{ content: "The song stopped: $why" })?
+    }
+}
+
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest, bloodcord.voice.Voice, std.sys.Fs } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.route(PLAY, play)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot, .{}) } {
+            provide { bloodcord.voice.Live, MyBot } {
+                let app = bloodcord.get_my_application()?
+                let _ = app.overwrite_commands(.Global)?
+                bloodcord.run()?
+            }
+        }
+    }
+}

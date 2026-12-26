@@ -1,0 +1,118 @@
+namespace bloodcord.voice
+
+priv const SILENCE: [u8; 3] = [0xf8, 0xff, 0xfe]
+priv const FRAME_MARKER: [u8; 2] = [0xfa, 0xfa]
+priv const SHORT_TAG_LEN: u64 = 8
+priv const FRAMES_REMEMBERED: u64 = 512
+
+priv struct KeyRatchet { generation: u32, secret: Vec<u8> }
+
+priv struct FrameSender { ratchet: KeyRatchet, next_nonce: u64 }
+
+priv struct FrameReceiver { ratchet: KeyRatchet, previous: Option<KeyRatchet>, highest_nonce: u64, seen: Vec<u64> }
+
+priv struct SealedFrame { nonce: u32, sealed: Vec<u8>, tag: Vec<u8> }
+
+priv fn ratchet_at(ratchet: KeyRatchet, generation: u32) -> KeyRatchet {
+    let at = ratchet.clone()
+    while at.generation < generation {
+        at.secret = derive_tree_secret(at.secret, "secret", at.generation, HASH_LEN)
+        at.generation += 1
+    }
+    at
+}
+
+priv fn frame_key(ratchet: KeyRatchet) -> Vec<u8> { derive_tree_secret(ratchet.secret, "key", ratchet.generation, KEY_LEN) }
+
+priv fn seal_frame(key: [u8], nonce: u32, bytes: [u8]) -> Vec<u8> fails { MlsError } {
+    let full_nonce: Vec<u8> = [0, 0, 0, 0, 0, 0, 0, 0]
+    full_nonce.push_u32_le(nonce)
+    seal(SealingKey { key: key.to_vec(), nonce: full_nonce }, bytes)?
+}
+
+priv fn open_frame(key: [u8], frame: SealedFrame) -> Option<Vec<u8>> fails { MlsError } {
+    let plain = seal_frame(key, frame.nonce, frame.sealed)?
+    plain.truncate(frame.sealed.len())
+    let again = seal_frame(key, frame.nonce, plain)?
+    if std.crypto.ct_eq(again.view_of()[plain.len()..plain.len() + SHORT_TAG_LEN], frame.tag) { .Some(plain) } else { .None }
+}
+
+priv fn write_leb128(mut out: Vec<u8>, value: u32) {
+    let left = value
+    while left >= 0x80 {
+        out.push_byte((left & 0x7f).to_u8() | 0x80)
+        left >>= 7
+    }
+    out.push_byte(left.to_u8())
+}
+
+priv fn read_leb128(bytes: [u8]) -> Option<(u32, u64)> {
+    let value: u64 = 0
+    for i in 0..std.num.min(bytes.len(), 5) {
+        value |= (bytes[i] & 0x7f).to_u64() << (i * 7)
+        if bytes[i] < 0x80 { return if value <= std.u32.MAX { .Some((value.to_u32(), i + 1)) } else { .None } }
+    }
+    .None
+}
+
+priv fn encrypt_frame(mut sender: FrameSender, opus: [u8]) -> Vec<u8> fails { MlsError } {
+    if sender.next_nonce > std.u32.MAX { fail MlsError { why: "one key can't encrypt any more audio" } }
+    let nonce = sender.next_nonce.to_u32()
+    sender.next_nonce += 1
+    if nonce >> 24 != sender.ratchet.generation { sender.ratchet = ratchet_at(sender.ratchet, nonce >> 24) }
+    let out = seal_frame(frame_key(sender.ratchet), nonce, opus)?
+    out.truncate(opus.len() + SHORT_TAG_LEN)
+    write_leb128(mut out, nonce)
+    out.push_byte((out.len() - opus.len() + 3).to_u8())
+    out.push_bytes(FRAME_MARKER)
+    out
+}
+
+priv fn parse_frame(frame: [u8]) -> Option<SealedFrame> {
+    let length = frame.len()
+    if length < SHORT_TAG_LEN + 4 || frame[length - 2..].to_vec() != FRAME_MARKER.to_vec() { return .None }
+    let footer = frame[length - 3].to_u64()
+    if footer < SHORT_TAG_LEN + 4 || footer > length { return .None }
+    let audio_end = length - footer
+    let tag_end = audio_end + SHORT_TAG_LEN
+    let .Some((nonce, nonce_length)) = read_leb128(frame[tag_end..length - 3]) else { return .None }
+    if tag_end + nonce_length != length - 3 { return .None }
+    .Some(SealedFrame { nonce, sealed: frame[..audio_end].to_vec(), tag: frame[audio_end..tag_end].to_vec() })
+}
+
+priv fn was_seen(receiver: FrameReceiver, nonce: u64) -> bool {
+    receiver.seen[nonce % FRAMES_REMEMBERED] == nonce + 1 || nonce + FRAMES_REMEMBERED <= receiver.highest_nonce
+}
+
+priv fn decrypt_frame(mut receiver: FrameReceiver, frame: SealedFrame) -> Option<Vec<u8>> fails { MlsError } {
+    let nonce = frame.nonce.to_u64()
+    if was_seen(receiver, nonce) { return .None }
+    let generation = frame.nonce >> 24
+    let ratchet: KeyRatchet = if generation >= receiver.ratchet.generation {
+        ratchet_at(receiver.ratchet, generation)
+    } else {
+        let .Some(previous) = receiver.previous.clone() else { return .None }
+        if previous.generation != generation { return .None }
+        previous.clone()
+    }
+    let .Some(opus) = open_frame(frame_key(ratchet), frame)? else { return .None }
+    if generation > receiver.ratchet.generation {
+        receiver.previous = if receiver.ratchet.generation + 1 == generation { .Some(receiver.ratchet.clone()) } else { .None }
+        receiver.ratchet = ratchet
+    }
+    receiver.seen[nonce % FRAMES_REMEMBERED] = nonce + 1
+    receiver.highest_nonce = std.num.max(receiver.highest_nonce, nonce)
+    .Some(opus)
+}
+
+priv fn sender_ratchet(group: Group, user: u64) -> KeyRatchet {
+    let context: Vec<u8> = []
+    context.push_u64_le(user)
+    KeyRatchet { generation: 0, secret: export_secret(group, "Discord Secure Frames v0", context, KEY_LEN) }
+}
+
+priv fn frame_sender(group: Group, user: u64) -> FrameSender { FrameSender { ratchet: sender_ratchet(group, user), next_nonce: 0 } }
+
+priv fn frame_receiver(group: Group, user: u64) -> FrameReceiver {
+    FrameReceiver { ratchet: sender_ratchet(group, user), previous: .None, highest_nonce: 0, seen: Vec.filled<u64>(FRAMES_REMEMBERED, 0) }
+}

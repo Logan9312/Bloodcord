@@ -1,0 +1,77 @@
+namespace bloodcord.voice
+
+@derive(Eq, std.Show)
+priv struct MlsError { why: str }
+
+priv const MLS_VERSION: u16 = 1
+priv const CIPHER_SUITE: u16 = 2
+
+priv fn cut_short() -> MlsError { MlsError { why: "the message is cut short" } }
+
+priv fn read_u8(mut from: std.bytes.Reader) -> u8 fails { MlsError } {
+    let .Some(x) = from.u8() else { fail cut_short() }
+    x
+}
+
+priv fn read_u16(mut from: std.bytes.Reader) -> u16 fails { MlsError } {
+    let .Some(x) = from.u16_be() else { fail cut_short() }
+    x
+}
+
+priv fn read_u32(mut from: std.bytes.Reader) -> u32 fails { MlsError } {
+    let .Some(x) = from.u32_be() else { fail cut_short() }
+    x
+}
+
+priv fn read_u64(mut from: std.bytes.Reader) -> u64 fails { MlsError } {
+    let .Some(x) = from.u64_be() else { fail cut_short() }
+    x
+}
+
+priv fn read_length(mut from: std.bytes.Reader) -> u64 fails { MlsError } {
+    let first = read_u8(mut from)?.to_u64()
+    let extra_bytes: u64 = match first >> 6 { 0 => 0, 1 => 1, 2 => 3, _ => fail MlsError { why: "a length has an invalid prefix" } }
+    let length = first & 63
+    for _ in 0..extra_bytes { length = (length << 8) | read_u8(mut from)?.to_u64() }
+    let shortest: u64 = if length < 64 { 0 } else if length < 16_384 { 1 } else { 3 }
+    if shortest != extra_bytes { fail MlsError { why: "a length isn't written in its shortest form" } }
+    length
+}
+
+priv fn read_bytes(mut from: std.bytes.Reader) -> Vec<u8> fails { MlsError } {
+    let length = read_length(mut from)?
+    let .Some(bytes) = from.take(length) else { fail cut_short() }
+    bytes.to_vec()
+}
+
+priv fn read_end(from: std.bytes.Reader) fails { MlsError } {
+    if from.remaining() != 0 { fail MlsError { why: "the message has extra bytes" } }
+}
+
+priv fn read_flag(mut from: std.bytes.Reader) -> bool fails { MlsError } {
+    match read_u8(mut from)? {
+        0 => false,
+        1 => true,
+        _ => fail MlsError { why: "an optional value is neither present nor absent" },
+    }
+}
+
+priv fn read_mls_header(mut from: std.bytes.Reader, format: u16) fails { MlsError } {
+    if read_u16(mut from)? != MLS_VERSION { fail MlsError { why: "the MLS version isn't 1.0" } }
+    if read_u16(mut from)? != format { fail MlsError { why: "an unexpected kind of MLS message" } }
+}
+
+priv fn write_length(mut out: Vec<u8>, length: u64) requires length < 0x4000_0000 {
+    if length < 64 {
+        out.push_byte(length.to_u8())
+    } else if length < 16_384 {
+        out.push_u16_be(length.to_u16() | 0x4000)
+    } else {
+        out.push_u32_be(length.to_u32() | 0x8000_0000)
+    }
+}
+
+priv fn write_bytes(mut out: Vec<u8>, bytes: [u8]) {
+    write_length(mut out, bytes.len())
+    out.push_bytes(bytes)
+}

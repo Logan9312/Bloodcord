@@ -1,0 +1,176 @@
+namespace bloodcord.voice
+
+priv const HASH_LEN: u64 = 32
+priv const KEY_LEN: u64 = 16
+priv const NONCE_LEN: u64 = 12
+priv const TAG_LEN: u64 = 16
+
+priv struct KeyPair { private: [u8; 32], public: Vec<u8> }
+
+priv struct Ciphertext { kem_output: Vec<u8>, ciphertext: Vec<u8> }
+
+priv fn random_bytes(count: u64) -> Vec<u8> needs { std.sys.Random } fails { MlsError } {
+    try { std.sys.Random.bytes(count)? } catch { _ => fail MlsError { why: "the system has no randomness" } }
+}
+
+priv fn array_32(bytes: [u8]) -> [u8; 32] requires bytes.len() == 32 {
+    let out: [u8; 32] = [0u8; 32]
+    for i in 0..32 { out[i] = bytes[i] }
+    out
+}
+
+priv fn hash(bytes: [u8]) -> Vec<u8> { std.crypto.sha256(bytes).to_vec() }
+
+priv fn mac(key: [u8], message: [u8]) -> Vec<u8> {
+    let hmac = std.crypto.HmacSha256.new(key)
+    hmac.update(message)
+    hmac.finish().to_vec()
+}
+
+priv fn extract(salt: [u8], secret: [u8]) -> Vec<u8> { std.crypto.hkdf_sha256_extract(salt, secret).to_vec() }
+
+priv fn expand(secret: [u8], info: [u8], length: u64) -> Vec<u8> requires length <= 255 * 32 {
+    try { std.crypto.hkdf_sha256_expand(secret, info, length)? } catch { std.crypto.HkdfError.OutputTooLong => [] }
+}
+
+priv fn mls_label(label: str, content: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    write_bytes(mut out, "MLS 1.0 $label")
+    write_bytes(mut out, content)
+    out
+}
+
+priv fn hash_with_label(label: str, value: [u8]) -> Vec<u8> {
+    let input: Vec<u8> = []
+    write_bytes(mut input, label)
+    write_bytes(mut input, value)
+    hash(input)
+}
+
+priv fn expand_with_label(secret: [u8], label: str, context: [u8], length: u64) -> Vec<u8> requires length <= 255 * 32 {
+    let info: Vec<u8> = []
+    info.push_u16_be(length.to_u16())
+    info.push_bytes(mls_label(label, context))
+    expand(secret, info, length)
+}
+
+priv fn derive_secret(secret: [u8], label: str) -> Vec<u8> { expand_with_label(secret, label, [], HASH_LEN) }
+
+priv fn derive_tree_secret(secret: [u8], label: str, generation: u32, length: u64) -> Vec<u8> requires length <= 255 * 32 {
+    let context: Vec<u8> = []
+    context.push_u32_be(generation)
+    expand_with_label(secret, label, context, length)
+}
+
+priv fn key_pair_from(private: [u8; 32]) -> KeyPair {
+    let public: [u8; 65] = [0u8; 65]
+    tls.p256_public_into(private, mut public)
+    KeyPair { private, public: public.to_vec() }
+}
+
+priv fn sign_with_label(signer: KeyPair, label: str, content: [u8]) -> Vec<u8> {
+    tls.ecdsa_p256_sign(signer.private, std.crypto.sha256(mls_label(label, content)))
+}
+
+priv fn check_signature(public: [u8], label: str, content: [u8], signature: [u8]) fails { MlsError } {
+    try { tls.ecdsa_verify(.P256, public, std.crypto.sha256(mls_label(label, content)), signature)? } catch {
+        tls.BadSignature {} => fail MlsError { why: "a signature is wrong" },
+    }
+}
+
+priv fn check_public_key(public: [u8]) fails { MlsError } {
+    if !tls.ec_point_valid(.P256, public) { fail MlsError { why: "a public key isn't a P-256 point" } }
+}
+
+priv const KEM_SUITE: [u8; 5] = b"KEM\x00\x10"
+priv const HPKE_SUITE: [u8; 10] = b"HPKE\x00\x10\x00\x01\x00\x01"
+
+priv fn labeled_extract(suite: [u8], salt: [u8], label: str, secret: [u8]) -> Vec<u8> {
+    let input: Vec<u8> = b"HPKE-v1"
+    input.push_bytes(suite)
+    input.push_str(label)
+    input.push_bytes(secret)
+    extract(salt, input)
+}
+
+priv fn labeled_expand(suite: [u8], secret: [u8], label: str, info: [u8], length: u64) -> Vec<u8> requires length <= 255 * 32 {
+    let input: Vec<u8> = []
+    input.push_u16_be(length.to_u16())
+    input.push_bytes(b"HPKE-v1")
+    input.push_bytes(suite)
+    input.push_str(label)
+    input.push_bytes(info)
+    expand(secret, input, length)
+}
+
+priv fn derive_key_pair(secret: [u8]) -> KeyPair fails { MlsError } {
+    let seed = labeled_extract(KEM_SUITE, [], "dkp_prk", secret)
+    for counter in 0u64..256 {
+        let candidate = array_32(labeled_expand(KEM_SUITE, seed, "candidate", [counter.to_u8()], 32))
+        if tls.p256_scalar_valid(candidate) { return key_pair_from(candidate) }
+    }
+    fail MlsError { why: "a secret gives no valid key" }
+}
+
+priv fn random_key_pair() -> KeyPair needs { std.sys.Random } fails { MlsError } { derive_key_pair(random_bytes(32)?)? }
+
+priv fn shared_secret(private: [u8; 32], peer: [u8], kem_output: [u8], receiver: [u8]) -> Vec<u8> fails { MlsError } {
+    check_public_key(peer)?
+    let secret = try { tls.p256_shared(private, peer)? } catch {
+        tls.BadKeyShare { .. } => fail MlsError { why: "a public key can't be used" },
+    }
+    let seed = labeled_extract(KEM_SUITE, [], "eae_prk", secret.expose())
+    tls.Secret32.wipe(move secret)
+    let context = kem_output.to_vec()
+    context.push_bytes(receiver)
+    labeled_expand(KEM_SUITE, seed, "shared_secret", context, 32)
+}
+
+priv struct SealingKey { key: Vec<u8>, nonce: Vec<u8> }
+
+priv fn hpke_key(shared: [u8], info: [u8]) -> SealingKey {
+    let context: Vec<u8> = [0]
+    context.push_bytes(labeled_extract(HPKE_SUITE, [], "psk_id_hash", []))
+    context.push_bytes(labeled_extract(HPKE_SUITE, [], "info_hash", info))
+    let secret = labeled_extract(HPKE_SUITE, shared, "secret", [])
+    SealingKey {
+        key: labeled_expand(HPKE_SUITE, secret, "key", context, KEY_LEN),
+        nonce: labeled_expand(HPKE_SUITE, secret, "base_nonce", context, NONCE_LEN),
+    }
+}
+
+priv fn seal(with: SealingKey, plain: [u8]) -> Vec<u8> fails { MlsError } {
+    let out = std.bytes.Bytes.with_capacity(plain.len() + TAG_LEN)
+    try { std.crypto.aes_gcm_seal(with.key, with.nonce, [], plain, mut out)? } catch {
+        _ => fail MlsError { why: "a message couldn't be encrypted" },
+    }
+    out.into_vec()
+}
+
+priv fn open(with: SealingKey, sealed: [u8]) -> Vec<u8> fails { MlsError } {
+    let out = std.bytes.Bytes.with_capacity(sealed.len())
+    try { std.crypto.aes_gcm_open(with.key, with.nonce, [], sealed, mut out)? } catch {
+        _ => fail MlsError { why: "a message couldn't be decrypted" },
+    }
+    out.into_vec()
+}
+
+priv fn encrypt_with_label(public: [u8], label: str, context: [u8], plain: [u8]) -> Ciphertext needs { std.sys.Random } fails { MlsError } {
+    let once = random_key_pair()?
+    let shared = shared_secret(once.private, public, once.public, public)?
+    Ciphertext { kem_output: once.public.clone(), ciphertext: seal(hpke_key(shared, mls_label(label, context)), plain)? }
+}
+
+priv fn decrypt_with_label(receiver: KeyPair, label: str, context: [u8], message: Ciphertext) -> Vec<u8> fails { MlsError } {
+    let shared = shared_secret(receiver.private, message.kem_output, message.kem_output, receiver.public)?
+    open(hpke_key(shared, mls_label(label, context)), message.ciphertext)?
+}
+
+priv fn read_ciphertext(mut from: std.bytes.Reader) -> Ciphertext fails { MlsError } {
+    Ciphertext { kem_output: read_bytes(mut from)?, ciphertext: read_bytes(mut from)? }
+}
+
+priv fn write_ciphertext(mut out: Vec<u8>, message: Ciphertext) {
+    write_bytes(mut out, message.kem_output)
+    write_bytes(mut out, message.ciphertext)
+}
