@@ -1,0 +1,61 @@
+namespace bloodcord.voice
+
+priv const PAGE_HEADER_LEN: u64 = 27
+priv const PAGE_CONTINUES: u8 = 1
+priv const PAGE_BEGINS_STREAM: u8 = 2
+
+priv struct OggPage { flags: u8, stream: Vec<u8>, sizes: Vec<u8>, body: Vec<u8> }
+
+priv fn next_page(mut from: std.bytes.Reader) -> Option<OggPage> {
+    let .Some(header) = from.take(PAGE_HEADER_LEN) else { return .None }
+    if header[..4] != b"OggS" || header[4] != 0 { return .None }
+    let flags = header[5]
+    let stream = header[14..18].to_vec()
+    let .Some(sizes) = from.take(header[26].to_u64()) else { return .None }
+    let length: u64 = 0
+    for size in sizes { length += size.to_u64() }
+    let kept_sizes = sizes.to_vec()
+    let .Some(body) = from.take(length) else { return .None }
+    .Some(OggPage { flags, stream, sizes: kept_sizes, body: body.to_vec() })
+}
+
+priv fn is_playable_header(packet: [u8]) -> bool {
+    packet.len() >= 19 && packet[..8] == b"OpusHead" && packet[8] < 16 && packet[18] == 0
+}
+
+/// The frames of an Ogg Opus file (`.opus`), ready for `Call.send`. Empty when the file is damaged, isn't Opus or has more than two channels.
+pub fn opus_frames(file: [u8]) -> Vec<Vec<u8>> {
+    let from = std.bytes.Reader.new(file)
+    let frames: Vec<Vec<u8>> = []
+    let stream: Vec<u8> = []
+    let packets_seen: u64 = 0
+    let packet: Vec<u8> = []
+    let is_unfinished = false
+    while from.remaining() > 0 {
+        let .Some(page) = next_page(mut from) else { return [] }
+        if (page.flags & PAGE_CONTINUES != 0) != is_unfinished { return [] }
+        if page.flags & PAGE_BEGINS_STREAM != 0 {
+            if is_unfinished || packets_seen == 1 { return [] }
+            stream = page.stream.clone()
+            packets_seen = 0
+        } else if page.stream != stream { return [] }
+        let at: u64 = 0
+        for size in page.sizes {
+            packet.push_bytes(page.body.view_of()[at..at + size.to_u64()])
+            at += size.to_u64()
+            is_unfinished = size == 255
+            if is_unfinished { continue }
+            match packets_seen {
+                0 => if !is_playable_header(packet) { return [] },
+                1 => if !packet.view_of().starts_with(b"OpusTags") { return [] },
+                _ => {
+                    if opus_samples(packet) is .None { return [] }
+                    frames.push(packet.clone())
+                },
+            }
+            packets_seen += 1
+            packet = []
+        }
+    }
+    if is_unfinished { [] } else { frames }
+}

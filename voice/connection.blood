@@ -1,0 +1,357 @@
+namespace bloodcord.voice
+
+priv const TICK_MS: u64 = 50
+priv const REPLY_TIMEOUT_MS: u64 = 20_000
+priv const SEND_TIMEOUT_MS: u64 = 10_000
+priv const RESUME_TRIES: u64 = 3
+
+priv enum SocketEnd {
+    Dropped { why: str },
+    Closed { code: u16, reason: str },
+    Finished(SessionEnd),
+}
+
+priv struct Talk {
+    server: VoiceServer,
+    session: str,
+    guild: str,
+    me: bloodcord.UserId,
+    seq: i64 = -1,
+    beat_every_ms: u64 = 0,
+    beat_at: u64 = 0,
+    beat_acked: bool = true,
+}
+
+priv struct Opened { socket: std.os.Fd, transport: TransportKey, ssrc: u32 }
+
+priv struct Session { media: std.sync.Shared<std.sync.Mutex<Media>>, spoken: std.sync.Channel<Option<VoiceError>> }
+
+priv bundle SocketNeeds = { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log }
+
+priv fn socket_error(err: http.WsConnError) -> SocketEnd { .Dropped { why: "$err" } }
+
+priv fn send_json<T: std.Json>(mut conn: http.WsConn, op: u64, move body: T) needs { SocketNeeds } fails { SocketEnd } {
+    try { conn.send_text(std.json.encode(OutgoingText<T> { op, d: move body }), http.read_deadline(std.sys.Clock.now(), SEND_TIMEOUT_MS))? } catch {
+        err => fail socket_error(err),
+    }
+}
+
+priv fn send_bytes(mut conn: http.WsConn, op: u64, payload: [u8]) needs { SocketNeeds } fails { SocketEnd } {
+    try { conn.send_binary(with_opcode(op, payload), http.read_deadline(std.sys.Clock.now(), SEND_TIMEOUT_MS))? } catch {
+        err => fail socket_error(err),
+    }
+}
+
+priv fn beat_if_due(mut conn: http.WsConn, mut talk: Talk) needs { SocketNeeds } fails { SocketEnd } {
+    let now = now_ms()
+    if talk.beat_every_ms == 0 || now < talk.beat_at { return }
+    if !talk.beat_acked { fail .Dropped { why: "the voice server stopped answering" } }
+    send_json(mut conn, OP_HEARTBEAT, HeartbeatBody { t: now, seq_ack: talk.seq })?
+    talk.beat_acked = false
+    talk.beat_at = now + talk.beat_every_ms
+}
+
+priv fn receive_message(mut conn: http.WsConn, mut talk: Talk, wait_ms: u64) -> Option<VoiceMessage> needs { SocketNeeds } fails { SocketEnd } {
+    let until = http.read_deadline(std.sys.Clock.now(), wait_ms)
+    loop {
+        beat_if_due(mut conn, mut talk)?
+        let event = try { conn.next_event(until)? } catch {
+            http.WsConnError.Transport(http.FetchError.Timeout {}) => return .None,
+            err => fail socket_error(err),
+        }
+        let message = match move event {
+            .Some(.Message(.Text(text))) => try { text_message(text)? } catch {
+                std.json.Bad { .. } => fail .Dropped { why: "the voice server sent invalid JSON" },
+            },
+            .Some(.Message(.Binary(bytes))) => try { binary_message(bytes)? } catch {
+                MlsError { why } => fail .Dropped { why },
+            },
+            .Some(.Closed(.Clean(.Status { code, reason }))) => fail .Closed { code, reason },
+            .Some(.Closed(_)) | .None => fail .Dropped { why: "closed without a reason" },
+            .Some(_) => continue,
+        }
+        if message.seq is .Some(seq) { talk.seq = seq }
+        if message.op == OP_HEARTBEAT_ACK {
+            talk.beat_acked = true
+            continue
+        }
+        return .Some(message)
+    }
+}
+
+priv fn body<T: std.Json>(message: VoiceMessage) -> T fails { SocketEnd } {
+    try { std.json.decode<T>(message.json)? } catch {
+        std.json.Bad { at, expected, .. } => fail .Dropped { why: "voice message ${message.op}: expected $expected at byte $at" },
+    }
+}
+
+priv fn send_replies(mut conn: http.WsConn, replies: Vec<DaveReply>) needs { SocketNeeds } fails { SocketEnd } {
+    for reply in replies {
+        match reply {
+            .KeyPackage(bytes) => send_bytes(mut conn, OP_KEY_PACKAGE, bytes)?,
+            .Commit(bytes) => send_bytes(mut conn, OP_COMMIT_WELCOME, bytes)?,
+            .Ready { transition_id } => send_json(mut conn, OP_TRANSITION_READY, TransitionBody { transition_id })?,
+            .Invalid { transition_id } => send_json(mut conn, OP_INVALID_COMMIT_WELCOME, TransitionBody { transition_id })?,
+        }
+    }
+}
+
+priv fn update_media(mut media: Media, message: VoiceMessage, now: u64) -> Vec<DaveReply> needs { std.sys.Random, std.Log } fails { SocketEnd, MlsError } {
+    match message.op {
+        OP_SPEAKING => {
+            let speaker = body<SpeakerBody>(message)?
+            let _ = media.speakers.put(speaker.ssrc, speaker.user_id.value)
+            []
+        },
+        OP_CLIENTS_CONNECT => {
+            for user in body<ClientsConnectBody>(message)?.user_ids { media.dave.users.insert(user.value) }
+            []
+        },
+        OP_CLIENT_DISCONNECT => {
+            let gone = body<ClientDisconnectBody>(message)?.user_id.value
+            let _ = media.dave.users.remove(gone)
+            for ssrc in media.speakers.keys() { if media.speakers.lookup(ssrc) == .Some(gone) { let _ = media.speakers.remove(ssrc) } }
+            []
+        },
+        OP_PREPARE_TRANSITION => {
+            let next = body<PrepareTransitionBody>(message)?
+            dave_prepare_transition(mut media.dave, next.transition_id, next.protocol_version, now)
+        },
+        OP_EXECUTE_TRANSITION => {
+            dave_execute(mut media.dave, body<TransitionBody>(message)?.transition_id, now)
+            []
+        },
+        OP_PREPARE_EPOCH => {
+            let next = body<PrepareEpochBody>(message)?
+            dave_prepare_epoch(mut media.dave, next.epoch, next.protocol_version)?
+        },
+        OP_EXTERNAL_SENDER => {
+            dave_external_sender(mut media.dave, message.binary)?
+            []
+        },
+        OP_PROPOSALS => dave_proposals(mut media.dave, message.binary)?,
+        OP_ANNOUNCE_COMMIT => {
+            let (transition_id, commit) = split_transition(message.binary)?
+            dave_commit(mut media.dave, transition_id, commit, now)?
+        },
+        OP_WELCOME => {
+            let (transition_id, welcome) = split_transition(message.binary)?
+            dave_welcome(mut media.dave, transition_id, welcome, now)?
+        },
+        _ => [],
+    }
+}
+
+priv fn handle_message(mut conn: http.WsConn, session: Session, message: VoiceMessage) needs { SocketNeeds } fails { SocketEnd } {
+    let now = now_ms()
+    let replies = try { std.sync.Shared.with_mutex(session.media) { mut media => update_media(mut media, message, now)? } } catch {
+        MlsError { why } => {
+            std.Log.warn("ignored a message about the call's encryption: $why")
+            return
+        },
+        end => fail end,
+    }
+    send_replies(mut conn, replies)?
+}
+
+priv fn check_news(line: Line, session: Session, mut trip: Trip) fails { SocketEnd } {
+    match next_news(line) {
+        .Nothing => (),
+        .Left => fail .Finished(.Left),
+        .Replaced => fail .Finished(.Replaced),
+        .Route(news) => match route_news(mut trip.route, news) {
+            .Connect => fail .Finished(.Moved),
+            .Stop => fail .Finished(.Stopped),
+            .Removed => fail .Finished(.Removed),
+            .Wait | .Join => {
+                let channel = trip.route.channel
+                std.sync.Shared.with_mutex(session.media) { mut media => media.dave.channel = channel }
+            },
+        },
+    }
+}
+
+priv fn wait_for(line: Line, session: Session, mut trip: Trip, mut conn: http.WsConn, mut talk: Talk, op: u64) -> VoiceMessage
+    needs { SocketNeeds } fails { SocketEnd } {
+    let until = now_ms() + REPLY_TIMEOUT_MS
+    while now_ms() < until && !std.tasks.scope_cancelled() {
+        check_news(line, session, mut trip)?
+        let .Some(message) = receive_message(mut conn, mut talk, TICK_MS)? else { continue }
+        if message.op == op { return message }
+        handle_message(mut conn, session, message)?
+    }
+    fail .Dropped { why: "the voice server didn't answer in time" }
+}
+
+priv fn say_hello(line: Line, session: Session, mut trip: Trip, mut conn: http.WsConn, mut talk: Talk) needs { SocketNeeds } fails { SocketEnd } {
+    talk.beat_every_ms = 0
+    talk.beat_acked = true
+    let hello = body<HelloBody>(wait_for(line, session, mut trip, mut conn, mut talk, OP_HELLO)?)?
+    if !(hello.heartbeat_interval >= 1.0 && hello.heartbeat_interval < 3_600_000.0) { fail .Dropped { why: "Hello has no usable heartbeat interval" } }
+    talk.beat_every_ms = hello.heartbeat_interval.to_u64()
+    talk.beat_at = now_ms() + talk.beat_every_ms
+}
+
+priv fn open_session(line: Line, session: Session, mut trip: Trip, mut conn: http.WsConn, mut talk: Talk) -> Opened needs { SocketNeeds } fails { SocketEnd } {
+    say_hello(line, session, mut trip, mut conn, mut talk)?
+    send_json(mut conn, OP_IDENTIFY, IdentifyBody {
+        server_id: talk.guild.clone(), user_id: "${talk.me}", session_id: talk.session.clone(), token: talk.server.token.clone(),
+        max_dave_protocol_version: DAVE_VERSION,
+    })?
+    let ready = body<ReadyBody>(wait_for(line, session, mut trip, mut conn, mut talk, OP_READY)?)?
+    let .Some((mode_name, mode)) = choose_mode(ready.modes) else {
+        fail .Finished(.Refused(.Encryption { detail: "Discord offered no encryption this package knows" }))
+    }
+    let socket = open_udp(ready.ip, ready.port)?
+    errdefer std.sys.Net.close_quiet(move socket)
+    let address = discover(socket, ready.ssrc)?
+    send_json(mut conn, OP_SELECT_PROTOCOL, SelectProtocolBody {
+        protocol: "udp",
+        data: ProtocolData { address: address.ip.clone(), port: address.port, mode: mode_name.clone() },
+    })?
+    let description = body<SessionDescriptionBody>(wait_for(line, session, mut trip, mut conn, mut talk, OP_SESSION_DESCRIPTION)?)?
+    if description.mode != mode_name { fail .Dropped { why: "Discord chose an encryption the bot didn't ask for" } }
+    let .Some(transport) = transport_key(mode, description.secret_key) else { fail .Dropped { why: "Discord sent a key of the wrong length" } }
+    let replies = try { std.sync.Shared.with_mutex(session.media) { mut media => dave_start(mut media.dave, description.dave_protocol_version)? } } catch {
+        MlsError { why } => fail .Finished(.Refused(.Encryption { detail: why })),
+    }
+    send_replies(mut conn, replies)?
+    send_json(mut conn, OP_SPEAKING, SpeakingBody { speaking: 1, delay: 0, ssrc: ready.ssrc })?
+    Opened { socket: move socket, transport, ssrc: ready.ssrc }
+}
+
+priv fn stay_connected(
+    line: Line, session: Session,
+    mut trip: Trip, mut conn: http.WsConn, mut talk: Talk, mut resumed: bool,
+) needs { SocketNeeds } fails { SocketEnd } {
+    while !std.tasks.scope_cancelled() {
+        if session.spoken.try_recv() is .Ok(ended) {
+            if ended is .Some(why) { fail .Finished(.Refused(why.clone())) }
+            fail .Finished(.Left)
+        }
+        if !line.left.load(.Acquire) { check_news(line, session, mut trip)? }
+        let .Some(message) = receive_message(mut conn, mut talk, TICK_MS)? else { continue }
+        if message.op == OP_RESUMED { resumed = true } else { handle_message(mut conn, session, message)? }
+    }
+    fail .Finished(.Left)
+}
+
+priv fn connect(talk: Talk) -> http.WsConn needs { CallNeeds } fails { SocketEnd } {
+    let local = talk.server.endpoint.starts_with("127.0.0.1:")
+    let scheme = if local { "ws" } else { "wss" }
+    let dial = http.WsDialConfig { allow_insecure: local, allow_private_ips: local }
+    try { http.WsConn.connect("$scheme://${talk.server.endpoint}/?v=8", [], .None, dial)? } catch { err => fail socket_error(err) }
+}
+
+priv fn hang_up_socket(move conn: http.WsConn, end: SocketEnd) needs { CallNeeds } {
+    if end is .Finished(_) { conn.close(http.WsClose.normal(), 1_000) } else { conn.abort() }
+}
+
+priv fn resume_session(
+    line: Line, session: Session, mut trip: Trip, mut talk: Talk, mut resumed: bool,
+) -> SocketEnd needs { CallNeeds } fails { SocketEnd } {
+    let conn = connect(talk)?
+    let ended = try resume_with(line, session, mut trip, mut conn, mut talk, mut resumed)
+    let .Err(end) = ended else { conn.abort(); return .Finished(.Left) }
+    hang_up_socket(move conn, end)
+    end
+}
+
+priv fn resume_with(
+    line: Line, session: Session,
+    mut trip: Trip, mut conn: http.WsConn, mut talk: Talk, mut resumed: bool,
+) needs { SocketNeeds } fails { SocketEnd } {
+    say_hello(line, session, mut trip, mut conn, mut talk)?
+    send_json(mut conn, OP_RESUME, ResumeBody { server_id: talk.guild.clone(), session_id: talk.session.clone(), token: talk.server.token.clone(), seq_ack: talk.seq })?
+    stay_connected(line, session, mut trip, mut conn, mut talk, mut resumed)?
+}
+
+priv fn can_resume(end: SocketEnd) -> bool {
+    match end {
+        .Dropped { .. } => true,
+        .Closed { code, .. } => after_close(code) is .Resume,
+        .Finished(_) => false,
+    }
+}
+
+priv fn session_end(end: SocketEnd) -> SessionEnd {
+    match end {
+        .Dropped { why } => .Broken { why: why.clone() },
+        .Finished(how) => how.clone(),
+        .Closed { code, reason } => match after_close(code) {
+            .Resume | .Rejoin => .Broken { why: "closed with $code $reason" },
+            .AwaitServer => .Lost { code, reason: reason.clone() },
+            .End => .Refused(.Disconnected { code, reason: reason.clone() }),
+        },
+    }
+}
+
+priv fn keep_session(
+    line: Line, session: Session,
+    mut trip: Trip, move first: http.WsConn, mut talk: Talk,
+) -> SessionEnd needs { CallNeeds } {
+    let conn = move first
+    let resumed = false
+    let ended = try stay_connected(line, session, mut trip, mut conn, mut talk, mut resumed)
+    let .Err(end) = ended else { conn.abort(); return .Left }
+    hang_up_socket(move conn, end)
+    let tries: u64 = 0
+    while can_resume(end) && tries < RESUME_TRIES {
+        if line.left.load(.Acquire) { return .Left }
+        if tries > 0 && !pause(1_000 << (tries - 1)) { return .Left }
+        std.Log.info("resuming the voice connection")
+        resumed = false
+        end = match (try resume_session(line, session, mut trip, mut talk, mut resumed)) { .Ok(next) => next.clone(), .Err(next) => next.clone() }
+        tries = if resumed { 0 } else { tries + 1 }
+    }
+    session_end(end)
+}
+
+priv fn voice_session(line: Line, me: bloodcord.UserId, mut trip: Trip) -> SessionEnd needs { CallNeeds } {
+    let .Some(server) = trip.route.server.clone() else { return .Broken { why: "there is no voice server" } }
+    let fresh = try { dave(me.value, trip.route.channel)? } catch { MlsError { why } => return .Broken { why } }
+    let session = Session {
+        media: std.sync.Shared.new_mutex<Media>(Media { dave: fresh, speakers: Map.new<u32, u64>() }),
+        spoken: std.sync.Channel.new<Option<VoiceError>>(1),
+    }
+    let talk = Talk { server, session: trip.route.session.clone() ?? "", guild: "${line.guild_id}", me }
+    let end = connect_and_talk(line, session, mut trip, mut talk)
+    let Session { media, spoken } = move session
+    std.sync.Shared.release_mutex(move media)
+    std.sync.Channel.release(move spoken)
+    end
+}
+
+priv fn connect_and_talk(line: Line, session: Session, mut trip: Trip, mut talk: Talk) -> SessionEnd needs { CallNeeds } {
+    let conn = try { connect(talk)? } catch { end => return session_end(end) }
+    match (try open_session(line, session, mut trip, mut conn, mut talk)) {
+        .Err(end) => {
+            hang_up_socket(move conn, end)
+            session_end(end)
+        },
+        .Ok(opened) => {
+            let Opened { socket, transport, ssrc } = move opened
+            trip.joined = true
+            let _ = line.joined.try_send(())
+            let end = talk_and_listen(line, session, socket, PacketSender { transport, ssrc }, mut trip, move conn, mut talk)
+            std.sys.Net.close_quiet(move socket)
+            end
+        },
+    }
+}
+
+priv fn talk_and_listen(
+    line: Line, session: Session, socket: std.os.Fd, sender: PacketSender, mut trip: Trip, move conn: http.WsConn, mut talk: Talk,
+) -> SessionEnd needs { CallNeeds } {
+    scope {
+        let hearing = fork { hear(line, session.media, socket, sender.transport) }
+        let speaking = fork {
+            let ended = try speak(line, session.media, socket, sender.clone())
+            let _ = session.spoken.try_send(ended.err())
+        }
+        let end = keep_session(line, session, mut trip, move conn, mut talk)
+        std.tasks.Task.cancel(move hearing)
+        std.tasks.Task.cancel(move speaking)
+        end
+    }
+}

@@ -24,4 +24,5 @@ jobs:
         run: blood pkg fetch && blood run -- --check
       - run: blood pkg fetch
       - run: blood check
+      - run: voice/fetch-official-data.sh
       - run: blood test

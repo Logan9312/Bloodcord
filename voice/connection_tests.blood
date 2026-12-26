@@ -1,0 +1,377 @@
+namespace bloodcord.voice
+
+priv const TEST_GUILD: u64 = 4000
+priv const TEST_ROOM: u64 = 5000
+priv const TEST_BOT: u64 = 1000
+priv const TEST_SPEAKER: u64 = 7000
+priv const SPEAKER_SSRC: u32 = 77
+
+@derive(Eq, std.Show)
+priv enum Trouble { DropConnection, Close { code: u16 }, StopAnswering, MoveServer, MoveServerQuietly, Kick, KickAndClose, TakeServerAway }
+
+priv struct FakeCall {
+    troubles: Vec<Trouble> = [],
+    log: Vec<str> = [],
+    warnings: Vec<str> = [],
+    in_channel: bool = false,
+    servers_given: u64 = 0,
+    port: u16,
+    udp_port: u16,
+    udp_key: u8 = 0,
+    can_resume: bool = true,
+}
+
+priv struct Fake { state: std.sync.Shared<std.sync.Mutex<FakeCall>>, events: std.sync.Channel<bloodcord.Event> }
+
+priv fn fake_log(fake: Fake, line: str) { std.sync.Shared.with_mutex(fake.state) { mut state => state.log.push(line.clone()) } }
+
+priv fn fake_state_event(channel: Option<u64>) -> bloodcord.Event {
+    .VoiceStateUpdate(bloodcord.VoiceState {
+        channel_id: if channel is .Some(value) { .Some(bloodcord.ChannelId { value }) } else { .None },
+        deaf: false, guild_id: .Some(bloodcord.GuildId { value: TEST_GUILD }), mute: false, request_to_speak_timestamp: .None, suppress: false,
+        self_stream: .None, self_deaf: false, self_mute: false, self_video: false, session_id: "session", user_id: bloodcord.UserId { value: TEST_BOT },
+    })
+}
+
+priv fn fake_give_server(fake: Fake) {
+    let (number, port) = std.sync.Shared.with_mutex(fake.state) { mut state => state.servers_given += 1; (state.servers_given, state.port) }
+    let _ = fake.events.try_send(.VoiceServerUpdate(bloodcord.VoiceServerUpdateEvent {
+        token: "token$number", guild_id: bloodcord.GuildId { value: TEST_GUILD }, endpoint: .Some("127.0.0.1:$port"),
+    }))
+}
+
+priv fn fake_move_channel(fake: Fake, channel: Option<u64>) {
+    std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel = channel is .Some(_) }
+    let _ = fake.events.try_send(fake_state_event(channel))
+}
+
+priv layer FakeGateway(fake: Fake): bloodcord.Gateway, bloodcord.Rest {
+    fn listen(_handled_events: Vec<str>, sink: std.sync.Channel<bloodcord.Event>) fails { bloodcord.GatewayError } {
+        while (try fake.events.recv()) is .Ok(event) { let _ = sink.try_send(event.clone()) }
+    }
+    fn send_command(command: bloodcord.GatewayCommand) {
+        let .UpdateVoiceState(wanted) = command else { return }
+        let was_in = std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel }
+        if wanted.channel_id is .Some(channel) {
+            fake_log(fake, "join ${channel.value}")
+            if channel.value == TEST_ROOM {
+                fake_move_channel(fake, .Some(channel.value))
+                fake_give_server(fake)
+            }
+        } else {
+            fake_log(fake, "leave")
+            if was_in { fake_move_channel(fake, .None) }
+        }
+    }
+    fn send(_request: bloodcord.Request) -> str fails { bloodcord.ApiError } { r#"{"id":"1000","username":"bot","discriminator":"0","avatar":null,"global_name":null}"# }
+}
+
+priv layer LocalNames: http.HostLookup {
+    fn resolve(_host: str) -> Vec<str> fails { http.FetchError } { ["127.0.0.1"] }
+}
+
+priv layer NoHandlers: bloodcord.Handler {}
+
+priv fn fake_transport(key: u8) -> TransportKey { TransportKey { mode: .AesGcm, key: counting_key(key) } }
+
+priv fn fake_deadline(ms: u64) -> u64 needs { std.sys.Clock } { http.read_deadline(std.sys.Clock.now(), ms) }
+
+priv fn fake_text(mut ws: http.Socket, json: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    ws.write_all(http.ws_encode_frame(true, http.WS_OPCODE_TEXT, json, .None).view_of(), fake_deadline(1_000))?
+}
+
+priv fn fake_close(mut ws: http.Socket, code: u16) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    let bytes: Vec<u8> = []
+    bytes.push_u16_be(code)
+    ws.write_all(http.ws_encode_frame(true, http.WS_OPCODE_CLOSE, bytes, .None).view_of(), fake_deadline(1_000))?
+}
+
+priv fn fake_upgrade(mut ws: http.Socket) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    let rx = std.bytes.Bytes.new()
+    let scanned: u64 = 0
+    loop {
+        match http.next_request(rx.view_of(), mut scanned, 65536) {
+            .Whole { req } => {
+                let tx = std.bytes.Bytes.new()
+                let _ = http.write_websocket_upgrade(mut tx, http.request_header(req, rx.view_of(), "Sec-WebSocket-Key") ?? "", "", "Wed, 23 Dec 2026 00:00:00 GMT")
+                return ws.write_all(tx.view_of(), fake_deadline(1_000))?
+            },
+            .More => if ws.read(mut rx, 65536, fake_deadline(1_000))? == 0 { return },
+            .Refused { .. } => return,
+        }
+    }
+}
+
+priv fn fake_udp(fake: Fake, udp: std.os.Fd, mut heard: u64, mut echo: PacketSender) needs { std.sys.Net } {
+    loop {
+        let packet = std.bytes.Bytes.new()
+        let from = try { std.sys.Net.recv_from(udp, mut packet, 2_048)?.addr } catch { std.sys.IoError { .. } => return }
+        if packet.len() == DISCOVERY_LEN {
+            let answer = discovery_request(1)
+            answer[1] = 2
+            let ip = b"203.0.113.7"
+            for i in 0..ip.len() { answer[8 + i] = ip[i] }
+            answer[73] = 9
+            let _ = try std.sys.Net.send_to(udp, from, answer)
+            continue
+        }
+        if open_packet(echo.transport, packet.view_of()) is .Some(received) {
+            heard += 1
+            if received.payload != SILENCE.to_vec() { fake_log(fake, "audio ${received.payload}") }
+            if next_packet(mut echo, received.payload, 960) is .Some(back) { let _ = try std.sys.Net.send_to(udp, from, back) }
+        }
+    }
+}
+
+priv fn fake_trouble(fake: Fake, mut ws: http.Socket, trouble: Trouble) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    fake_log(fake, "$trouble")
+    match trouble {
+        .DropConnection => return true,
+        .Close { code } => { fake_close(mut ws, code)?; return true },
+        .StopAnswering => (),
+        .MoveServer => { fake_close(mut ws, 4014)?; fake_give_server(fake); return true },
+        .MoveServerQuietly => fake_give_server(fake),
+        .Kick => fake_move_channel(fake, .None),
+        .KickAndClose => { fake_close(mut ws, 4014)?; fake_move_channel(fake, .None); return true },
+        .TakeServerAway => {
+            let _ = fake.events.try_send(.VoiceServerUpdate(bloodcord.VoiceServerUpdateEvent { token: "", guild_id: bloodcord.GuildId { value: TEST_GUILD }, endpoint: .None }))
+        },
+    }
+    false
+}
+
+priv fn fake_connection(fake: Fake, udp: std.os.Fd, mut ws: http.Socket) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error, std.json.Bad } {
+    fake_upgrade(mut ws)?
+    fake_text(mut ws, r#"{"op":8,"d":{"heartbeat_interval":60.5,"v":8}}"#)?
+    let rx = std.bytes.Bytes.new()
+    let heard: u64 = 0
+    let ready_at: Option<u64> = .None
+    let answers = true
+    let echo = PacketSender { transport: fake_transport(std.sync.Shared.with_mutex(fake.state) { mut state => state.udp_key }), ssrc: SPEAKER_SSRC }
+    loop {
+        fake_udp(fake, udp, mut heard, mut echo)
+        let is_time = ready_at is .Some(at) && (heard >= 2 || now_ms() >= at + 300)
+        if is_time && answers {
+            let trouble = std.sync.Shared.with_mutex(fake.state) { mut state => if state.troubles.is_empty() { Option<Trouble>.None } else { (try state.troubles.remove(0)).ok() } }
+            if trouble is .Some(next) {
+                heard = 0
+                if next is .StopAnswering { answers = false }
+                if fake_trouble(fake, mut ws, next)? { return }
+            }
+        }
+        let read = try { Option.Some(ws.read(mut rx, 65536, fake_deadline(2))?) } catch { std.sys.IoError { kind: .TimedOut, .. } => Option<u64>.None, _ => return }
+        if read == .Some(0) { return }
+        while http.ws_decode_frame(rx.view_of(), 65536) is .Frame { frame, consumed } {
+            rx.consume(consumed)
+            if frame.opcode == http.WS_OPCODE_CLOSE { return }
+            if frame.opcode != http.WS_OPCODE_TEXT { continue }
+            let message = text_message(std.bytes.to_str(frame.payload.view_of()) ?? "")?
+            match message.op {
+                OP_IDENTIFY => {
+                    let identify = std.json.decode<IdentifyBody>(message.json)?
+                    fake_log(fake, "identify ${identify.user_id} ${identify.session_id} ${identify.token}")
+                    let port = std.sync.Shared.with_mutex(fake.state) { mut state => state.udp_key += 1; state.udp_port }
+                    echo = PacketSender { transport: fake_transport(std.sync.Shared.with_mutex(fake.state) { mut state => state.udp_key }), ssrc: SPEAKER_SSRC }
+                    fake_text(mut ws, "{\"op\":2,\"d\":{\"ssrc\":1,\"ip\":\"127.0.0.1\",\"port\":$port,\"modes\":[\"old\",\"aead_aes256_gcm_rtpsize\"]}}")?
+                },
+                OP_SELECT_PROTOCOL => {
+                    let chosen = std.json.decode<SelectProtocolBody>(message.json)?
+                    if chosen.data.address != "203.0.113.7" || chosen.data.port != 9 { fake_log(fake, "wrong address ${chosen.data.address} ${chosen.data.port}") }
+                    let secret = std.json.encode(echo.transport.key[..].to_vec())
+                    fake_text(mut ws, "{\"op\":4,\"d\":{\"mode\":\"${chosen.data.mode}\",\"secret_key\":$secret,\"dave_protocol_version\":0}}")?
+                    fake_text(mut ws, "{\"op\":5,\"d\":{\"user_id\":\"$TEST_SPEAKER\",\"ssrc\":$SPEAKER_SSRC,\"speaking\":1},\"seq\":3}")?
+                    ready_at = .Some(now_ms())
+                },
+                OP_HEARTBEAT => if answers { fake_text(mut ws, r#"{"op":6,"d":{"t":1}}"#)? },
+                OP_RESUME => {
+                    let resume = std.json.decode<ResumeBody>(message.json)?
+                    fake_log(fake, "resume ${resume.token} ${resume.seq_ack}")
+                    let can_resume = std.sync.Shared.with_mutex(fake.state) { mut state => state.can_resume }
+                    if !can_resume { return fake_close(mut ws, 4006)? }
+                    ready_at = .Some(now_ms())
+                    fake_text(mut ws, r#"{"op":9,"d":null}"#)?
+                },
+                _ => (),
+            }
+        }
+    }
+}
+
+priv fn fake_accept(listener: std.os.Fd) -> Option<http.Socket> needs { std.sys.Net, std.sys.Poll } {
+    try { .Some(http.Socket.from_fd(std.sys.Net.accept_nonblocking(listener)?)?) } catch { std.sys.IoError { .. } => .None }
+}
+
+priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    while !std.tasks.scope_cancelled() {
+        if fake_accept(listener) is .Some(sock) {
+            let ws = move sock
+            try { fake_connection(fake, udp, mut ws)? } catch { _ => fake_log(fake, "the fake voice server failed") }
+            ws.close_before(fake_deadline(100))
+        }
+        let _ = try std.tasks.sleep(std.time.millis(2))
+    }
+}
+
+@derive(Copy, Eq, std.Show)
+priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, GivesUpJoining }
+
+priv fn join_room(id: u64) -> Call needs { Voice } fails { VoiceError } { join(bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: id })? }
+
+priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError } {
+    if guest is .GivesUpJoining {
+        return race {
+            { join_room(TEST_ROOM + 1)?.leave() },
+            { let _ = try std.tasks.sleep(std.time.millis(100)) },
+        }
+    }
+    let call = join_room(TEST_ROOM)?
+    defer call.leave()
+    match guest {
+        .Greets => {
+            for frame in [1u8, 2, 3] { call.send([0xf8, frame])? }
+            let heard = call.receive()?
+            if heard != (VoicePacket { user_id: bloodcord.UserId { value: TEST_SPEAKER }, opus: [0xf8, 1] }) { fail .Unreachable { detail: "heard $heard" } }
+        },
+        .TalksFor { frames } => for _ in 0..frames { call.send([0xf8, 1])? },
+        .OnlyListens => for _ in 0..100_000 { let _ = call.receive()? },
+        .JoinsTwice => {
+            let again = join_room(TEST_ROOM)?
+            defer again.leave()
+            again.send([0xf8, 2])?
+            for _ in 0..20 { call.send([0xf8, 1])? }
+        },
+        .GivesUpJoining => (),
+    }
+}
+
+priv layer FakeLog(fake: Fake): std.Log {
+    fn enabled(level: std.log.Level, _target: str) -> bool { level is .Warn }
+    fn emit(_level: std.log.Level, _target: str, _ctx: Option<std.log.SpanContext>, msg: str, _fields: [std.log.Field]) {
+        std.sync.Shared.with_mutex(fake.state) { mut state => state.warnings.push(msg.clone()) }
+    }
+    fn begin_span(_level: std.log.Level, _target: str, _parent: Option<std.log.SpanContext>, _name: str, _fields: [std.log.Field]) -> Option<std.log.SpanOpen> { .None }
+    fn end_span(move open: std.log.SpanOpen, _status: std.log.SpanStatus, _fields: [std.log.Field]) { let _ = std.log.SpanOpen.into_parts(move open) }
+}
+
+priv fn play_in_time(fake: Fake, guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError } {
+    race {
+        { play(guest)? },
+        {
+            if (try std.tasks.sleep(std.time.millis(8_000))).is_ok() {
+                let seen = std.sync.Shared.with_mutex(fake.state) { mut state => "${state.log} ${state.warnings}" }
+                fail VoiceError.Unreachable { detail: "took too long: $seen" }
+            }
+        },
+    }
+}
+
+priv fn in_fake_call(guest: Guest, troubles: Vec<Trouble> = [], can_resume: bool = true) -> (Vec<str>, Option<VoiceError>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.tasks.Tasks } fails { std.sys.IoError } {
+    provide { LocalNames } {
+        let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+        defer std.sys.Net.close_quiet(move listener)
+        std.sys.Net.set_nonblocking(listener, true)?
+        let udp = std.sys.bind_udp(std.sys.SocketAddr.localhost(0))?
+        defer std.sys.Net.close_quiet(move udp)
+        std.sys.Net.set_nonblocking(udp, true)?
+        let fake = Fake {
+            state: std.sync.Shared.new_mutex<FakeCall>(FakeCall { troubles: troubles.clone(), can_resume, port: std.sys.Net.local_port(listener)?, udp_port: std.sys.Net.local_port(udp)? }),
+            events: std.sync.Channel.new<bloodcord.Event>(0),
+        }
+        let failed: Option<VoiceError> = .None
+        provide { FakeGateway(fake), FakeLog(fake) } { provide { Live, NoHandlers } {
+            scope {
+                let serving = fork { fake_serve(fake, listener, udp) }
+                let running = fork { let _ = try bloodcord.run() }
+                failed = (try play_in_time(fake, guest)).err()
+                let _ = try std.tasks.sleep(std.time.millis(150))
+                std.sync.Channel.close(fake.events)
+                std.tasks.Task.join_ok(move running)
+                std.tasks.Task.cancel(move serving)
+            }
+        } }
+        let log = std.sync.Shared.with_mutex(fake.state) { mut state => state.log.clone() }
+        let Fake { state, events } = move fake
+        std.sync.Shared.release_mutex(move state)
+        std.sync.Channel.release(move events)
+        (log, failed)
+    }
+}
+
+priv fn steps(log: Vec<str>) -> Vec<str> { [line.clone() for line in log if !line.starts_with("audio")] }
+
+test "a bot joins, talks, hears and leaves" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.Greets)?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", log, ["leave", "join 5000", "identify 1000 session token1", "audio [248, 1]", "audio [248, 2]", "audio [248, 3]", "leave"])
+    }
+}
+
+test "a dropped connection is resumed without joining again" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for trouble in [Trouble.DropConnection, .Close { code: 4015 }, .StopAnswering] {
+            let (log, failed) = in_fake_call(.TalksFor { frames: 40 }, [trouble.clone()])?
+            std.test.assert_eq("failed", failed, .None)
+            std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "$trouble", "resume token1 3", "leave"])
+            std.test.assert_eq("steps", log[log.len() - 2], "audio [248, 1]")
+        }
+    }
+}
+
+test "a session that is gone is replaced by leaving and joining again" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.TalksFor { frames: 40 }, [.Close { code: 4006 }])?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "Trouble.Close { code: 4006 }", "leave", "join 5000", "identify 1000 session token2", "leave"])
+        let (refused, still_failed) = in_fake_call(.TalksFor { frames: 40 }, [.DropConnection], false)?
+        std.test.assert_eq("failed", still_failed, .None)
+        std.test.assert_eq("steps", steps(refused), ["leave", "join 5000", "identify 1000 session token1", "Trouble.DropConnection", "resume token1 3", "leave", "join 5000", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "a call follows Discord to another voice server" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for trouble in [Trouble.MoveServer, .MoveServerQuietly] {
+            let (log, failed) = in_fake_call(.TalksFor { frames: 40 }, [trouble.clone()])?
+            std.test.assert_eq("failed", failed, .None)
+            std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "$trouble", "identify 1000 session token2", "leave"])
+        }
+    }
+}
+
+test "a bot that is removed stays out" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for trouble in [Trouble.Kick, .KickAndClose] {
+            for guest in [Guest.OnlyListens, .TalksFor { frames: 200 }] {
+                let (log, failed) = in_fake_call(guest, [trouble.clone()])?
+                std.test.assert_eq("failed", failed, .Some(.Disconnected { code: 4014, reason: "Disconnected." }))
+                std.test.assert_eq("steps", steps(log).len(), 5)
+            }
+        }
+    }
+}
+
+test "a refused connection ends the call with Discord's reason" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.TalksFor { frames: 200 }, [.Close { code: 4021 }])?
+        std.test.assert_eq("failed", failed, .Some(.Disconnected { code: 4021, reason: "" }))
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "Trouble.Close { code: 4021 }", "leave"])
+    }
+}
+
+test "joining again in the same server ends the first call" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.JoinsTwice)?
+        std.test.assert_eq("failed", failed, .Some(.Unreachable { detail: "the bot joined again in the same server" }))
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "leave", "join 5000", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "giving up on a join leaves the channel" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.GivesUpJoining)?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", log, ["leave", "join 5001", "leave"])
+    }
+}

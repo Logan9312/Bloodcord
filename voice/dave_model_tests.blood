@@ -1,0 +1,147 @@
+namespace bloodcord.voice
+
+@derive(Copy, Eq, std.Show)
+priv enum Flaw { None, KeepsKeysWhenSomeoneLeaves, SwitchesTooEarly }
+
+@derive(Eq, Hash, std.Show)
+priv struct Room { members: Vec<u64>, hearing: Vec<u64>, is_changing: bool }
+
+@derive(Copy, Eq, std.Show)
+priv enum RoomChange { Join { user: u64 }, Leave { user: u64 }, Switch }
+
+@derive(Copy)
+priv struct Privacy {}
+
+priv fn with_user(users: Vec<u64>, user: u64) -> Vec<u64> {
+    let all = users.clone()
+    all.push(user)
+    all.sort()
+    all
+}
+
+impl verify.Model<Room, RoomChange> for Privacy {
+    fn init(_m: Self, mut out: Vec<Room>) { out.push(Room { members: [1, 2], hearing: [1, 2], is_changing: false }) }
+
+    fn actions(_m: Self, s: Room, mut out: Vec<RoomChange>) {
+        if s.is_changing { out.push(.Switch); return }
+        for user in 1..5u64 {
+            if !s.members.contains(user) { out.push(.Join { user }) } else if s.members.len() > 2 { out.push(.Leave { user }) }
+        }
+    }
+
+    fn step(_m: Self, s: Room, a: RoomChange) -> Option<Room> {
+        match a {
+            .Join { user, .. } => .Some(Room { members: with_user(s.members, user), hearing: s.members.clone(), is_changing: true }),
+            .Leave { user, .. } => .Some(Room { members: [other for other in s.members if other != user], hearing: s.members.clone(), is_changing: true }),
+            .Switch => .Some(Room { members: s.members.clone(), hearing: s.members.clone(), is_changing: false }),
+        }
+    }
+}
+
+impl verify.Named<RoomChange> for Privacy {
+    fn action_name(_m: Self, a: RoomChange) -> str { "$a" }
+}
+
+priv layer CountedRandom(seed: u64): std.sys.Random {
+    let drawn: std.sync.Shared<std.sync.Atomic<u64>> = std.sync.Shared.new_atomic<u64>(0)
+
+    fn bytes(n: u64) -> Vec<u8> fails { std.os.Errno } {
+        let out: Vec<u8> = []
+        while out.len() < n {
+            let input: Vec<u8> = []
+            input.push_u64_be(seed)
+            input.push_u64_be(std.sync.Shared.with(drawn) { count => count.fetch_add(1, .AcqRel) })
+            out.push_bytes(hash(input))
+        }
+        out.truncate(n)
+        out
+    }
+}
+
+priv struct RealCall { call: TestCall, gone: Vec<Dave>, room: Room, seed: u64, flaw: Flaw }
+
+priv fn change_real_call(mut real: RealCall, change: RoomChange) needs { std.sys.Random, std.Log } fails { MlsError, std.NotFound } {
+    match change {
+        .Join { user } => {
+            real.gone.retain { person => person.me != user }
+            test_join(mut real.call, [user], user)?
+            real.room.is_changing = true
+        },
+        .Leave { user } => {
+            if real.flaw is .KeepsKeysWhenSomeoneLeaves {
+                let at = real.call.people.find_index({ person => person.me == user }) ?? 0
+                real.gone.push(real.call.people.remove(at)?)
+            } else {
+                real.gone.push(test_leave(mut real.call, user, user)?)
+            }
+            real.room.is_changing = true
+        },
+        .Switch => {
+            test_execute(mut real.call)
+            real.room.is_changing = false
+        },
+    }
+    if real.flaw is .SwitchesTooEarly { test_execute(mut real.call) }
+    real.room.members = [person.me for person in real.call.people]
+    real.room.members.sort()
+    who_hears(mut real)?
+}
+
+priv fn who_hears(mut real: RealCall) fails { MlsError } {
+    real.room.hearing = []
+    for speaker in 0..real.call.people.len() {
+        let me = real.call.people[speaker].me
+        let .Some(frame) = dave_encrypt(mut real.call.people[speaker], b"secret")? else { continue }
+        let hearing: Vec<u64> = [me]
+        for i in 0..real.call.people.len() {
+            if i != speaker && dave_decrypt(mut real.call.people[i], me, frame, real.call.time)? == .Some(b"secret") { hearing.push(real.call.people[i].me) }
+        }
+        for i in 0..real.gone.len() {
+            if dave_decrypt(mut real.gone[i], me, frame, real.call.time)? == .Some(b"secret") { hearing.push(real.gone[i].me) }
+        }
+        hearing.sort()
+        if real.room.hearing.is_empty() { real.room.hearing = hearing.clone() }
+        if real.room.hearing != hearing { fail MlsError { why: "speakers are heard by different people" } }
+    }
+}
+
+impl verify.Sut<Room, RoomChange> for RealCall {
+    fn reset(mut sut: Self) {
+        sut.seed += 1
+        provide { CountedRandom(sut.seed), std.Log.Null } {
+            let started = try { start_real_call(sut.flaw, sut.seed)? } catch { MlsError { .. } => return }
+            sut = started
+        }
+    }
+
+    fn apply(mut sut: Self, a: RoomChange) fails { verify.Refused } {
+        sut.seed += 1
+        provide { CountedRandom(sut.seed), std.Log.Null } {
+            try { change_real_call(mut sut, a)? } catch { _ => fail verify.Refused {} }
+        }
+    }
+
+    fn observe(sut: Self) -> Room { sut.room.clone() }
+}
+
+priv fn start_real_call(flaw: Flaw, seed: u64) -> RealCall needs { std.sys.Random, std.Log } fails { MlsError } {
+    let call = test_call()?
+    test_join(mut call, [1, 2], 0)?
+    test_execute(mut call)
+    let real = RealCall { call, gone: [], room: Room { members: [1, 2], hearing: [], is_changing: false }, seed, flaw }
+    who_hears(mut real)?
+    real
+}
+
+test "in every order of joining and leaving, only the people in the call hear it" {
+    provide { std.sys.Host, std.Log.Null } {
+        let privacy = verify.spec<Privacy, Room, RoomChange>(Privacy {})
+        let orders = privacy.explore(.{ name: "privacy" })
+        let real = start_real_call(.None, 0)?
+        privacy.conform(orders, mut real, .{ name: "privacy" })
+        for flaw in [Flaw.KeepsKeysWhenSomeoneLeaves, .SwitchesTooEarly] {
+            let flawed = start_real_call(flaw, 0)?
+            verify.breaks("$flaw", privacy.try_conform(orders, mut flawed, .{ name: "privacy" }), .{}).assert_caught()
+        }
+    }
+}

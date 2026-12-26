@@ -1,0 +1,390 @@
+namespace bloodcord.voice
+
+priv enum LeafSource { KeyPackage, Update, Commit { parent_hash: Vec<u8> } }
+
+priv struct LeafNode {
+    encryption_key: Vec<u8>,
+    signature_key: Vec<u8>,
+    identity: Vec<u8>,
+    supports_dave: bool,
+    source: LeafSource,
+    signed: Vec<u8>,
+    signature: Vec<u8>,
+}
+
+priv struct ParentNode { encryption_key: Vec<u8>, parent_hash: Vec<u8>, unmerged_leaves: Vec<u32> }
+
+priv enum Node { Leaf(LeafNode), Parent(ParentNode) }
+
+priv struct Tree { nodes: Vec<Option<Node>> }
+
+priv struct PathStep { node: u64, other_child: u64 }
+
+priv const BASIC_CREDENTIAL: u16 = 1
+priv const LEAF_NODE: u8 = 1
+priv const PARENT_NODE: u8 = 2
+
+priv fn level(x: u64) -> u64 {
+    let level: u64 = 0
+    while (x >> level) & 1 == 1 { level += 1 }
+    level
+}
+
+priv fn left_child(x: u64) -> u64 requires x & 1 == 1 { x ^ (1 << (level(x) - 1)) }
+
+priv fn right_child(x: u64) -> u64 requires x & 1 == 1 { x ^ (3 << (level(x) - 1)) }
+
+priv fn parent_of(x: u64) -> u64 {
+    let k = level(x)
+    let is_right = (x >> (k + 1)) & 1
+    (x | (1 << k)) ^ (is_right << (k + 1))
+}
+
+priv fn sibling_of(x: u64) -> u64 {
+    let parent = parent_of(x)
+    if x < parent { right_child(parent) } else { left_child(parent) }
+}
+
+priv fn root_of(tree: Tree) -> u64 { tree.nodes.len() / 2 }
+
+priv fn leaf_count(tree: Tree) -> u64 { (tree.nodes.len() + 1) / 2 }
+
+priv fn is_under(x: u64, top: u64) -> bool {
+    let reach = (1 << level(top)) - 1
+    x + reach >= top && x <= top + reach
+}
+
+priv fn leaf_at(tree: Tree, leaf: u64) -> LeafNode fails { MlsError } {
+    if leaf < leaf_count(tree) && tree.nodes[leaf * 2] is .Some(.Leaf(found)) { return found.clone() }
+    fail MlsError { why: "there's no member at that place" }
+}
+
+priv fn node_key(tree: Tree, x: u64) -> Vec<u8> fails { MlsError } {
+    match tree.nodes[x] {
+        .Some(.Leaf(leaf)) => leaf.encryption_key.clone(),
+        .Some(.Parent(parent)) => parent.encryption_key.clone(),
+        .None => fail MlsError { why: "an empty place has no key" },
+    }
+}
+
+priv fn resolution(tree: Tree, x: u64) -> Vec<u64> {
+    match tree.nodes[x] {
+        .Some(.Leaf(_)) => [x],
+        .Some(.Parent(parent)) => {
+            let out: Vec<u64> = [x]
+            for leaf in parent.unmerged_leaves { out.push(leaf.to_u64() * 2) }
+            out
+        },
+        .None => {
+            if x & 1 == 0 { return [] }
+            let out = resolution(tree, left_child(x))
+            out.append_copy(resolution(tree, right_child(x)))
+            out
+        },
+    }
+}
+
+priv fn direct_path(tree: Tree, leaf: u64) -> Vec<PathStep> {
+    let out: Vec<PathStep> = []
+    let at = leaf * 2
+    while at != root_of(tree) {
+        out.push(PathStep { node: parent_of(at), other_child: sibling_of(at) })
+        at = parent_of(at)
+    }
+    out
+}
+
+priv fn filtered_path(tree: Tree, leaf: u64) -> Vec<PathStep> {
+    let out: Vec<PathStep> = []
+    for step in direct_path(tree, leaf) { if !resolution(tree, step.other_child).is_empty() { out.push(step.clone()) } }
+    out
+}
+
+priv fn add_leaf(mut tree: Tree, move leaf: LeafNode) -> u64 {
+    let place: u64 = 0
+    while place < leaf_count(tree) && tree.nodes[place * 2] is .Some(_) { place += 1 }
+    if place == leaf_count(tree) {
+        let width = tree.nodes.len() * 2 + 1
+        while tree.nodes.len() < width { tree.nodes.push(.None) }
+    }
+    tree.nodes[place * 2] = .Some(.Leaf(move leaf))
+    for step in direct_path(tree, place) {
+        if tree.nodes[step.node] is .Some(.Parent(parent)) {
+            let unmerged = parent.unmerged_leaves.clone()
+            unmerged.push(place.to_u32())
+            unmerged.sort()
+            tree.nodes[step.node] = .Some(.Parent(ParentNode { encryption_key: parent.encryption_key.clone(), parent_hash: parent.parent_hash.clone(), unmerged_leaves: unmerged }))
+        }
+    }
+    place
+}
+
+priv fn remove_leaf(mut tree: Tree, leaf: u64) fails { MlsError } {
+    let _ = leaf_at(tree, leaf)?
+    for step in direct_path(tree, leaf) { tree.nodes[step.node] = .None }
+    tree.nodes[leaf * 2] = .None
+    while tree.nodes.len() > 1 && is_right_half_empty(tree) { tree.nodes.truncate(tree.nodes.len() / 2) }
+}
+
+priv fn is_right_half_empty(tree: Tree) -> bool {
+    for x in root_of(tree)..tree.nodes.len() { if tree.nodes[x] is .Some(_) { return false } }
+    true
+}
+
+priv fn write_parent(mut out: Vec<u8>, parent: ParentNode, without: Vec<u32>) {
+    write_bytes(mut out, parent.encryption_key)
+    write_bytes(mut out, parent.parent_hash)
+    let leaves: Vec<u8> = []
+    for leaf in parent.unmerged_leaves { if !without.contains(leaf) { leaves.push_u32_be(leaf) } }
+    write_bytes(mut out, leaves)
+}
+
+priv fn tree_hash(tree: Tree, x: u64, without: Vec<u32> = []) -> Vec<u8> {
+    let input: Vec<u8> = []
+    if x & 1 == 0 {
+        let index = (x / 2).to_u32()
+        input.push_byte(LEAF_NODE)
+        input.push_u32_be(index)
+        if !without.contains(index) && tree.nodes[x] is .Some(.Leaf(leaf)) {
+            input.push_byte(1)
+            write_leaf(mut input, leaf)
+        } else {
+            input.push_byte(0)
+        }
+        return hash(input)
+    }
+    input.push_byte(PARENT_NODE)
+    if tree.nodes[x] is .Some(.Parent(parent)) {
+        input.push_byte(1)
+        write_parent(mut input, parent, without)
+    } else {
+        input.push_byte(0)
+    }
+    write_bytes(mut input, tree_hash(tree, left_child(x), without))
+    write_bytes(mut input, tree_hash(tree, right_child(x), without))
+    hash(input)
+}
+
+priv fn parent_hash_of(tree: Tree, parent: ParentNode, other_child: u64) -> Vec<u8> {
+    let input: Vec<u8> = []
+    write_bytes(mut input, parent.encryption_key)
+    write_bytes(mut input, parent.parent_hash)
+    write_bytes(mut input, tree_hash(tree, other_child, parent.unmerged_leaves))
+    hash(input)
+}
+
+priv fn stored_parent_hash(tree: Tree, x: u64) -> Option<Vec<u8>> {
+    match tree.nodes[x] {
+        .Some(.Parent(parent)) => .Some(parent.parent_hash.clone()),
+        .Some(.Leaf(leaf)) => if leaf.source is .Commit { parent_hash } { .Some(parent_hash.clone()) } else { .None },
+        .None => .None,
+    }
+}
+
+priv fn is_linked_through(tree: Tree, parent: ParentNode, child: u64, other_child: u64) -> bool {
+    let expected = parent_hash_of(tree, parent, other_child)
+    let below = resolution(tree, child)
+    let unmerged_below: Vec<u64> = []
+    for leaf in parent.unmerged_leaves { if is_under(leaf.to_u64() * 2, child) { unmerged_below.push(leaf.to_u64() * 2) } }
+    for candidate in below {
+        if !(stored_parent_hash(tree, candidate) is .Some(stored)) || stored != expected { continue }
+        let others: Vec<u64> = [x for x in below if x != candidate]
+        others.sort()
+        if others == unmerged_below { return true }
+    }
+    false
+}
+
+priv fn check_parent_hashes(tree: Tree) fails { MlsError } {
+    for x in 0..tree.nodes.len() {
+        if tree.nodes[x] is .Some(.Parent(parent)) {
+            let (left, right) = (left_child(x), right_child(x))
+            if !is_linked_through(tree, parent, left, right) && !is_linked_through(tree, parent, right, left) {
+                fail MlsError { why: "the tree's parent hashes don't match" }
+            }
+        }
+    }
+}
+
+priv fn check_unmerged_leaves(tree: Tree) fails { MlsError } {
+    for x in 0..tree.nodes.len() {
+        if tree.nodes[x] is .Some(.Parent(parent)) {
+            let previous: Option<u32> = .None
+            for leaf in parent.unmerged_leaves {
+                let place = leaf.to_u64() * 2
+                if previous is .Some(before) && before >= leaf { fail MlsError { why: "a list of new members isn't in order" } }
+                previous = .Some(leaf)
+                if place >= tree.nodes.len() || !is_under(place, x) || tree.nodes[place] is .None { fail MlsError { why: "a list of new members names nobody" } }
+                let at = parent_of(place)
+                while at != x {
+                    if tree.nodes[at] is .Some(.Parent(between)) && !between.unmerged_leaves.contains(leaf) { fail MlsError { why: "the lists of new members disagree" } }
+                    at = parent_of(at)
+                }
+            }
+        }
+    }
+}
+
+priv fn check_keys_are_distinct(tree: Tree) fails { MlsError } {
+    let encryption = Set.new<Vec<u8>>()
+    let signature = Set.new<Vec<u8>>()
+    let identities = Set.new<Vec<u8>>()
+    for x in 0..tree.nodes.len() {
+        if tree.nodes[x] is .None { continue }
+        if !encryption.insert(node_key(tree, x)?) { fail MlsError { why: "two places in the tree share a key" } }
+        if tree.nodes[x] is .Some(.Leaf(leaf)) {
+            if !signature.insert(leaf.signature_key.clone()) { fail MlsError { why: "two members share a signature key" } }
+            if !identities.insert(leaf.identity.clone()) { fail MlsError { why: "a user is in the group twice" } }
+        }
+    }
+}
+
+priv fn leaf_signed_content(leaf: LeafNode, group_id: [u8], index: u64) -> Vec<u8> {
+    let content = leaf.signed.clone()
+    if !(leaf.source is .KeyPackage) {
+        write_bytes(mut content, group_id)
+        content.push_u32_be(index.to_u32())
+    }
+    content
+}
+
+priv fn check_leaf(leaf: LeafNode, group_id: [u8], index: u64) fails { MlsError } {
+    check_public_key(leaf.encryption_key)?
+    check_public_key(leaf.signature_key)?
+    if !leaf.supports_dave { fail MlsError { why: "a member doesn't support the group's encryption" } }
+    check_signature(leaf.signature_key, "LeafNodeTBS", leaf_signed_content(leaf, group_id, index), leaf.signature)?
+}
+
+priv fn check_tree(tree: Tree, group_id: [u8]) fails { MlsError } {
+    for index in 0..leaf_count(tree) {
+        if tree.nodes[index * 2] is .Some(.Leaf(leaf)) { check_leaf(leaf, group_id, index)? }
+    }
+    check_keys_are_distinct(tree)?
+    check_unmerged_leaves(tree)?
+    check_parent_hashes(tree)?
+}
+
+priv fn write_leaf(mut out: Vec<u8>, leaf: LeafNode) {
+    out.push_bytes(leaf.signed)
+    write_bytes(mut out, leaf.signature)
+}
+
+priv fn new_leaf(signer: KeyPair, encryption_key: [u8], identity: [u8], move source: LeafSource, group_id: [u8], index: u64) -> LeafNode {
+    let signed: Vec<u8> = []
+    write_bytes(mut signed, encryption_key)
+    write_bytes(mut signed, signer.public)
+    signed.push_u16_be(BASIC_CREDENTIAL)
+    write_bytes(mut signed, identity)
+    for supported in [MLS_VERSION, CIPHER_SUITE] {
+        signed.push_byte(2)
+        signed.push_u16_be(supported)
+    }
+    signed.push_bytes([0, 0])
+    signed.push_byte(2)
+    signed.push_u16_be(BASIC_CREDENTIAL)
+    match source {
+        .KeyPackage => {
+            signed.push_byte(1)
+            signed.push_u64_be(0)
+            signed.push_u64_be(std.u64.MAX)
+        },
+        .Update => signed.push_byte(2),
+        .Commit { parent_hash } => {
+            signed.push_byte(3)
+            write_bytes(mut signed, parent_hash)
+        },
+    }
+    signed.push_byte(0)
+    let leaf = LeafNode {
+        encryption_key: encryption_key.to_vec(), signature_key: signer.public.clone(), identity: identity.to_vec(),
+        supports_dave: true, source: move source, signed: move signed, signature: [],
+    }
+    leaf.signature = sign_with_label(signer, "LeafNodeTBS", leaf_signed_content(leaf, group_id, index))
+    leaf
+}
+
+priv fn lists_u16(values: [u8], wanted: u16) -> bool {
+    let from = std.bytes.Reader.new(values)
+    while from.u16_be() is .Some(value) { if value == wanted { return true } }
+    false
+}
+
+priv fn read_leaf(data: [u8], mut from: std.bytes.Reader) -> LeafNode fails { MlsError } {
+    let start = from.pos()
+    let encryption_key = read_bytes(mut from)?
+    let signature_key = read_bytes(mut from)?
+    if read_u16(mut from)? != BASIC_CREDENTIAL { fail MlsError { why: "a member has no basic credential" } }
+    let identity = read_bytes(mut from)?
+    let versions = read_bytes(mut from)?
+    let suites = read_bytes(mut from)?
+    let _extensions = read_bytes(mut from)?
+    let _proposals = read_bytes(mut from)?
+    let credentials = read_bytes(mut from)?
+    let source: LeafSource = match read_u8(mut from)? {
+        1 => {
+            let _not_before = read_u64(mut from)?
+            let _not_after = read_u64(mut from)?
+            LeafSource.KeyPackage
+        },
+        2 => .Update,
+        3 => .Commit { parent_hash: read_bytes(mut from)? },
+        _ => fail MlsError { why: "a member has an unknown source" },
+    }
+    let _leaf_extensions = read_bytes(mut from)?
+    let signed = data[start..from.pos()].to_vec()
+    LeafNode {
+        encryption_key, signature_key, identity,
+        supports_dave: lists_u16(versions, MLS_VERSION) && lists_u16(suites, CIPHER_SUITE) && lists_u16(credentials, BASIC_CREDENTIAL),
+        source, signed, signature: read_bytes(mut from)?,
+    }
+}
+
+priv fn read_parent(mut from: std.bytes.Reader) -> ParentNode fails { MlsError } {
+    let encryption_key = read_bytes(mut from)?
+    let parent_hash = read_bytes(mut from)?
+    let leaves = read_bytes(mut from)?
+    if leaves.len() % 4 != 0 { fail cut_short() }
+    let unmerged: Vec<u32> = []
+    let each = std.bytes.Reader.new(leaves)
+    while each.u32_be() is .Some(leaf) { unmerged.push(leaf) }
+    ParentNode { encryption_key, parent_hash, unmerged_leaves: unmerged }
+}
+
+priv fn read_tree(data: [u8]) -> Tree fails { MlsError } {
+    let from = std.bytes.Reader.new(data)
+    let nodes: Vec<Option<Node>> = []
+    while from.remaining() > 0 {
+        if !read_flag(mut from)? {
+            nodes.push(.None)
+            continue
+        }
+        let kind = read_u8(mut from)?
+        if kind != (if nodes.len() % 2 == 0 { LEAF_NODE } else { PARENT_NODE }) { fail MlsError { why: "the tree has a node in the wrong place" } }
+        nodes.push(if kind == LEAF_NODE { .Some(.Leaf(read_leaf(data, mut from)?)) } else { .Some(.Parent(read_parent(mut from)?)) })
+    }
+    if nodes.is_empty() || nodes[nodes.len() - 1] is .None { fail MlsError { why: "the tree ends with an empty place" } }
+    let width: u64 = 1
+    while width < nodes.len() { width = width * 2 + 1 }
+    while nodes.len() < width { nodes.push(.None) }
+    Tree { nodes }
+}
+
+priv fn write_tree(tree: Tree) -> Vec<u8> {
+    let used = tree.nodes.len()
+    while used > 0 && tree.nodes[used - 1] is .None { used -= 1 }
+    let out: Vec<u8> = []
+    for x in 0..used {
+        match tree.nodes[x] {
+            .None => out.push_byte(0),
+            .Some(.Leaf(leaf)) => {
+                out.push_bytes([1, LEAF_NODE])
+                write_leaf(mut out, leaf)
+            },
+            .Some(.Parent(parent)) => {
+                out.push_bytes([1, PARENT_NODE])
+                write_parent(mut out, parent, [])
+            },
+        }
+    }
+    out
+}

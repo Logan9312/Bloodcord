@@ -1,0 +1,310 @@
+namespace bloodcord.voice
+
+priv const CALL: u64 = 915768627272245349
+
+priv struct TestCall { discord: KeyPair, people: Vec<Dave>, time: u64, transition: u16 }
+
+priv fn test_call() -> TestCall needs { std.sys.Random } fails { MlsError } { TestCall { discord: random_key_pair()?, people: [], time: 1_000, transition: 0 } }
+
+priv fn test_external_sender(call: TestCall) -> Vec<u8> {
+    let out: Vec<u8> = []
+    write_bytes(mut out, call.discord.public)
+    out.push_u16_be(BASIC_CREDENTIAL)
+    write_bytes(mut out, b"discord")
+    out
+}
+
+priv fn test_proposal(signer: KeyPair, epoch: u64, change: [u8]) -> Vec<u8> {
+    let content: Vec<u8> = []
+    content.push_u16_be(PUBLIC_MESSAGE)
+    write_bytes(mut content, id_bytes(CALL))
+    content.push_u64_be(epoch)
+    content.push_byte(2)
+    content.push_u32_be(0)
+    content.push_byte(0)
+    content.push_byte(2)
+    content.push_bytes(change)
+    let message = signed_framing(content)
+    write_bytes(mut message, sign_with_label(signer, "FramedContentTBS", signed_framing(content)))
+    message
+}
+
+priv fn test_add(package: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = [0, 1]
+    out.push_bytes(package)
+    out
+}
+
+priv fn test_remove(leaf: u64) -> Vec<u8> {
+    let out: Vec<u8> = [0, 3]
+    out.push_u32_be(leaf.to_u32())
+    out
+}
+
+priv fn test_proposals(messages: Vec<Vec<u8>>) -> Vec<u8> {
+    let list: Vec<u8> = []
+    for message in messages { list.push_bytes(message) }
+    let out: Vec<u8> = [0]
+    write_bytes(mut out, list)
+    out
+}
+
+priv fn package_in(replies: Vec<DaveReply>) -> Vec<u8> {
+    for reply in replies { if reply is .KeyPackage(package) { return package.clone() } }
+    []
+}
+
+priv fn split_commit(bytes: [u8]) -> (Vec<u8>, Vec<u8>) fails { MlsError } {
+    let from = std.bytes.Reader.new(bytes)
+    read_mls_header(mut from, PUBLIC_MESSAGE)?
+    let _framing = read_framing(mut from)?
+    let _proposals = read_bytes(mut from)?
+    if read_flag(mut from)? { let _ = read_path(bytes, mut from)? }
+    for _ in 0..3 { let _ = read_bytes(mut from)? }
+    (bytes[..from.pos()].to_vec(), bytes[from.pos()..].to_vec())
+}
+
+priv fn is_established(dave: Dave) -> bool { dave.group is .Some(group) && group.context.epoch > 0 }
+
+priv fn test_change(mut call: TestCall, joining: Vec<Vec<u8>>, leaving: Vec<u64>, winner: u64) needs { std.sys.Random, std.Log } fails { MlsError } {
+    let epoch: u64 = 0
+    let messages: Vec<Vec<u8>> = []
+    for person in call.people {
+        if is_established(person) && person.group is .Some(group) {
+            epoch = group.context.epoch
+            for user in leaving {
+                for leaf in 0..leaf_count(group.tree) {
+                    if group.tree.nodes[leaf * 2] is .Some(.Leaf(member)) && member.identity == id_bytes(user) { messages.push(test_proposal(call.discord, epoch, test_remove(leaf))) }
+                }
+            }
+            break
+        }
+    }
+    let commits: Vec<Vec<u8>> = []
+    for i in 0..call.people.len() {
+        let own = id_bytes(call.people[i].me)
+        let received = messages.clone()
+        for package in joining {
+            let from = std.bytes.Reader.new(package)
+            if read_key_package(package, mut from)?.leaf.identity != own { received.push(test_proposal(call.discord, epoch, test_add(package))) }
+        }
+        if epoch > 0 && !is_established(call.people[i]) { continue }
+        for reply in dave_proposals(mut call.people[i], test_proposals(received))? { if reply is .Commit(bytes) { commits.push(bytes.clone()) } }
+    }
+    let (commit, welcome) = split_commit(commits[winner % commits.len()])?
+    assert (read_commit(commit)?.path is .Some(_)) == !leaving.is_empty()
+    call.transition += 1
+    for i in 0..call.people.len() {
+        let was_established = is_established(call.people[i])
+        let ready = dave_commit(mut call.people[i], call.transition, commit, call.time)?
+        let is_new = !is_established(call.people[i])
+        if is_new && !welcome.is_empty() { ready = dave_welcome(mut call.people[i], call.transition, welcome, call.time)? }
+        assert ready.len() == 1 && ready[0] is .Ready { .. }
+        assert !was_established || !is_new
+    }
+}
+
+priv fn test_execute(mut call: TestCall) { for i in 0..call.people.len() { dave_execute(mut call.people[i], call.transition, call.time) } }
+
+priv fn test_join(mut call: TestCall, users: Vec<u64>, winner: u64) needs { std.sys.Random, std.Log } fails { MlsError } {
+    let packages: Vec<Vec<u8>> = []
+    for user in users {
+        let person = dave(user, CALL)?
+        dave_external_sender(mut person, test_external_sender(call))?
+        packages.push(package_in(dave_start(mut person, DAVE_VERSION)?))
+        for known in call.people { let _ = person.users.insert(known.me) }
+        for i in 0..call.people.len() { let _ = call.people[i].users.insert(user) }
+        call.people.push(person)
+    }
+    if call.people.len() > 1 { test_change(mut call, packages, [], winner)? }
+}
+
+priv fn test_leave(mut call: TestCall, user: u64, winner: u64) -> Dave needs { std.sys.Random, std.Log } fails { MlsError, std.NotFound } {
+    let at = call.people.find_index({ person => person.me == user }) ?? 0
+    let gone = call.people.remove(at)?
+    for i in 0..call.people.len() { let _ = call.people[i].users.remove(user) }
+    test_change(mut call, [], [user], winner)?
+    gone
+}
+
+priv fn check_everyone_hears_everyone(mut call: TestCall) needs { std.test.Asserts } fails { MlsError } {
+    for speaker in 0..call.people.len() {
+        let user = call.people[speaker].me
+        let frame = dave_encrypt(mut call.people[speaker], b"hello") catch { MlsError { .. } => .None }
+        assert frame is .Some(_)
+        for listener in 0..call.people.len() {
+            if listener == speaker { continue }
+            let heard = dave_decrypt(mut call.people[listener], user, frame.clone() ?? [], call.time)?
+            assert heard == .Some(b"hello")
+            assert dave_decrypt(mut call.people[listener], user, frame.clone() ?? [], call.time)? is .None
+        }
+    }
+}
+
+test "two people start an encrypted call and hear each other" {
+    provide { std.sys.Host, std.Log.Null } {
+        let call = test_call()?
+        test_join(mut call, [1, 2], 1)?
+        assert dave_encrypt(mut call.people[0], b"early")? is .None
+        test_execute(mut call)
+        check_everyone_hears_everyone(mut call)?
+        assert call.people[0].group is .Some(a) && call.people[1].group is .Some(b) && a.secrets.authenticator == b.secrets.authenticator
+    }
+}
+
+test "someone who joins can't hear what was said before" {
+    provide { std.sys.Host, std.Log.Null } {
+        let call = test_call()?
+        test_join(mut call, [1, 2], 0)?
+        test_execute(mut call)
+        let earlier = dave_encrypt(mut call.people[0], b"secret")? ?? []
+        test_join(mut call, [3], 1)?
+        let during = dave_encrypt(mut call.people[0], b"secret")? ?? []
+        for frame in [earlier, during] {
+            assert dave_decrypt(mut call.people[2], 1, frame, call.time)? is .None
+            assert dave_decrypt(mut call.people[1], 1, frame, call.time)? == .Some(b"secret")
+        }
+        test_execute(mut call)
+        check_everyone_hears_everyone(mut call)?
+    }
+}
+
+test "someone who leaves can't hear what is said after" {
+    provide { std.sys.Host, std.Log.Null } {
+        let call = test_call()?
+        test_join(mut call, [1, 2, 3], 2)?
+        test_execute(mut call)
+        let gone = test_leave(mut call, 3, 0)?
+        test_execute(mut call)
+        check_everyone_hears_everyone(mut call)?
+        let after = dave_encrypt(mut call.people[0], b"secret")? ?? []
+        assert dave_decrypt(mut gone, 1, after, call.time)? is .None
+        let theirs = dave_encrypt(mut gone, b"still here")? ?? []
+        assert dave_decrypt(mut call.people[0], 3, theirs, call.time)? == .Some(b"still here")
+        let late = dave_encrypt(mut gone, b"still here")? ?? []
+        assert dave_decrypt(mut call.people[0], 3, late, call.time + OLD_KEYS_KEPT_MS)? is .None
+    }
+}
+
+test "a changed, repeated or misattributed frame is refused" {
+    provide { std.sys.Host, std.Log.Null } {
+        let call = test_call()?
+        test_join(mut call, [1, 2, 3], 0)?
+        test_execute(mut call)
+        let frame = dave_encrypt(mut call.people[0], b"hello")? ?? []
+        for i in 0..frame.len() {
+            let changed = frame.clone()
+            changed[i] ^= 1
+            assert dave_decrypt(mut call.people[1], 1, changed, call.time)? is .None
+        }
+        assert dave_decrypt(mut call.people[1], 3, frame, call.time)? is .None
+        assert dave_decrypt(mut call.people[1], 9, frame, call.time)? is .None
+        assert dave_decrypt(mut call.people[1], 1, b"not encrypted", call.time)? is .None
+        assert dave_decrypt(mut call.people[1], 1, frame, call.time)? == .Some(b"hello")
+        assert dave_decrypt(mut call.people[1], 1, frame, call.time)? is .None
+        assert dave_decrypt(mut call.people[1], 1, SILENCE, call.time)? == .Some(SILENCE.to_vec())
+    }
+}
+
+test "only Discord can add people, and only people in the call" {
+    provide { std.sys.Host, std.Log.Null } {
+        let call = test_call()?
+        test_join(mut call, [1, 2], 0)?
+        test_execute(mut call)
+        let stranger = dave(7, CALL)?
+        let package = package_in(dave_start(mut stranger, DAVE_VERSION)?)
+        let proposal = test_proposals([test_proposal(call.discord, 1, test_add(package))])
+        assert (try dave_proposals(mut call.people[0], proposal)) is .Err(err) && err.why.contains("isn't in the call")
+        let _ = call.people[0].users.insert(7)
+        let forged = test_proposals([test_proposal(random_key_pair()?, 1, test_add(package))])
+        assert (try dave_proposals(mut call.people[0], forged)) is .Err(err) && err.why.contains("signature")
+        assert call.people[0].proposals.is_empty()
+        assert dave_proposals(mut call.people[0], proposal)?.len() == 1
+    }
+}
+
+test "a member recovers from a commit it can't read" {
+    provide { std.sys.Host, std.Log.Null } {
+        let call = test_call()?
+        test_join(mut call, [1, 2], 0)?
+        test_execute(mut call)
+        let replies = dave_commit(mut call.people[0], 9, b"nonsense", call.time)?
+        assert replies.len() == 2 && replies[0] is .Invalid { transition_id: 9 } && replies[1] is .KeyPackage(_)
+        assert dave_encrypt(mut call.people[0], b"hello")? is .Some(_)
+    }
+}
+
+test "revoked proposals are forgotten" {
+    provide { std.sys.Host, std.Log.Null } {
+        let call = test_call()?
+        test_join(mut call, [1, 2, 3], 0)?
+        test_execute(mut call)
+        let _ = dave_proposals(mut call.people[0], test_proposals([test_proposal(call.discord, 1, test_remove(1))]))?
+        assert call.people[0].proposals.len() == 1
+        let list: Vec<u8> = []
+        write_bytes(mut list, call.people[0].proposals[0].id)
+        let revoke: Vec<u8> = [1]
+        write_bytes(mut revoke, list)
+        assert dave_proposals(mut call.people[0], revoke)?.is_empty()
+        assert call.people[0].proposals.is_empty()
+    }
+}
+
+test "the last person in a call stops sending until someone joins" {
+    provide { std.sys.Host, std.Log.Null } {
+        let call = test_call()?
+        test_join(mut call, [1, 2], 0)?
+        test_execute(mut call)
+        assert dave_prepare_epoch(mut call.people[0], 1, DAVE_VERSION)?.len() == 1
+        assert dave_encrypt(mut call.people[0], b"hello")? is .Some(_)
+        assert dave_prepare_transition(mut call.people[0], 0, DAVE_VERSION, call.time).is_empty()
+        assert dave_encrypt(mut call.people[0], b"hello")? is .None
+    }
+}
+
+test "a stage channel's call isn't end-to-end encrypted" {
+    provide { std.sys.Host, std.Log.Null } {
+        let person = dave(1, CALL)?
+        assert dave_start(mut person, 0)?.is_empty()
+        assert dave_encrypt(mut person, b"hello")? == .Some(b"hello")
+        assert dave_decrypt(mut person, 2, b"hi", 0)? == .Some(b"hi")
+    }
+}
+
+test "frame keys change every 16 million frames" {
+    provide { std.sys.Host, std.Log.Null } {
+        let call = test_call()?
+        test_join(mut call, [1, 2], 0)?
+        let .Some(group) = call.people[0].group.clone() else { assert false; return }
+        let sender = frame_sender(group, 1)
+        let receiver = frame_receiver(group, 1)
+        let before = parse_frame(encrypt_frame(mut sender, b"zero")?) ?? SealedFrame { nonce: 0, sealed: [], tag: [] }
+        sender.next_nonce = 0x00ff_ffff
+        let last = parse_frame(encrypt_frame(mut sender, b"one")?) ?? before
+        let first = parse_frame(encrypt_frame(mut sender, b"two")?) ?? before
+        assert last.nonce >> 24 == 0 && first.nonce >> 24 == 1
+        assert decrypt_frame(mut receiver, first)? == .Some(b"two")
+        assert decrypt_frame(mut receiver, last)? == .Some(b"one")
+        assert decrypt_frame(mut receiver, before)? is .None
+        sender.next_nonce = 0x1_0000_0000
+        assert (try encrypt_frame(mut sender, b"never")) is .Err(_)
+    }
+}
+
+test "frames recorded from another implementation are understood" {
+    let ratchet = KeyRatchet { generation: 0, secret: from_hex("321726e0d8fc7af32449c1b7be970846") }
+    let receiver = FrameReceiver { ratchet, previous: .None, highest_nonce: 0, seen: Vec.filled<u64>(FRAMES_REMEMBERED, 0) }
+    for (frame, said) in [
+        ("d68a5d2be03dab6255ee93700c010cfafa", "hello"),
+        ("26657c20587185905835f0c9d701c8d287dac61f0206bdff73a0467c98319e9b1631e7020cfafa", "from another implementation"),
+    ] {
+        let sealed = parse_frame(from_hex(frame)) ?? SealedFrame { nonce: 0, sealed: [], tag: [] }
+        assert decrypt_frame(mut receiver, sealed)? == .Some(utf8(said))
+    }
+}
+
+priv fn utf8(text: str) -> Vec<u8> {
+    let out: Vec<u8> = []
+    out.push_bytes(std.bytes.of_str(text))
+    out
+}

@@ -1,0 +1,103 @@
+namespace bloodcord.voice
+
+priv const OP_IDENTIFY: u64 = 0
+priv const OP_SELECT_PROTOCOL: u64 = 1
+priv const OP_READY: u64 = 2
+priv const OP_HEARTBEAT: u64 = 3
+priv const OP_SESSION_DESCRIPTION: u64 = 4
+priv const OP_SPEAKING: u64 = 5
+priv const OP_HEARTBEAT_ACK: u64 = 6
+priv const OP_RESUME: u64 = 7
+priv const OP_HELLO: u64 = 8
+priv const OP_RESUMED: u64 = 9
+priv const OP_CLIENTS_CONNECT: u64 = 11
+priv const OP_CLIENT_DISCONNECT: u64 = 13
+priv const OP_PREPARE_TRANSITION: u64 = 21
+priv const OP_EXECUTE_TRANSITION: u64 = 22
+priv const OP_TRANSITION_READY: u64 = 23
+priv const OP_PREPARE_EPOCH: u64 = 24
+priv const OP_EXTERNAL_SENDER: u64 = 25
+priv const OP_KEY_PACKAGE: u64 = 26
+priv const OP_PROPOSALS: u64 = 27
+priv const OP_COMMIT_WELCOME: u64 = 28
+priv const OP_ANNOUNCE_COMMIT: u64 = 29
+priv const OP_WELCOME: u64 = 30
+priv const OP_INVALID_COMMIT_WELCOME: u64 = 31
+
+@derive(std.Json)
+priv struct IncomingText { op: u64, @std.Json(raw, omit_empty) d: str, @std.Json(omit_empty) seq: Option<i64> }
+
+@derive(std.Json)
+priv struct OutgoingText<T> { op: u64, d: T }
+
+@derive(Eq, std.Show)
+priv struct VoiceMessage { op: u64, seq: Option<i64>, json: str = "", binary: Vec<u8> = [] }
+
+@derive(std.Json)
+priv struct IdentifyBody { server_id: str, user_id: str, session_id: str, token: str, max_dave_protocol_version: u16 }
+
+@derive(std.Json)
+priv struct ResumeBody { server_id: str, session_id: str, token: str, seq_ack: i64 }
+
+@derive(std.Json)
+priv struct HeartbeatBody { t: u64, seq_ack: i64 }
+
+@derive(std.Json)
+priv struct HelloBody { heartbeat_interval: f64 }
+
+@derive(std.Json)
+priv struct ReadyBody { ssrc: u32, ip: str, port: u16, modes: Vec<str> }
+
+@derive(std.Json)
+priv struct ProtocolData { address: str, port: u16, mode: str }
+
+@derive(std.Json)
+priv struct SelectProtocolBody { protocol: str, data: ProtocolData }
+
+@derive(std.Json)
+priv struct SessionDescriptionBody { mode: str, secret_key: Vec<u8>, dave_protocol_version: u16 }
+
+@derive(std.Json)
+priv struct SpeakingBody { speaking: u32, delay: u32, ssrc: u32 }
+
+@derive(std.Json)
+priv struct SpeakerBody { user_id: bloodcord.UserId, ssrc: u32 }
+
+@derive(std.Json)
+priv struct ClientsConnectBody { user_ids: Vec<bloodcord.UserId> }
+
+@derive(std.Json)
+priv struct ClientDisconnectBody { user_id: bloodcord.UserId }
+
+@derive(std.Json)
+priv struct PrepareTransitionBody { transition_id: u16, protocol_version: u16 }
+
+@derive(std.Json)
+priv struct TransitionBody { transition_id: u16 }
+
+@derive(std.Json)
+priv struct PrepareEpochBody { epoch: u64, protocol_version: u16 }
+
+priv fn text_message(text: str) -> VoiceMessage fails { std.json.Bad } {
+    let message = std.json.decode<IncomingText>(text)?
+    VoiceMessage { op: message.op, seq: message.seq, json: message.d.clone() }
+}
+
+priv fn binary_message(bytes: [u8]) -> VoiceMessage fails { MlsError } {
+    let from = std.bytes.Reader.new(bytes)
+    let seq = read_u16(mut from)?
+    let op = read_u8(mut from)?
+    VoiceMessage { op: op.to_u64(), seq: .Some(seq.to_i64()), binary: bytes[3..].to_vec() }
+}
+
+priv fn split_transition(bytes: [u8]) -> (u16, Vec<u8>) fails { MlsError } {
+    let from = std.bytes.Reader.new(bytes)
+    let transition_id = read_u16(mut from)?
+    (transition_id, bytes[2..].to_vec())
+}
+
+priv fn with_opcode(op: u64, payload: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = [op.to_u8()]
+    out.push_bytes(payload)
+    out
+}

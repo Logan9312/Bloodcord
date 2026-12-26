@@ -1,0 +1,249 @@
+namespace bloodcord.voice
+
+@derive(std.Json)
+priv struct OfficialRefHash { label: str, out: str, value: str }
+@derive(std.Json)
+priv struct OfficialExpand { secret: str, label: str, context: str, length: u64, out: str }
+@derive(std.Json)
+priv struct OfficialDerive { secret: str, label: str, out: str }
+@derive(std.Json)
+priv struct OfficialDeriveTree { secret: str, label: str, generation: u32, length: u64, out: str }
+@derive(std.Json)
+priv struct OfficialSign { r#priv: str, r#pub: str, content: str, label: str, signature: str }
+@derive(std.Json)
+priv struct OfficialEncrypt { r#priv: str, r#pub: str, label: str, context: str, plaintext: str, kem_output: str, ciphertext: str }
+@derive(std.Json)
+priv struct OfficialCrypto {
+    cipher_suite: u16,
+    ref_hash: OfficialRefHash, expand_with_label: OfficialExpand, derive_secret: OfficialDerive,
+    derive_tree_secret: OfficialDeriveTree, sign_with_label: OfficialSign, encrypt_with_label: OfficialEncrypt,
+}
+@derive(std.Json)
+priv struct OfficialExporter { label: str, context: str, length: u64, secret: str }
+@derive(std.Json)
+priv struct OfficialEpoch {
+    tree_hash: str, commit_secret: str, psk_secret: str, confirmed_transcript_hash: str, group_context: str, joiner_secret: str, welcome_secret: str,
+    init_secret: str, exporter_secret: str, epoch_authenticator: str, confirmation_key: str, membership_key: str, exporter: OfficialExporter,
+}
+@derive(std.Json)
+priv struct OfficialSchedule { cipher_suite: u16, group_id: str, initial_init_secret: str, epochs: Vec<OfficialEpoch> }
+@derive(std.Json)
+priv struct OfficialTranscript {
+    cipher_suite: u16,
+    confirmation_key: str, authenticated_content: str, interim_transcript_hash_before: str,
+    confirmed_transcript_hash_after: str, interim_transcript_hash_after: str,
+}
+@derive(std.Json)
+priv struct OfficialTreeMath { n_leaves: u64, root: u64, left: Vec<Option<u64>>, right: Vec<Option<u64>>, parent: Vec<Option<u64>>, sibling: Vec<Option<u64>> }
+@derive(std.Json)
+priv struct OfficialPsk { psk_id: str }
+@derive(std.Json)
+priv struct OfficialJoin { cipher_suite: u16, external_psks: Vec<OfficialPsk>, ratchet_tree: Option<str>, key_package: str, encryption_priv: str, init_priv: str, welcome: str, initial_epoch_authenticator: str }
+@derive(std.Json)
+priv struct OfficialTreeOperation { proposal: str, proposal_sender: u64, tree_before: str, tree_after: str, tree_hash_before: str, tree_hash_after: str }
+@derive(std.Json)
+priv struct OfficialTree { cipher_suite: u16, tree: str, group_id: str, tree_hashes: Vec<str>, resolutions: Vec<Vec<u64>> }
+@derive(std.Json)
+priv struct OfficialPathSecret { node: u64, path_secret: str }
+@derive(std.Json)
+priv struct OfficialLeafKeys { index: u64, encryption_priv: str, signature_priv: str, path_secrets: Vec<OfficialPathSecret> }
+@derive(std.Json)
+priv struct OfficialUpdatePath { sender: u64, update_path: str, path_secrets: Vec<Option<str>>, commit_secret: str, tree_hash_after: str }
+@derive(std.Json)
+priv struct OfficialPaths { cipher_suite: u16, epoch: u64, group_id: str, confirmed_transcript_hash: str, ratchet_tree: str, leaves_private: Vec<OfficialLeafKeys>, update_paths: Vec<OfficialUpdatePath> }
+
+priv fn unhex(text: str) -> Vec<u8> fails { std.Malformed } {
+    let out: Vec<u8> = []
+    let _ = out.push_hex_decoded(text)?
+    out
+}
+
+priv fn official<T: std.Json>(name: str) -> Vec<T> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    std.json.decode<Vec<T>>(std.sys.Fs.read_text("voice/official/$name.json")?)?
+}
+
+priv fn private_key(text: str) -> KeyPair fails { std.Malformed } { key_pair_from(array_32(unhex(text)?)) }
+
+priv fn without_length(bytes: [u8]) -> Vec<u8> fails { MlsError } {
+    let from = std.bytes.Reader.new(bytes)
+    read_bytes(mut from)?
+}
+
+test "MLS cryptography matches the official data" {
+    provide { std.sys.Host } {
+        let known = official<OfficialCrypto>("crypto-basics")?[1].clone()
+        assert known.cipher_suite == CIPHER_SUITE
+        assert hash_with_label(known.ref_hash.label, unhex(known.ref_hash.value)?) == unhex(known.ref_hash.out)?
+        let expand = known.expand_with_label
+        assert expand_with_label(unhex(expand.secret)?, expand.label, unhex(expand.context)?, expand.length) == unhex(expand.out)?
+        assert derive_secret(unhex(known.derive_secret.secret)?, known.derive_secret.label) == unhex(known.derive_secret.out)?
+        let tree = known.derive_tree_secret
+        assert derive_tree_secret(unhex(tree.secret)?, tree.label, tree.generation, tree.length) == unhex(tree.out)?
+
+        let sign = known.sign_with_label
+        check_signature(unhex(sign.r#pub)?, sign.label, unhex(sign.content)?, unhex(sign.signature)?)?
+        let own = sign_with_label(private_key(sign.r#priv)?, sign.label, unhex(sign.content)?)
+        check_signature(unhex(sign.r#pub)?, sign.label, unhex(sign.content)?, own)?
+        assert (try check_signature(unhex(sign.r#pub)?, "other", unhex(sign.content)?, own)) is .Err(_)
+
+        let encrypt = known.encrypt_with_label
+        let sealed = Ciphertext { kem_output: unhex(encrypt.kem_output)?, ciphertext: unhex(encrypt.ciphertext)? }
+        let receiver = private_key(encrypt.r#priv)?
+        assert receiver.public == unhex(encrypt.r#pub)?
+        assert decrypt_with_label(receiver, encrypt.label, unhex(encrypt.context)?, sealed)? == unhex(encrypt.plaintext)?
+        let again = encrypt_with_label(receiver.public, "ours", b"context", b"hello")?
+        assert decrypt_with_label(receiver, "ours", b"context", again)? == b"hello"
+        assert (try decrypt_with_label(receiver, "ours", b"other", again)) is .Err(_)
+    }
+}
+
+test "MLS epochs derive the official secrets" {
+    provide { std.sys.Host } {
+        let known = official<OfficialSchedule>("key-schedule")?[1].clone()
+        assert known.cipher_suite == CIPHER_SUITE
+        let init = unhex(known.initial_init_secret)?
+        for i in 0..known.epochs.len() {
+            let epoch = known.epochs[i].clone()
+            let context = GroupContext {
+                group_id: unhex(known.group_id)?, epoch: i, tree_hash: unhex(epoch.tree_hash)?,
+                confirmed_transcript_hash: unhex(epoch.confirmed_transcript_hash)?, extensions: [],
+            }
+            assert context_bytes(context) == unhex(epoch.group_context)?
+            let next = next_epoch(init, unhex(epoch.commit_secret)?, context, unhex(epoch.psk_secret)?)
+            assert next.joiner == unhex(epoch.joiner_secret)? && next.welcome == unhex(epoch.welcome_secret)?
+            assert next.secrets.exporter == unhex(epoch.exporter_secret)? && next.secrets.confirmation == unhex(epoch.confirmation_key)?
+            assert next.secrets.membership == unhex(epoch.membership_key)? && next.secrets.authenticator == unhex(epoch.epoch_authenticator)?
+            assert next.secrets.init == unhex(epoch.init_secret)?
+            let exported = expand_with_label(derive_secret(next.secrets.exporter, epoch.exporter.label), "exported", hash(unhex(epoch.exporter.context)?), epoch.exporter.length)
+            assert exported == unhex(epoch.exporter.secret)?
+            init = next.secrets.init.clone()
+        }
+    }
+}
+
+test "MLS transcript hashes match the official data" {
+    provide { std.sys.Host } {
+        let known = official<OfficialTranscript>("transcript-hashes")?[1].clone()
+        assert known.cipher_suite == CIPHER_SUITE
+        let bytes = unhex(known.authenticated_content)?
+        let from = std.bytes.Reader.new(bytes)
+        assert read_u16(mut from)? == PUBLIC_MESSAGE
+        assert read_framing(mut from)?.kind is .Commit
+        let _proposals = read_bytes(mut from)?
+        if read_flag(mut from)? { let _ = read_path(bytes, mut from)? }
+        let content = bytes[..from.pos()].to_vec()
+        let signature = read_bytes(mut from)?
+        let tag = read_bytes(mut from)?
+        read_end(from)?
+        let confirmed = confirmed_hash(unhex(known.interim_transcript_hash_before)?, content, signature)
+        assert confirmed == unhex(known.confirmed_transcript_hash_after)?
+        assert mac(unhex(known.confirmation_key)?, confirmed) == tag
+        assert interim_hash(confirmed, tag) == unhex(known.interim_transcript_hash_after)?
+    }
+}
+
+test "MLS tree positions match the official data" {
+    provide { std.sys.Host } {
+        for known in official<OfficialTreeMath>("tree-math")? {
+            assert root_of(Tree { nodes: Vec.filled<Option<Node>>(known.n_leaves * 2 - 1, .None) }) == known.root
+            for x in 0..known.left.len() {
+                if known.left[x] is .Some(left) { assert left_child(x) == left }
+                if known.right[x] is .Some(right) { assert right_child(x) == right }
+                if known.parent[x] is .Some(parent) { assert parent_of(x) == parent }
+                if known.sibling[x] is .Some(sibling) { assert sibling_of(x) == sibling }
+            }
+        }
+    }
+}
+
+test "official MLS trees are valid and hash the same" {
+    provide { std.sys.Host } {
+        for known in official<OfficialTree>("tree-validation")? {
+            if known.cipher_suite != CIPHER_SUITE { continue }
+            let bytes = without_length(unhex(known.tree)?)?
+            let tree = read_tree(bytes)?
+            assert write_tree(tree) == bytes
+            assert tree.nodes.len() == known.tree_hashes.len()
+            for x in 0..tree.nodes.len() {
+                assert tree_hash(tree, x) == unhex(known.tree_hashes[x])?
+                assert resolution(tree, x) == known.resolutions[x]
+            }
+            check_tree(tree, unhex(known.group_id)?)?
+            assert (try check_tree(tree, b"another group")) is .Err(_) || tree.nodes.len() == 1 || !tree.nodes.any({ node => node is .Some(.Parent(_)) })
+        }
+    }
+}
+
+test "adding and removing members changes a tree the official way" {
+    provide { std.sys.Host } {
+        let tried: u64 = 0
+        for known in official<OfficialTreeOperation>("tree-operations")? {
+            let tree = read_tree(without_length(unhex(known.tree_before)?)?)?
+            assert tree_hash(tree, root_of(tree)) == unhex(known.tree_hash_before)?
+            let proposal = unhex(known.proposal)?
+            let from = std.bytes.Reader.new(proposal)
+            match read_u16(mut from)? {
+                1 => {
+                    let start = from.pos()
+                    let _version_and_suite = read_u32(mut from)?
+                    let _init_key = read_bytes(mut from)?
+                    assert start < from.pos()
+                    let _ = add_leaf(mut tree, read_leaf(proposal, mut from)?)
+                },
+                3 => remove_leaf(mut tree, read_u32(mut from)?.to_u64())?,
+                _ => continue,
+            }
+            tried += 1
+            assert write_tree(tree) == without_length(unhex(known.tree_after)?)?
+            assert tree_hash(tree, root_of(tree)) == unhex(known.tree_hash_after)?
+        }
+        assert tried == 4
+    }
+}
+
+test "a member joins the official groups" {
+    provide { std.sys.Host } {
+        for known in official<OfficialJoin>("passive-client-welcome")? {
+            if known.cipher_suite != CIPHER_SUITE || !known.external_psks.is_empty() || known.ratchet_tree is .Some(_) { continue }
+            let pending = PendingMember { package: unhex(known.key_package)?[4..].to_vec(), init: private_key(known.init_priv)?, leaf: private_key(known.encryption_priv)? }
+            let group = join_group(unhex(known.welcome)?[4..], pending)?
+            assert group.secrets.authenticator == unhex(known.initial_epoch_authenticator)?
+        }
+    }
+}
+
+priv fn member_of(known: OfficialPaths, keys: OfficialLeafKeys) -> Group fails { MlsError, std.Malformed } {
+    let tree = read_tree(without_length(unhex(known.ratchet_tree)?)?)?
+    let path_keys = Map.new<u64, KeyPair>()
+    for secret in keys.path_secrets { path_keys.insert(secret.node, derive_key_pair(derive_secret(unhex(secret.path_secret)?, "node"))?) }
+    Group {
+        context: GroupContext {
+            group_id: unhex(known.group_id)?, epoch: known.epoch, tree_hash: tree_hash(tree, root_of(tree)),
+            confirmed_transcript_hash: unhex(known.confirmed_transcript_hash)?, extensions: [],
+        },
+        interim_transcript_hash: [], tree, leaf: keys.index, leaf_key: private_key(keys.encryption_priv)?, path_keys, secrets: epoch_secrets([]),
+    }
+}
+
+test "every member reads the secrets in the official commits" {
+    provide { std.sys.Host } {
+        for known in official<OfficialPaths>("treekem")? {
+            if known.cipher_suite != CIPHER_SUITE { continue }
+            for update in known.update_paths {
+                let bytes = unhex(update.update_path)?
+                let from = std.bytes.Reader.new(bytes)
+                let path = read_path(bytes, mut from)?
+                for keys in known.leaves_private {
+                    if keys.index == update.sender { continue }
+                    let group = member_of(known, keys)?
+                    let tree = group.tree.clone()
+                    let steps = merge_path(mut tree, update.sender, path, group.context.group_id)?
+                    let context = group.context.clone()
+                    context.tree_hash = tree_hash(tree, root_of(tree))
+                    assert context.tree_hash == unhex(update.tree_hash_after)?
+                    assert open_path(group, tree, steps, path, [], context)?.commit_secret == unhex(update.commit_secret)?
+                }
+            }
+        }
+    }
+}

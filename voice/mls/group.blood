@@ -1,0 +1,469 @@
+namespace bloodcord.voice
+
+priv struct EpochSecrets { exporter: Vec<u8>, confirmation: Vec<u8>, membership: Vec<u8>, authenticator: Vec<u8>, init: Vec<u8> }
+
+priv struct NextEpoch { joiner: Vec<u8>, welcome: Vec<u8>, secrets: EpochSecrets }
+
+priv struct Group {
+    context: GroupContext,
+    interim_transcript_hash: Vec<u8>,
+    tree: Tree,
+    leaf: u64,
+    leaf_key: KeyPair,
+    path_keys: Map<u64, KeyPair>,
+    secrets: EpochSecrets,
+}
+
+priv struct OwnCommit { message: Vec<u8>, welcome: Option<Vec<u8>>, next: Group }
+
+priv struct AppliedProposals { tree: Tree, added: Vec<AddedMember>, removed: Vec<u64> }
+
+priv struct AddedMember { leaf: u64, package: KeyPackage }
+
+priv fn epoch_secrets(epoch_secret: [u8]) -> EpochSecrets {
+    EpochSecrets {
+        exporter: derive_secret(epoch_secret, "exporter"),
+        confirmation: derive_secret(epoch_secret, "confirm"),
+        membership: derive_secret(epoch_secret, "membership"),
+        authenticator: derive_secret(epoch_secret, "authentication"),
+        init: derive_secret(epoch_secret, "init"),
+    }
+}
+
+priv fn epoch_from_joiner(joiner: [u8], context: GroupContext, psk_secret: [u8]) -> NextEpoch {
+    let member_secret = extract(joiner, psk_secret)
+    NextEpoch {
+        joiner: joiner.to_vec(),
+        welcome: derive_secret(member_secret, "welcome"),
+        secrets: epoch_secrets(expand_with_label(member_secret, "epoch", context_bytes(context), HASH_LEN)),
+    }
+}
+
+priv const NO_PSK: [u8; 32] = [0u8; 32]
+
+priv fn next_epoch(init_secret: [u8], commit_secret: [u8], context: GroupContext, psk_secret: [u8] = NO_PSK) -> NextEpoch {
+    let joiner = expand_with_label(extract(init_secret, commit_secret), "joiner", context_bytes(context), HASH_LEN)
+    epoch_from_joiner(joiner, context, psk_secret)
+}
+
+priv fn export_secret(group: Group, label: str, context: [u8], length: u64) -> Vec<u8> requires length <= 255 * 32 {
+    expand_with_label(derive_secret(group.secrets.exporter, label), "exported", hash(context), length)
+}
+
+priv fn confirmed_hash(interim: [u8], content: [u8], signature: [u8]) -> Vec<u8> {
+    let input = interim.to_vec()
+    input.push_bytes(content)
+    write_bytes(mut input, signature)
+    hash(input)
+}
+
+priv fn interim_hash(confirmed: [u8], confirmation_tag: [u8]) -> Vec<u8> {
+    let input = confirmed.to_vec()
+    write_bytes(mut input, confirmation_tag)
+    hash(input)
+}
+
+priv fn create_group(group_id: [u8], signer: KeyPair, identity: [u8], external: ExternalSender) -> Group needs { std.sys.Random } fails { MlsError } {
+    let leaf_key = random_key_pair()?
+    let tree = Tree { nodes: [.Some(.Leaf(new_leaf(signer, leaf_key.public, identity, .KeyPackage, [], 0)))] }
+    let context = GroupContext { group_id: group_id.to_vec(), epoch: 0, tree_hash: tree_hash(tree, 0), confirmed_transcript_hash: [], extensions: group_extensions(external) }
+    let secrets = epoch_secrets(random_bytes(HASH_LEN)?)
+    let interim = interim_hash([], mac(secrets.confirmation, []))
+    Group { context, interim_transcript_hash: interim, tree, leaf: 0, leaf_key, path_keys: Map.new<u64, KeyPair>(), secrets }
+}
+
+priv fn members(group: Group) -> Vec<Vec<u8>> {
+    let out: Vec<Vec<u8>> = []
+    for leaf in 0..leaf_count(group.tree) { if group.tree.nodes[leaf * 2] is .Some(.Leaf(member)) { out.push(member.identity.clone()) } }
+    out
+}
+
+priv fn apply_proposals(tree: Tree, proposals: Vec<Proposal>) -> AppliedProposals fails { MlsError } {
+    let applied = AppliedProposals { tree: tree.clone(), added: [], removed: [] }
+    for proposal in proposals {
+        if proposal.change is .Remove { leaf } {
+            remove_leaf(mut applied.tree, leaf)?
+            applied.removed.push(leaf)
+        }
+    }
+    for proposal in proposals {
+        if proposal.change is .Add(package) { applied.added.push(AddedMember { leaf: add_leaf(mut applied.tree, package.leaf.clone()), package: package.clone() }) }
+    }
+    applied
+}
+
+priv fn existing_receivers(tree: Tree, x: u64, added: Vec<AddedMember>) -> Vec<u64> {
+    [place for place in resolution(tree, x) if !added.any({ member => member.leaf * 2 == place })]
+}
+
+priv fn place_path(mut tree: Tree, committer: u64, steps: Vec<PathStep>, keys: Vec<Vec<u8>>) -> Vec<u8> requires steps.len() == keys.len() {
+    for step in direct_path(tree, committer) { tree.nodes[step.node] = .None }
+    let above: Vec<u8> = []
+    let i = steps.len()
+    while i > 0 {
+        i -= 1
+        let parent = ParentNode { encryption_key: keys[i].clone(), parent_hash: above, unmerged_leaves: [] }
+        above = parent_hash_of(tree, parent, steps[i].other_child)
+        tree.nodes[steps[i].node] = .Some(.Parent(parent))
+    }
+    above
+}
+
+priv fn commit_content(group: Group, proposals: Vec<Proposal>, path: Option<UpdatePath>) -> Vec<u8> {
+    let out: Vec<u8> = []
+    out.push_u16_be(PUBLIC_MESSAGE)
+    write_bytes(mut out, group.context.group_id)
+    out.push_u64_be(group.context.epoch)
+    out.push_byte(1)
+    out.push_u32_be(group.leaf.to_u32())
+    out.push_byte(0)
+    out.push_byte(3)
+    let references: Vec<u8> = []
+    for proposal in proposals {
+        references.push_byte(2)
+        write_bytes(mut references, proposal.id)
+    }
+    write_bytes(mut out, references)
+    match path {
+        .Some(new) => {
+            out.push_byte(1)
+            write_path(mut out, new)
+        },
+        .None => out.push_byte(0),
+    }
+    out
+}
+
+priv fn signed_commit(content: [u8], context: GroupContext) -> Vec<u8> {
+    let out = signed_framing(content)
+    write_context(mut out, context)
+    out
+}
+
+priv fn membership_tag(group: Group, content: [u8], signature: [u8], confirmation_tag: [u8]) -> Vec<u8> {
+    let input = signed_commit(content, group.context)
+    write_bytes(mut input, signature)
+    write_bytes(mut input, confirmation_tag)
+    mac(group.secrets.membership, input)
+}
+
+priv struct OwnPath { tree: Tree, context: GroupContext, leaf_key: KeyPair, steps: Vec<PathStep>, secrets: Vec<Vec<u8>>, keys: Map<u64, KeyPair>, sent: Option<UpdatePath> }
+
+priv fn OwnPath.commit_secret(path: OwnPath) -> Vec<u8> {
+    if path.secrets.is_empty() { NO_PSK.to_vec() } else { path.secrets[path.secrets.len() - 1].clone() }
+}
+
+priv fn next_context(group: Group, tree: Tree) -> GroupContext {
+    let context = group.context.clone()
+    context.epoch += 1
+    context.tree_hash = tree_hash(tree, root_of(tree))
+    context
+}
+
+priv fn kept_path_keys(group: Group, tree: Tree) -> Map<u64, KeyPair> {
+    let kept = Map.new<u64, KeyPair>()
+    for x in group.path_keys.keys_view() { if x < tree.nodes.len() && private_key_for(group, tree, x) is .Some(pair) { kept.insert(x, pair) } }
+    kept
+}
+
+priv fn unchanged_path(group: Group, tree: Tree) -> OwnPath {
+    OwnPath { tree: tree.clone(), context: next_context(group, tree), leaf_key: group.leaf_key.clone(), steps: [], secrets: [], keys: kept_path_keys(group, tree), sent: .None }
+}
+
+priv fn new_path(group: Group, applied: AppliedProposals, signer: KeyPair) -> OwnPath needs { std.sys.Random } fails { MlsError } {
+    let tree = applied.tree.clone()
+    let steps = filtered_path(tree, group.leaf)
+    let leaf_key = random_key_pair()?
+    let secrets: Vec<Vec<u8>> = [random_bytes(HASH_LEN)?]
+    let pairs: Vec<KeyPair> = []
+    for i in 0..steps.len() {
+        pairs.push(derive_key_pair(derive_secret(secrets[i], "node"))?)
+        secrets.push(derive_secret(secrets[i], "path"))
+    }
+    let parent_hash = place_path(mut tree, group.leaf, steps, [pair.public.clone() for pair in pairs])
+    let identity = leaf_at(group.tree, group.leaf)?.identity
+    let leaf = new_leaf(signer, leaf_key.public, identity, .Commit { parent_hash }, group.context.group_id, group.leaf)
+    tree.nodes[group.leaf * 2] = .Some(.Leaf(leaf.clone()))
+
+    let context = next_context(group, tree)
+    let nodes: Vec<UpdatePathNode> = []
+    let keys = Map.new<u64, KeyPair>()
+    for i in 0..steps.len() {
+        let sealed: Vec<Ciphertext> = []
+        for receiver in existing_receivers(tree, steps[i].other_child, applied.added) {
+            sealed.push(encrypt_with_label(node_key(tree, receiver)?, "UpdatePathNode", context_bytes(context), secrets[i])?)
+        }
+        nodes.push(UpdatePathNode { encryption_key: pairs[i].public.clone(), secrets: sealed })
+        keys.insert(steps[i].node, pairs[i].clone())
+    }
+    OwnPath { tree, context, leaf_key, steps, secrets, keys, sent: .Some(UpdatePath { leaf, nodes }) }
+}
+
+priv fn commit_proposals(group: Group, proposals: Vec<Proposal>, signer: KeyPair) -> OwnCommit needs { std.sys.Random } fails { MlsError } {
+    let applied = apply_proposals(group.tree, proposals)?
+    if applied.removed.contains(group.leaf) { fail MlsError { why: "a member can't commit its own removal" } }
+    let path = if applied.removed.is_empty() { unchanged_path(group, applied.tree) } else { new_path(group, applied, signer)? }
+    check_keys_are_distinct(path.tree)?
+
+    let content = commit_content(group, proposals, path.sent)
+    let signature = sign_with_label(signer, "FramedContentTBS", signed_commit(content, group.context))
+    let context = path.context.clone()
+    context.confirmed_transcript_hash = confirmed_hash(group.interim_transcript_hash, content, signature)
+    let epoch = next_epoch(group.secrets.init, path.commit_secret(), context)
+    let confirmation_tag = mac(epoch.secrets.confirmation, context.confirmed_transcript_hash)
+
+    let message = signed_framing(content)
+    write_bytes(mut message, signature)
+    write_bytes(mut message, confirmation_tag)
+    write_bytes(mut message, membership_tag(group, content, signature, confirmation_tag))
+
+    let next = Group {
+        interim_transcript_hash: interim_hash(context.confirmed_transcript_hash, confirmation_tag),
+        context, tree: path.tree.clone(), leaf: group.leaf, leaf_key: path.leaf_key.clone(), path_keys: path.keys.clone(), secrets: epoch.secrets.clone(),
+    }
+    let welcome: Option<Vec<u8>> = if applied.added.is_empty() { .None } else { .Some(welcome_for(next, epoch, confirmation_tag, signer, applied.added, path.steps, path.secrets)?) }
+    OwnCommit { message, welcome, next }
+}
+
+priv fn welcome_for(
+    next: Group, epoch: NextEpoch, confirmation_tag: [u8], signer: KeyPair, added: Vec<AddedMember>, steps: Vec<PathStep>, secrets: Vec<Vec<u8>>,
+) -> Vec<u8> needs { std.sys.Random } fails { MlsError } {
+    let tree_extension: Vec<u8> = []
+    write_bytes(mut tree_extension, write_tree(next.tree))
+    let extensions: Vec<u8> = []
+    extensions.push_u16_be(RATCHET_TREE)
+    write_bytes(mut extensions, tree_extension)
+
+    let info = context_bytes(next.context)
+    write_bytes(mut info, extensions)
+    write_bytes(mut info, confirmation_tag)
+    info.push_u32_be(next.leaf.to_u32())
+    let signature = sign_with_label(signer, "GroupInfoTBS", info)
+    write_bytes(mut info, signature)
+    let sealed_info = seal(welcome_key(epoch.welcome), info)?
+
+    let each: Vec<u8> = []
+    for member in added {
+        let secret: Vec<u8> = []
+        write_bytes(mut secret, epoch.joiner)
+        let shared: Option<Vec<u8>> = .None
+        for i in 0..steps.len() { if shared is .None && is_under(member.leaf * 2, steps[i].node) { shared = .Some(secrets[i].clone()) } }
+        match shared {
+            .Some(path_secret) => {
+                secret.push_byte(1)
+                write_bytes(mut secret, path_secret)
+            },
+            .None => secret.push_byte(0),
+        }
+        secret.push_byte(0)
+        write_bytes(mut each, key_package_id(member.package))
+        write_ciphertext(mut each, encrypt_with_label(member.package.init_key, "Welcome", sealed_info, secret)?)
+    }
+    let out: Vec<u8> = []
+    out.push_u16_be(CIPHER_SUITE)
+    write_bytes(mut out, each)
+    write_bytes(mut out, sealed_info)
+    out
+}
+
+priv fn welcome_key(welcome_secret: [u8]) -> SealingKey {
+    SealingKey { key: expand_with_label(welcome_secret, "key", [], KEY_LEN), nonce: expand_with_label(welcome_secret, "nonce", [], NONCE_LEN) }
+}
+
+priv fn key_package_id(package: KeyPackage) -> Vec<u8> {
+    let bytes = package.signed.clone()
+    write_bytes(mut bytes, package.signature)
+    hash_with_label("MLS 1.0 KeyPackage Reference", bytes)
+}
+
+priv fn named_proposals(commit: CommitMessage, cached: Vec<Proposal>) -> Vec<Proposal> fails { MlsError } {
+    if commit.proposals.is_empty() { fail MlsError { why: "a commit changes nothing" } }
+    let out: Vec<Proposal> = []
+    for id in commit.proposals {
+        if out.any({ proposal => proposal.id == id }) { fail MlsError { why: "a commit uses a proposal twice" } }
+        let .Some(at) = cached.find_index({ proposal => proposal.id == id }) else { fail MlsError { why: "a commit uses a proposal that Discord didn't send" } }
+        out.push(cached[at].clone())
+    }
+    out
+}
+
+priv fn private_key_for(group: Group, tree: Tree, x: u64) -> Option<KeyPair> {
+    let key: Option<KeyPair> = if x == group.leaf * 2 { .Some(group.leaf_key.clone()) } else { group.path_keys.lookup(x) }
+    if key is .Some(pair) && (node_key(tree, x) ?? []) == pair.public { return .Some(pair.clone()) }
+    .None
+}
+
+priv struct OpenedPath { keys: Map<u64, KeyPair>, commit_secret: Vec<u8> }
+
+priv fn climb(tree: Tree, steps: [PathStep], first_secret: [u8]) -> OpenedPath fails { MlsError } {
+    let keys = Map.new<u64, KeyPair>()
+    let secret = first_secret.to_vec()
+    for step in steps {
+        let pair = derive_key_pair(derive_secret(secret, "node"))?
+        if pair.public != node_key(tree, step.node)? { fail MlsError { why: "a member sent a secret that doesn't match its key" } }
+        keys.insert(step.node, pair)
+        secret = derive_secret(secret, "path")
+    }
+    OpenedPath { keys, commit_secret: secret }
+}
+
+priv fn open_path(group: Group, tree: Tree, steps: Vec<PathStep>, path: UpdatePath, added: Vec<AddedMember>, context: GroupContext) -> OpenedPath fails { MlsError } {
+    for i in 0..steps.len() {
+        let receivers = existing_receivers(tree, steps[i].other_child, added)
+        if path.nodes[i].secrets.len() != receivers.len() { fail MlsError { why: "a commit has the wrong number of secrets" } }
+    }
+    for i in 0..steps.len() {
+        if !is_under(group.leaf * 2, steps[i].other_child) { continue }
+        let receivers = existing_receivers(tree, steps[i].other_child, added)
+        for j in 0..receivers.len() {
+            let .Some(key) = private_key_for(group, tree, receivers[j]) else { continue }
+            let secret = decrypt_with_label(key, "UpdatePathNode", context_bytes(context), path.nodes[i].secrets[j])?
+            return climb(tree, steps.view_of()[i..], secret)?
+        }
+    }
+    fail MlsError { why: "a commit has no secret for this member" }
+}
+
+priv fn merge_path(mut tree: Tree, committer: u64, path: UpdatePath, group_id: [u8]) -> Vec<PathStep> fails { MlsError } {
+    let before = leaf_at(tree, committer)?
+    if path.leaf.identity != before.identity || path.leaf.signature_key != before.signature_key { fail MlsError { why: "a commit changes who its sender is" } }
+    if path.leaf.encryption_key == before.encryption_key { fail MlsError { why: "a commit reuses its sender's old key" } }
+    check_leaf(path.leaf, group_id, committer)?
+    let steps = filtered_path(tree, committer)
+    if steps.len() != path.nodes.len() { fail MlsError { why: "a commit has the wrong number of keys" } }
+    for node in path.nodes { check_public_key(node.encryption_key)? }
+    let expected = place_path(mut tree, committer, steps, [node.encryption_key.clone() for node in path.nodes])
+    if !(path.leaf.source is .Commit { parent_hash }) || parent_hash != expected { fail MlsError { why: "a commit's parent hash is wrong" } }
+    tree.nodes[committer * 2] = .Some(.Leaf(path.leaf.clone()))
+    steps
+}
+
+priv fn apply_commit(group: Group, data: [u8], cached: Vec<Proposal>) -> Option<Group> fails { MlsError } {
+    let commit = read_commit(data)?
+    if commit.framing.group_id != group.context.group_id || commit.framing.epoch != group.context.epoch { fail MlsError { why: "a commit is for another group or epoch" } }
+    let .Member { leaf: committer } = commit.framing.sender else { fail MlsError { why: "a commit doesn't come from a member" } }
+    if committer == group.leaf { fail MlsError { why: "a commit claims to come from this member" } }
+    check_signature(leaf_at(group.tree, committer)?.signature_key, "FramedContentTBS", signed_commit(commit.content, group.context), commit.signature)?
+    if !std.crypto.ct_eq(commit.membership_tag, membership_tag(group, commit.content, commit.signature, commit.confirmation_tag)) {
+        fail MlsError { why: "a commit's membership tag is wrong" }
+    }
+
+    let applied = apply_proposals(group.tree, named_proposals(commit, cached)?)?
+    if applied.removed.contains(committer) { fail MlsError { why: "a commit removes its own sender" } }
+    if applied.removed.contains(group.leaf) { return .None }
+    let tree = applied.tree.clone()
+    let context = group.context.clone()
+    context.epoch += 1
+
+    let opened = OpenedPath { keys: Map.new<u64, KeyPair>(), commit_secret: NO_PSK.to_vec() }
+    if commit.path is .Some(path) {
+        let steps = merge_path(mut tree, committer, path, group.context.group_id)?
+        context.tree_hash = tree_hash(tree, root_of(tree))
+        opened = open_path(group, tree, steps, path, applied.added, context)?
+    } else {
+        if !applied.removed.is_empty() { fail MlsError { why: "a commit removes a member without changing the keys" } }
+        context.tree_hash = tree_hash(tree, root_of(tree))
+    }
+    check_keys_are_distinct(tree)?
+
+    context.confirmed_transcript_hash = confirmed_hash(group.interim_transcript_hash, commit.content, commit.signature)
+    let epoch = next_epoch(group.secrets.init, opened.commit_secret, context)
+    if !std.crypto.ct_eq(commit.confirmation_tag, mac(epoch.secrets.confirmation, context.confirmed_transcript_hash)) {
+        fail MlsError { why: "a commit's confirmation tag is wrong" }
+    }
+    let path_keys = opened.keys.clone()
+    let kept = kept_path_keys(group, tree)
+    for x in kept.keys_view() { if !path_keys.contains(x) && kept.lookup(x) is .Some(pair) { path_keys.insert(x, pair) } }
+    .Some(Group {
+        interim_transcript_hash: interim_hash(context.confirmed_transcript_hash, commit.confirmation_tag),
+        context, tree, leaf: group.leaf, leaf_key: group.leaf_key.clone(), path_keys, secrets: epoch.secrets.clone(),
+    })
+}
+
+priv struct GroupInfo { context: GroupContext, extensions: Vec<u8>, confirmation_tag: Vec<u8>, signer: u64, signed: Vec<u8>, signature: Vec<u8> }
+
+priv fn read_group_info(data: [u8]) -> GroupInfo fails { MlsError } {
+    let from = std.bytes.Reader.new(data)
+    let context = read_context(mut from)?
+    let extensions = read_bytes(mut from)?
+    let confirmation_tag = read_bytes(mut from)?
+    let signer = read_u32(mut from)?.to_u64()
+    let signed = data[..from.pos()].to_vec()
+    let signature = read_bytes(mut from)?
+    read_end(from)?
+    GroupInfo { context, extensions, confirmation_tag, signer, signed, signature }
+}
+
+priv fn tree_from_extensions(extensions: [u8]) -> Tree fails { MlsError } {
+    let from = std.bytes.Reader.new(extensions)
+    while from.remaining() > 0 {
+        let kind = read_u16(mut from)?
+        let content = read_bytes(mut from)?
+        if kind != RATCHET_TREE { continue }
+        let inside = std.bytes.Reader.new(content)
+        let nodes = read_bytes(mut inside)?
+        read_end(inside)?
+        return read_tree(nodes)?
+    }
+    fail MlsError { why: "a welcome has no member tree" }
+}
+
+priv struct WelcomeSecrets { joiner: Vec<u8>, path_secret: Option<Vec<u8>> }
+
+priv fn open_welcome_secrets(sealed_info: [u8], each: [u8], pending: PendingMember) -> WelcomeSecrets fails { MlsError } {
+    let id = hash_with_label("MLS 1.0 KeyPackage Reference", pending.package)
+    let from = std.bytes.Reader.new(each)
+    while from.remaining() > 0 {
+        let receiver = read_bytes(mut from)?
+        let sealed = read_ciphertext(mut from)?
+        if receiver != id { continue }
+        let opened = decrypt_with_label(pending.init, "Welcome", sealed_info, sealed)?
+        let secret = std.bytes.Reader.new(opened)
+        let joiner = read_bytes(mut secret)?
+        let path_secret: Option<Vec<u8>> = if read_flag(mut secret)? { .Some(read_bytes(mut secret)?) } else { .None }
+        if !read_bytes(mut secret)?.is_empty() { fail MlsError { why: "a welcome needs a pre-shared key" } }
+        read_end(secret)?
+        return WelcomeSecrets { joiner, path_secret }
+    }
+    fail MlsError { why: "a welcome isn't for this member" }
+}
+
+priv fn join_group(welcome: [u8], pending: PendingMember) -> Group fails { MlsError } {
+    let from = std.bytes.Reader.new(welcome)
+    if read_u16(mut from)? != CIPHER_SUITE { fail MlsError { why: "a welcome uses a different kind of encryption" } }
+    let each = read_bytes(mut from)?
+    let sealed_info = read_bytes(mut from)?
+    read_end(from)?
+    let secrets = open_welcome_secrets(sealed_info, each, pending)?
+    let info = read_group_info(open(welcome_key(derive_secret(extract(secrets.joiner, NO_PSK), "welcome")), sealed_info)?)?
+    let context = info.context.clone()
+
+    let tree = tree_from_extensions(info.extensions)?
+    check_tree(tree, context.group_id)?
+    if tree_hash(tree, root_of(tree)) != context.tree_hash { fail MlsError { why: "a welcome's member tree doesn't match its group" } }
+    check_signature(leaf_at(tree, info.signer)?.signature_key, "GroupInfoTBS", info.signed, info.signature)?
+    let epoch = epoch_from_joiner(secrets.joiner, context, NO_PSK)
+    if !std.crypto.ct_eq(info.confirmation_tag, mac(epoch.secrets.confirmation, context.confirmed_transcript_hash)) {
+        fail MlsError { why: "a welcome's confirmation tag is wrong" }
+    }
+
+    let leaf = own_leaf(tree, pending)?
+    let path_keys = Map.new<u64, KeyPair>()
+    if secrets.path_secret is .Some(path_secret) {
+        let shared: Vec<PathStep> = [step.clone() for step in direct_path(tree, info.signer) if is_under(leaf * 2, step.node) && tree.nodes[step.node] is .Some(_)]
+        path_keys = climb(tree, shared, path_secret)?.keys.clone()
+    }
+    Group {
+        interim_transcript_hash: interim_hash(context.confirmed_transcript_hash, info.confirmation_tag),
+        context, tree, leaf, leaf_key: pending.leaf.clone(), path_keys, secrets: epoch.secrets.clone(),
+    }
+}
+
+priv fn own_leaf(tree: Tree, pending: PendingMember) -> u64 fails { MlsError } {
+    let from = std.bytes.Reader.new(pending.package)
+    let package = read_key_package(pending.package, mut from)?
+    for leaf in 0..leaf_count(tree) {
+        if tree.nodes[leaf * 2] is .Some(.Leaf(member)) && member.signed == package.leaf.signed && member.signature == package.leaf.signature { return leaf }
+    }
+    fail MlsError { why: "a welcome's group doesn't include this member" }
+}
