@@ -97,7 +97,7 @@ In `package.blood`:
 Package {
     name: "mybot"
     entry: "mybot.main"
-    toolchain: "0.0.24"
+    toolchain: "0.0.25"
     deps: [
         Dep {
             name: "bloodcord"
