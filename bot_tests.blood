@@ -107,3 +107,10 @@ test "a bot can choose how much it logs" {
         provide { StderrLogFrom(.Info) } { assert std.Log.enabled(.Info, "") && !std.Log.enabled(.Debug, "") }
     }
 }
+
+test "a bot is only warned about intents it doesn't have" {
+    let handled: Vec<str> = ["GUILD_MEMBER_ADD", "THREAD_MEMBERS_UPDATE"]
+    assert intent_warnings(intent_bits([], handled), handled) == []
+    assert intent_warnings(intent_bits([], ["THREAD_MEMBERS_UPDATE"]), ["THREAD_MEMBERS_UPDATE"]).len() == 1
+    assert intent_warnings(intent_bits([], ["MESSAGE_CREATE"]), ["MESSAGE_CREATE"]).len() == 1
+}

@@ -20,12 +20,12 @@ priv struct RateLimitBody { retry_after: f64, global: bool }
 
 priv const UNEXPLAINED_WAIT_MS: u64 = 5_000
 priv const WORTH_LOGGING_MS: u64 = 5_000
+priv const LONGEST_SLEEP_SECONDS: f64 = 3_153_600_000.0
 priv const REPLY_CHECK_MS: u64 = 10
 
 priv fn seconds_to_ms(seconds: f64) -> u64 {
     if seconds.is_nan() || seconds <= 0.0 { return 0 }
-    if seconds > 604_800.0 { return 604_800_000 }
-    (seconds * 1000.0).ceil().to_u64()
+    (std.num.min(seconds, LONGEST_SLEEP_SECONDS) * 1000.0).ceil().to_u64()
 }
 
 priv fn header_ms(value: Option<str>) -> Option<u64> {

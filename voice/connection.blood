@@ -347,7 +347,7 @@ priv fn talk_and_listen(
         }
         let speaking = fork {
             let spoken = try speak(line, session.media, socket, sender.clone())
-            let _ = session.ended.try_send(if spoken is .Err(why) { .Refused(why.clone()) } else { .Left })
+            let _ = session.ended.try_send(if spoken is .Err(end) { end.clone() } else { .Left })
         }
         let end = keep_session(line, session, mut trip, move conn, mut talk)
         std.tasks.Task.cancel(move hearing)

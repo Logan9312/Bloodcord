@@ -50,9 +50,8 @@ test "files joined end to end play one after the other" {
 test "a file that is damaged, isn't opus or isn't stereo says so" {
     let good = test_file([test_page(4, [2], [0xfc, 1])])
     assert opus_frames(good)?.len() == 1
-    let whole_pages: Vec<u64> = [test_page(2, [19], HEAD).len(), test_file([]).len()]
     for length in 4..good.len() {
-        if !whole_pages.contains(length) { assert (try opus_frames(good.view_of()[..length])) is .Err(.Damaged) }
+        if length != test_file([]).len() { assert (try opus_frames(good.view_of()[..length])) is .Err(.Damaged) }
     }
     assert (try opus_frames([])) is .Err(.NotOpus)
     assert (try opus_frames(b"ID3 this is an mp3 file, not an opus file")) is .Err(.NotOpus)

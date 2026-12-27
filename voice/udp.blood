@@ -109,6 +109,7 @@ priv fn next_frame(outgoing: std.sync.Channel<Frame>, silent_frames_left: u64) -
     outgoing.recv_timeout(if silent_frames_left > 0 { 0 } else { KEEP_ALIVE_MS * 1_000_000 })
 }
 
+priv const SENDS_FAILED_IN_A_ROW: u64 = 50
 priv const READY_CHECK_MS: u64 = 20
 
 priv fn wait_until_heard(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>) -> bool needs { std.tasks.Tasks } {
@@ -119,11 +120,12 @@ priv fn wait_until_heard(line: Line, media: std.sync.Shared<std.sync.Mutex<Media
 }
 
 priv fn speak(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket: std.os.Fd, move sender: PacketSender)
-    needs { std.sys.Net, std.sys.Clock, std.tasks.Tasks } fails { VoiceError } {
+    needs { std.sys.Net, std.sys.Clock, std.tasks.Tasks } fails { SessionEnd } {
     if !wait_until_heard(line, media) { return }
     let _ = line.joined.try_send(())
     let silent_frames_left: u64 = 0
     let next_at: u64 = 0
+    let failed_sends: u64 = 0
     loop {
         let was_silent = silent_frames_left == 0
         let Frame { opus, samples } = match next_frame(line.outgoing, silent_frames_left) {
@@ -147,11 +149,16 @@ priv fn speak(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket:
         let had_to_wait = std.sys.Clock.now() - ready_from >= READY_CHECK_MS * 1_000_000
         if was_silent || had_to_wait { next_at = std.sys.Clock.now() }
         let sealed = try { std.sync.Shared.with_mutex(media) { mut media => dave_encrypt(mut media.dave, opus)? } } catch {
-            MlsError { why } => fail .Encryption { detail: why },
+            MlsError { why } => fail .Refused(.Encryption { detail: why }),
         }
         if sealed is .Some(payload) {
-            let .Some(packet) = next_packet(mut sender, payload, samples) else { fail .Encryption { detail: "every packet number has been used" } }
-            let _ = try std.sys.Net.send(socket, packet)
+            let .Some(packet) = next_packet(mut sender, payload, samples) else { fail .Refused(.Encryption { detail: "every packet number has been used" }) }
+            if (try std.sys.Net.send(socket, packet)) is .Err(err) {
+                failed_sends += 1
+                if failed_sends == SENDS_FAILED_IN_A_ROW { fail .Broken { why: "couldn't send voice: $err" } }
+            } else {
+                failed_sends = 0
+            }
         }
         next_at += samples.to_u64() * 1_000_000 / SAMPLES_PER_MS
         let now = std.sys.Clock.now()

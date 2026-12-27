@@ -62,6 +62,6 @@ pub fn opus_frames(file: [u8]) -> Vec<Vec<u8>> fails { BadOpusFile } {
             packet = []
         }
     }
-    if is_unfinished { fail .Damaged }
+    if is_unfinished || packets_seen < 2 { fail .Damaged }
     frames
 }
