@@ -122,7 +122,6 @@ pub layer Cached(options: CacheOptions): Gateway, Cache needs { Gateway, std.sys
     }
 
     fn member_count(guild_id: GuildId) -> Option<i64> {
-        if !options.members { return .None }
         std.sync.Shared.with_mutex(known) { mut cache => if cache.guilds.get_view(guild_id) is .Some(found) { .Some(found.member_count) } else { .None } }
     }
 

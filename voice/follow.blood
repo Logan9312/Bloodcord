@@ -47,17 +47,17 @@ priv fn ask_to_be_in(line: Line, channel: Option<u64>) needs { bloodcord.Gateway
     }))
 }
 
-priv fn take_guild(mut desk: Desk, line: Line) -> bool {
+priv fn take_guild(mut desk: Desk, line: Line) -> Option<u64> {
     let guild = desk.guilds.lookup(line.guild_id) ?? GuildVoice {}
     guild.line = line.id
     guild.news = []
-    let in_channel = guild.in_channel
+    let channel = guild.channel
     let _ = desk.guilds.put(line.guild_id, guild)
-    in_channel
+    channel
 }
 
-priv fn is_in_channel(desk: Desk, line: Line) -> bool {
-    if desk.guilds.lookup(line.guild_id) is .Some(guild) { guild.in_channel } else { false }
+priv fn current_channel(line: Line) -> Option<u64> {
+    std.sync.Shared.with_mutex(line.desk) { mut desk => if desk.guilds.lookup(line.guild_id) is .Some(guild) { guild.channel } else { .None } }
 }
 
 priv fn give_up_guild(mut desk: Desk, line: Line) -> bool {
@@ -69,10 +69,13 @@ priv fn give_up_guild(mut desk: Desk, line: Line) -> bool {
     true
 }
 
-priv fn start_joining(line: Line, in_channel: bool, mut trip: Trip) needs { bloodcord.Gateway, std.sys.Clock } {
-    route_begin(mut trip.route, in_channel)
-    ask_to_be_in(line, .None)
-    if in_channel { trip.deadline = .Some(now_ms() + NEW_SERVER_WAIT_MS) } else { ask_to_join(line, mut trip) }
+priv fn start_joining(line: Line, current: Option<u64>, mut trip: Trip) needs { bloodcord.Gateway, std.sys.Clock } {
+    let already_there = current == .Some(trip.route.channel)
+    let moves = current is .Some(_) && !already_there
+    route_begin(mut trip.route, already_there)
+    if !moves { ask_to_be_in(line, .None) }
+    if already_there { trip.deadline = .Some(now_ms() + NEW_SERVER_WAIT_MS) } else { ask_to_join(line, mut trip) }
+    if moves && !trip.joined { trip.deadline = .Some(now_ms() + NEW_SERVER_WAIT_MS) }
 }
 
 priv fn ask_to_join(line: Line, mut trip: Trip) needs { bloodcord.Gateway, std.sys.Clock } {
@@ -98,9 +101,13 @@ priv fn wait_for_server(line: Line, mut trip: Trip) -> Option<SessionEnd>
                 if trip.deadline is .Some(at) && now_ms() >= at {
                     if trip.lost is .Some(why) { return .Some(.Refused(why.clone())) }
                     match trip.route.stage {
+                        .Joining if !trip.joined => {
+                            let current = current_channel(line)
+                            if current == .Some(trip.route.channel) { start_joining(line, current, mut trip) } else { trip.deadline = .None }
+                        },
                         .Joining => return .Some(.Broken { why: "Discord didn't let the bot back in" }),
                         .Leaving => ask_to_join(line, mut trip),
-                        .Connected | .Moving => start_joining(line, std.sync.Shared.with_mutex(line.desk) { mut desk => is_in_channel(desk, line) }, mut trip),
+                        .Connected | .Moving => start_joining(line, current_channel(line), mut trip),
                     }
                 }
                 if !pause(NEWS_CHECK_MS) { return .Some(.Left) }
@@ -143,10 +150,10 @@ priv fn follow_call(line: Line) -> VoiceError needs { CallNeeds } fails { VoiceE
             },
             .Broken { why } => {
                 trip.failures += 1
-                let .Some(wait_ms) = retry_wait_ms(trip.failures) else { fail .Unreachable { detail: why.clone() } }
+                if !trip.joined && trip.failures > MAX_FAILURES_BEFORE_JOINING { fail .Unreachable { detail: why.clone() } }
                 std.Log.warn("voice connection ended: $why, joining again")
                 trip.route.stage = .Moving
-                trip.deadline = .Some(now_ms() + wait_ms)
+                trip.deadline = .Some(now_ms() + retry_wait_ms(trip.failures))
             },
         }
     }

@@ -2,6 +2,9 @@ namespace bloodcord.voice
 
 priv const TEST_GUILD: u64 = 4000
 priv const TEST_ROOM: u64 = 5000
+priv const CLOSED_ROOM: u64 = 5001
+priv const OTHER_ROOM: u64 = 5002
+priv const ROOM_ON_SAME_SERVER: u64 = 5003
 priv const TEST_BOT: u64 = 1000
 priv const TEST_SPEAKER: u64 = 7000
 priv const SPEAKER_SSRC: u32 = 77
@@ -54,9 +57,9 @@ priv layer FakeGateway(fake: Fake): bloodcord.Gateway, bloodcord.Rest {
         let was_in = std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel }
         if wanted.channel_id is .Some(channel) {
             fake_log(fake, "join ${channel.value}")
-            if channel.value == TEST_ROOM {
+            if channel.value != CLOSED_ROOM {
                 fake_move_channel(fake, .Some(channel.value))
-                fake_give_server(fake)
+                if !(was_in && channel.value == ROOM_ON_SAME_SERVER) { fake_give_server(fake) }
             }
         } else {
             fake_log(fake, "leave")
@@ -213,14 +216,14 @@ priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.
 }
 
 @derive(Copy, Eq, std.Show)
-priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, GivesUpJoining }
+priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, SwitchesTo { room: u64 }, GivesUpJoining }
 
 priv fn join_room(id: u64) -> Call needs { Voice } fails { VoiceError } { join(bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: id })? }
 
 priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError } {
     if guest is .GivesUpJoining {
         return race {
-            { join_room(TEST_ROOM + 1)?.leave() },
+            { join_room(CLOSED_ROOM)?.leave() },
             { let _ = try std.tasks.sleep(std.time.millis(100)) },
         }
     }
@@ -239,6 +242,11 @@ priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError }
             defer again.leave()
             again.send([0xf8, 2])?
             for _ in 0..20 { call.send([0xf8, 1])? }
+        },
+        .SwitchesTo { room } => {
+            let next = join_room(room)?
+            defer next.leave()
+            for _ in 0..20 { next.send([0xf8, 2])? }
         },
         .GivesUpJoining => (),
     }
@@ -365,6 +373,22 @@ test "joining again in the same server ends the first call" {
         let (log, failed) = in_fake_call(.JoinsTwice)?
         std.test.assert_eq("failed", failed, .Some(.Unreachable { detail: "the bot joined again in the same server" }))
         std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "leave", "join 5000", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "joining another channel in the same server moves without leaving" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.SwitchesTo { room: OTHER_ROOM })?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5002", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "a move that brings no voice server joins again to get one" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.SwitchesTo { room: ROOM_ON_SAME_SERVER })?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5003", "leave", "join 5003", "identify 1000 session token2", "leave"])
     }
 }
 

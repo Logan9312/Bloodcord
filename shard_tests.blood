@@ -202,14 +202,14 @@ priv fn answer_one_login_left(listener: std.os.Fd) -> str needs { std.sys.Net, s
     let sock = move accepted
     let path = try {
         let request = read_request(mut sock)?
-        respond(mut sock, 200, r#"{"url":"wss://gateway.discord.gg","shards":5,"session_start_limit":{"total":1000,"remaining":1,"reset_after":60000,"max_concurrency":1}}"#)?
+        respond(mut sock, 200, r#"{"url":"wss://gateway.discord.gg","shards":5,"session_start_limit":{"total":1000,"remaining":1,"reset_after":1200,"max_concurrency":1}}"#)?
         request.call.path.clone()
     } catch { std.sys.IoError { .. } | std.Malformed { .. } => "connection failed", err => "tls error: $err" }
     sock.close_before(deadline_in(1_000))
     path
 }
 
-test "a bot without enough logins left stops before logging in and says when they reset" {
+test "a bot without enough logins left waits for the reset, then asks Discord again" {
     provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
@@ -218,10 +218,13 @@ test "a bot without enough logins left stops before logging in and says when the
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
             scope {
-                let discord = fork { answer_one_login_left(listener) }
-                let ended: Option<GatewayError> = try { run_with([]) { _ => Result<(), ApiError>.Ok(()) }?; .None } catch { err => .Some(err) }
-                assert std.tasks.Task.join_ok(move discord) == "/api/v10/gateway/bot"
-                assert ended == .Some(.NotEnoughLogins { remaining: 1, resets_after_ms: 60_000 })
+                let running = fork { try { run_with([]) { _ => Result<(), ApiError>.Ok(()) }?; true } catch { _ => false } }
+                assert answer_one_login_left(listener) == "/api/v10/gateway/bot"
+                let asked_at = now_ms()
+                assert answer_one_login_left(listener) == "/api/v10/gateway/bot"
+                assert now_ms() - asked_at >= 1_000
+                bot.stop()
+                assert std.tasks.Task.join_ok(move running)
             }
         }
     }
@@ -234,6 +237,6 @@ test "only this process's shards that can't resume need a login" {
     assert logins_needed(range, [saved.clone()]) == 1
     assert logins_needed(range, [GatewaySession { total: 4, ..saved.clone() }, GatewaySession { shard: 0, ..saved }]) == 2
     let limit = SessionStartLimit { total: 1_000, remaining: 2, reset_after: 60_000, max_concurrency: 1 }
-    assert (try check_logins_left(limit, 2)) is .Ok(_)
-    assert (try check_logins_left(limit, 3)) is .Err(_)
+    assert login_reset_wait_ms(limit, 2) is .None
+    assert login_reset_wait_ms(limit, 3) == .Some(60_000)
 }
