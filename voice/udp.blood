@@ -53,11 +53,15 @@ priv fn discover(socket: std.os.Fd, ssrc: u32) -> PublicAddress needs { std.sys.
     fail .Dropped { why: "the voice server didn't answer over UDP" }
 }
 
-priv fn hear_packet(mut media: Media, transport: TransportKey, packet: [u8], now: u64) -> Option<VoicePacket> {
-    let .Some(received) = open_packet(transport, packet) else { return .None }
-    let .Some(user) = media.speakers.lookup(received.ssrc) else { return .None }
+priv enum Heard { Nothing, Undecryptable, Voice(VoicePacket) }
+
+priv fn hear_packet(mut media: Media, transport: TransportKey, packet: [u8], now: u64) -> Heard {
+    if !is_opus_packet(packet) { return .Nothing }
+    let .Some(received) = open_packet(transport, packet) else { return .Undecryptable }
+    let .Some(user) = media.speakers.lookup(received.ssrc) else { return .Nothing }
     let opus = try { dave_decrypt(mut media.dave, user, received.payload, now)? } catch { MlsError { .. } => .None }
-    if opus is .Some(heard) { .Some(VoicePacket { user_id: bloodcord.UserId { value: user }, opus: heard.clone() }) } else { .None }
+    if opus is .Some(heard) { return .Voice(VoicePacket { user_id: bloodcord.UserId { value: user }, opus: heard.clone() }) }
+    if dave_is_getting_ready(media.dave) { .Nothing } else { .Undecryptable }
 }
 
 priv fn keep_packet(incoming: std.sync.Channel<VoicePacket>, move packet: VoicePacket) -> bool {
@@ -78,21 +82,30 @@ priv fn hear(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket: 
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } fails { std.sys.IoError } {
     let poller = watch_socket(socket)?
     defer { let _ = try std.sys.Poll.close(mut poller) }
-    let has_warned = false
+    let warned_behind = false
+    let warned_undecryptable = false
     while !std.tasks.scope_cancelled() {
         let packets = wait_for_packets(socket, mut poller, CANCEL_CHECK_MS)?
         for packet in packets {
             let now = now_ms()
             let heard = std.sync.Shared.with_mutex(media) { mut media => hear_packet(mut media, transport, packet, now) }
-            if heard is .Some(voice) && !keep_packet(line.incoming, voice.clone()) && !has_warned && line.is_listening.load(.Acquire) {
-                std.Log.warn("the bot is $PACKETS_KEPT voice packets behind, dropping the oldest")
-                has_warned = true
+            let is_listening = line.is_listening.load(.Acquire)
+            match heard {
+                .Nothing => (),
+                .Undecryptable => if is_listening && !warned_undecryptable {
+                    std.Log.warn("dropping voice packets that can't be decrypted")
+                    warned_undecryptable = true
+                },
+                .Voice(voice) => if !keep_packet(line.incoming, voice.clone()) && is_listening && !warned_behind {
+                    std.Log.warn("the bot is $PACKETS_KEPT voice packets behind, dropping the oldest")
+                    warned_behind = true
+                },
             }
         }
     }
 }
 
-priv fn next_frame(outgoing: std.sync.Channel<Vec<u8>>, silent_frames_left: u64) -> std.Result<Vec<u8>, std.sync.RecvTimeoutError> {
+priv fn next_frame(outgoing: std.sync.Channel<Frame>, silent_frames_left: u64) -> std.Result<Frame, std.sync.RecvTimeoutError> {
     outgoing.recv_timeout(if silent_frames_left > 0 { 0 } else { KEEP_ALIVE_MS * 1_000_000 })
 }
 
@@ -113,10 +126,10 @@ priv fn speak(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket:
     let next_at: u64 = 0
     loop {
         let was_silent = silent_frames_left == 0
-        let frame: Vec<u8> = match next_frame(line.outgoing, silent_frames_left) {
-            .Ok(opus) => {
+        let Frame { opus, samples } = match next_frame(line.outgoing, silent_frames_left) {
+            .Ok(frame) => {
                 silent_frames_left = SILENT_FRAMES
-                opus.clone()
+                frame.clone()
             },
             .Err(why) => {
                 if std.tasks.scope_cancelled() { return }
@@ -126,15 +139,14 @@ priv fn speak(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket:
                     continue
                 }
                 silent_frames_left -= 1
-                SILENCE.to_vec()
+                Frame { opus: SILENCE.to_vec(), samples: SILENCE_SAMPLES }
             },
         }
-        let samples = opus_samples(frame) ?? 960
         let ready_from = std.sys.Clock.now()
         if !wait_until_heard(line, media) { return }
         let had_to_wait = std.sys.Clock.now() - ready_from >= READY_CHECK_MS * 1_000_000
         if was_silent || had_to_wait { next_at = std.sys.Clock.now() }
-        let sealed = try { std.sync.Shared.with_mutex(media) { mut media => dave_encrypt(mut media.dave, frame)? } } catch {
+        let sealed = try { std.sync.Shared.with_mutex(media) { mut media => dave_encrypt(mut media.dave, opus)? } } catch {
             MlsError { why } => fail .Encryption { detail: why },
         }
         if sealed is .Some(payload) {

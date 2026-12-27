@@ -10,7 +10,10 @@ pub enum VoiceError {
     Disconnected { code: u16, reason: str },
     Unreachable { detail: str },
     Encryption { detail: str },
+    NotOpus,
 }
+
+priv struct Frame { opus: Vec<u8>, samples: u32 }
 
 priv const FRAMES_QUEUED: u64 = 5
 priv const PACKETS_KEPT: u64 = 500
@@ -21,7 +24,7 @@ priv struct Line {
     guild_id: bloodcord.GuildId,
     channel_id: bloodcord.ChannelId,
     options: JoinOptions,
-    outgoing: std.sync.Channel<Vec<u8>>,
+    outgoing: std.sync.Channel<Frame>,
     incoming: std.sync.Channel<VoicePacket>,
     joined: std.sync.Channel<()>,
     left: std.sync.Atomic<bool>,
@@ -45,7 +48,7 @@ priv fn new_line(desk: std.sync.Shared<std.sync.Mutex<Desk>>, guild_id: bloodcor
         desk: std.sync.Shared.share(desk),
         id, guild_id, channel_id,
         options: options.clone(),
-        outgoing: std.sync.Channel.new<Vec<u8>>(FRAMES_QUEUED),
+        outgoing: std.sync.Channel.new<Frame>(FRAMES_QUEUED),
         incoming: std.sync.Channel.new<VoicePacket>(PACKETS_KEPT),
         joined: std.sync.Channel.new<()>(1),
         left: std.sync.Atomic.new(false),
@@ -83,7 +86,8 @@ priv fn hang_up(line: Line) {
 }
 
 pub fn Call.send(call: Call, opus: [u8]) fails { VoiceError } {
-    let sent = std.sync.Shared.with(call.line) { line => line.outgoing.send(opus.to_vec()).is_ok() }
+    let .Some(samples) = opus_samples(opus) else { fail .NotOpus }
+    let sent = std.sync.Shared.with(call.line) { line => line.outgoing.send(Frame { opus: opus.to_vec(), samples }).is_ok() }
     if !sent { fail std.sync.Shared.with(call.line) { line => why_ended(line) } }
 }
 

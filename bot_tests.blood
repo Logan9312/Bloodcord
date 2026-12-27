@@ -100,3 +100,10 @@ test "a bot that failed can run again, and a stopped one can't" {
         }
     }
 }
+
+test "a bot can choose how much it logs" {
+    provide { Host } {
+        assert std.Log.enabled(.Warn, "") && !std.Log.enabled(.Info, "")
+        provide { StderrLogFrom(.Info) } { assert std.Log.enabled(.Info, "") && !std.Log.enabled(.Debug, "") }
+    }
+}

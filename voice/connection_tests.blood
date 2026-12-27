@@ -234,6 +234,7 @@ priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError }
     defer call.leave()
     match guest {
         .Greets => {
+            if (try call.send([])) != .Err(.NotOpus) { fail .Unreachable { detail: "sent an empty frame" } }
             for frame in [1u8, 2, 3] { call.send([0xf8, frame])? }
             let heard = call.receive()?
             if heard != (VoicePacket { user_id: bloodcord.UserId { value: TEST_SPEAKER }, opus: [0xf8, 1] }) { fail .Unreachable { detail: "heard $heard" } }
@@ -410,6 +411,25 @@ test "joining a server whose shard runs in another process fails" {
     }
 }
 
+test "voice that can't be decrypted is told apart from what isn't voice" {
+    provide { std.sys.Host } {
+        let media = Media { dave: dave(TEST_BOT, TEST_ROOM)?, speakers: Map.new<u32, u64>() }
+        media.speakers.insert(SPEAKER_SSRC, TEST_SPEAKER)
+        media.dave.sending = .Plain
+        media.dave.accepts_plain = true
+        let sender = PacketSender { transport: fake_transport(1), ssrc: SPEAKER_SSRC }
+        let packet = next_packet(mut sender, [0xf8, 1], 960) ?? []
+        assert hear_packet(mut media, fake_transport(1), packet, 0) is .Voice(heard) && heard.opus == [0xf8, 1]
+        assert hear_packet(mut media, fake_transport(2), packet, 0) is .Undecryptable
+        assert hear_packet(mut media, fake_transport(1), [0, 0, 0, 0, 0, 0, 0, 0], 0) is .Nothing
+        media.dave.accepts_plain = false
+        assert hear_packet(mut media, fake_transport(1), packet, 0) is .Undecryptable
+        media.dave.users.insert(TEST_SPEAKER)
+        media.dave.sending = .Waiting
+        assert hear_packet(mut media, fake_transport(1), packet, 0) is .Nothing
+    }
+}
+
 test "a voice socket that can't be read is reported" {
     provide { std.sys.Host, std.tasks.PoolTasks, std.Log.Null } {
         let unreadable = std.sys.Fs.open("package.blood", .Read)?
@@ -443,7 +463,7 @@ test "audio waits until the people in the call can hear it" {
         std.sync.Shared.with(line) { on =>
             scope {
                 let speaking = fork { let _ = try speak(on, media, socket, PacketSender { transport: fake_transport(1), ssrc: 1 }) }
-                let _ = on.outgoing.try_send([0xf8, 1])
+                let _ = on.outgoing.try_send(Frame { opus: [0xf8, 1], samples: 960 })
                 let _ = try std.tasks.sleep(std.time.millis(100))
                 assert on.joined.try_recv() is .Err(_)
                 assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Err(_)

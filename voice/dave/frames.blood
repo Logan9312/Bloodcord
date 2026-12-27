@@ -1,6 +1,7 @@
 namespace bloodcord.voice
 
 priv const SILENCE: [u8; 3] = [0xf8, 0xff, 0xfe]
+priv const SILENCE_SAMPLES: u32 = 960
 priv const FRAME_MARKER: [u8; 2] = [0xfa, 0xfa]
 priv const SHORT_TAG_LEN: u64 = 8
 priv const FRAMES_REMEMBERED: u64 = 512
