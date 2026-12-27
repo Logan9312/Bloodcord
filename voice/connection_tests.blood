@@ -8,6 +8,7 @@ priv const SLOW_ROOM: u64 = 5_004
 priv const OTHER_ROOM: u64 = 5002
 priv const ROOM_ON_SAME_SERVER: u64 = 5003
 priv const LATE_ROOM: u64 = 5005
+priv const BUSY_ROOM: u64 = 5006
 priv const TEST_BOT: u64 = 1000
 priv const TEST_SPEAKER: u64 = 7000
 priv const SPEAKER_SSRC: u32 = 77
@@ -65,6 +66,9 @@ priv layer FakeGateway(fake: Fake): bloodcord.Gateway, bloodcord.Rest {
                 std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel = .Some(SLOW_ROOM) }
             } else if channel.value == LATE_ROOM && was_in is .Some(_) {
                 std.sync.Shared.with_mutex(fake.state) { mut state => state.late_move = .Some(LATE_ROOM) }
+            } else if channel.value == BUSY_ROOM {
+                fake_move_channel(fake, .Some(BUSY_ROOM))
+                fake_move_channel(fake, .Some(OTHER_ROOM))
             } else if channel.value == CLOSED_ROOM {
                 if was_in is .Some(_) {
                     fake_move_channel(fake, was_in)
@@ -512,6 +516,14 @@ test "joining while another join is unanswered isn't taken for being removed" {
         let (log, failed) = in_fake_call(.OvertakesItself)?
         std.test.assert_eq("failed", failed, .None)
         std.test.assert_eq("steps", steps(log), ["leave", "join 5004", "leave", "join 5000", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "a bot that is moved on while joining stays where it was put" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.SwitchesTo { room: BUSY_ROOM })?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5006", "leave", "join 5002", "identify 1000 session token2", "leave"])
     }
 }
 

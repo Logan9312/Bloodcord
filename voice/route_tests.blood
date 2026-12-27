@@ -1,7 +1,7 @@
 namespace bloodcord.voice
 
 test "only a move restarts the wait for its voice server, not other changes to the bot's voice state" {
-    let trip = Trip { route: Route { stage: .Joining, channel: 2 }, deadline: .Some(5_000) }
+    let trip = Trip { route: Route { stage: .Joining, channel: 2 }, joins_channel: 2, deadline: .Some(5_000) }
     for (channel, moved) in [(2u64, true), (2, false), (3, true)] {
         let before = trip.route.clone()
         assert route_news(mut trip.route, .InChannel { channel, session: "session" }) is .Wait
@@ -15,6 +15,7 @@ priv enum Mistake { None, JoinsBeforeLeaving, TakesOwnLeavingForRemoval, KeepsOl
 @derive(Eq, Hash, std.Show)
 priv struct World {
     route: Route,
+    joins_channel: u64 = 1,
     in_channel: Option<u64> = .None,
     last_server: u64 = 0,
     needs_server: bool = false,
@@ -67,6 +68,7 @@ priv fn world_begin(mut world: World, mistake: Mistake) {
     let leaves_first = world.bot_knows_it_is_in == .Some(world.route.channel) || (world.has_unanswered_join && !forgets_join)
     let moves = world.bot_knows_it_is_in is .Some(_) && !leaves_first
     let waits = leaves_first && !(mistake is .JoinsBeforeLeaving)
+    world.joins_channel = world.route.channel
     route_begin(mut world.route, waits)
     if !moves { world.asked.push(.None) }
     if !waits { world_ask(mut world, mistake) }
@@ -139,7 +141,7 @@ impl verify.Model<World, Happening> for Joining {
                 match route_news(mut world.route, news) {
                     .Wait => if m.mistake is .TakesOwnLeavingForRemoval && was_joining && news is .OutOfChannel { world.removed = true },
                     .Join => {
-                        if !world.joined && !(m.mistake is .TakesEarlierRoom) { world.route.channel = 1 }
+                        if !world.joined && !(m.mistake is .TakesEarlierRoom) { world.route.channel = world.joins_channel }
                         world_ask(mut world, m.mistake)
                     },
                     .Connect => { world.connected_to = world.route.server.clone(); world.joined = true; world.waits_to_rejoin = false },

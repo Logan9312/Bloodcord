@@ -17,7 +17,7 @@ priv enum SessionEnd {
     Refused(VoiceError),
 }
 
-priv struct Trip { route: Route, joined: bool = false, failures: u64 = 0, deadline: Option<u64> = .None, lost: Option<VoiceError> = .None }
+priv struct Trip { route: Route, joins_channel: u64, joined: bool = false, failures: u64 = 0, deadline: Option<u64> = .None, lost: Option<VoiceError> = .None }
 
 priv fn now_ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
 
@@ -92,6 +92,7 @@ priv fn give_up_guild(mut desk: Desk, line: Line) {
 priv fn start_joining(line: Line, current: Option<u64>, mut trip: Trip) needs { bloodcord.Gateway, std.sys.Clock } {
     let leaves_first = current == .Some(trip.route.channel) || has_unanswered_join(line)
     let moves = current is .Some(_) && !leaves_first
+    trip.joins_channel = trip.route.channel
     route_begin(mut trip.route, leaves_first)
     if !moves { ask_to_be_in(line, .None) }
     if leaves_first { trip.deadline = .Some(now_ms() + NEW_SERVER_WAIT_MS) } else { ask_to_join(line, mut trip) }
@@ -99,7 +100,7 @@ priv fn start_joining(line: Line, current: Option<u64>, mut trip: Trip) needs { 
 }
 
 priv fn ask_to_join(line: Line, mut trip: Trip) needs { bloodcord.Gateway, std.sys.Clock } {
-    if !trip.joined { trip.route.channel = line.channel_id.value }
+    if !trip.joined { trip.route.channel = trip.joins_channel }
     route_ask(mut trip.route, current_channel(line))
     std.sync.Shared.with_mutex(line.desk) { mut desk =>
         if holds_guild(desk, line) { desk_guild(mut desk, line.guild_id) { mut guild => guild.has_unanswered_join = true } }
@@ -164,7 +165,7 @@ priv fn find_me(line: Line) -> bloodcord.UserId needs { bloodcord.Rest } fails {
 priv fn follow_call(line: Line) -> VoiceError needs { CallNeeds } fails { VoiceError } {
     check_shard(line)?
     let me = find_me(line)?
-    let trip = Trip { route: Route { stage: .Joining, channel: line.channel_id.value } }
+    let trip = Trip { route: Route { stage: .Joining, channel: line.channel_id.value }, joins_channel: line.channel_id.value }
     let entry = std.sync.Shared.with_mutex(line.desk) { mut desk => enter_guild(mut desk, line) }
     let .Entered { current } = entry else { return .Unreachable { detail: "the call was left" } }
     start_joining(line, current, mut trip)
