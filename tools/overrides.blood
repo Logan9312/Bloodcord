@@ -244,6 +244,7 @@ priv fn add_overrides(mut rules: Rules) {
         ("Embed", "EmbedFlag"),
         ("EmbedImage", "EmbedMediaFlag"),
         ("EmbedVideo", "EmbedMediaFlag"),
+        ("GuildChannelCreate", "ChannelFlag"),
         ("GuildMember", "GuildMemberFlag"),
         ("IntegrationApplication", "ApplicationFlag"),
         ("Invite", "GuildInviteFlag"),
@@ -358,6 +359,8 @@ priv fn add_overrides(mut rules: Rules) {
     ])
 
     rules.mark(.SentWhenEmpty, ["AllowedMentions.parse", "PermissionOverwrite.allow", "PermissionOverwrite.deny"])
+
+    rules.mark(.NullMatters, ["Message.referenced_message"])
 
     rules.mark(.EditBodyForPut, ["put_guilds_onboarding", "set_guild_application_command_permissions", "update_guild_incident_actions", "update_voice_channel_status"])
 

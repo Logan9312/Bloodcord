@@ -328,6 +328,7 @@ pub fn Generator.struct_row(mut g: Generator, name: str, field: str, uses: Vec<(
         if !always { fail Unhandled { problem: "Discord now says $name.$field can be missing; remove it from NotAlwaysSent" } }
         always = false
     }
+    if g.rules.has(.UndocumentedNull, "$name.$field") { nullable = g.may_be_received_as_null(name, field)? }
     let constant = if constants.len() == 1 { constants.items()[0].clone() } else { "" }
     .Some(Row { field: field.clone(), kind: kinds.items()[0].clone(), always, nullable, constant })
 }

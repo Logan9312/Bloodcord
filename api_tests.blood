@@ -307,3 +307,40 @@ test "interactions without a command type, modal components or a label's compone
     assert (try modal_submit_data(labelled.replace("{MORE}", ""))).is_err()
     assert (try modal_submit_data(labelled.replace("{MORE}", ",\"component\":{\"type\":4,\"id\":2,\"custom_id\":\"why\",\"value\":\"\"}"))).is_ok()
 }
+
+test "fields that Discord documents as null or left out are read that way" {
+    let option = std.json.decode<OnboardingPromptOption>(r#"{"id":"1","title":"Art","description":null,"role_ids":[],"channel_ids":[]}"#)?
+    assert option.description is .None && option.emoji is .None
+    assert std.json.decode<AutoModerationActionMetadata>(r#"{"custom_message":null}"#)?.custom_message is .None
+    let author = r#"{"id":"3","username":"ada","discriminator":"0","avatar":null,"global_name":null}"#
+    let sent = std.json.decode<LobbyMessage>("{\"id\":\"1\",\"type\":0,\"content\":\"hi\",\"lobby_id\":\"2\",\"channel_id\":\"2\",\"author\":$author,\"flags\":0,\"metadata\":null,\"moderation_metadata\":null}")?
+    assert sent.metadata is .None && sent.moderation_metadata is .None
+}
+
+test "a reply to a deleted message differs from one Discord didn't look up" {
+    let author = r#"{"id":"3","username":"ada","discriminator":"0"}"#
+    let start = "{\"type\":19,\"id\":\"1\",\"channel_id\":\"2\",\"author\":$author,\"content\":\"hi\",\"timestamp\":\"2026-12-24T00:00:00Z\",\"edited_timestamp\":null,\"mentions\":[],\"mention_roles\":[],\"attachments\":[],\"embeds\":[],\"pinned\":false,\"mention_everyone\":false,\"tts\":false"
+    let not_looked_up = std.json.decode<Message>("$start}")?
+    let deleted = std.json.decode<Message>("$start,\"referenced_message\":null}")?
+    let found = std.json.decode<Message>("$start,\"referenced_message\":$start}}")?
+    assert not_looked_up.referenced_message is .Unchanged
+    assert deleted.referenced_message is .Clear
+    assert found.referenced_message is .Set(original) && original.content == "hi"
+    for message in [not_looked_up, deleted, found] { assert std.json.decode<Message>(std.json.encode(message))? == message }
+}
+
+test "a presence keeps what Discord sends about the user" {
+    let event = Event.from_dispatch("PRESENCE_UPDATE", r#"{"user":{"id":"3","discriminator":"0","public_flags":64},"guild_id":"1","status":"online","activities":[],"client_status":{}}"#)
+    let .PresenceUpdate(presence) = event else { assert "the presence" == "a presence"; return }
+    assert presence.user.discriminator == .Some("0") && presence.user.public_flags == .Some(Flags<UserFlag> { bits: 64 })
+    assert presence.user.username is .None
+}
+
+test "calls that only work for a user send that user's token" {
+    let seen = std.sync.Channel.new<Request>(0)
+    defer std.sync.Channel.release(move seen)
+    provide { Answers(r#"{"id":"3","application_id":"1","guild_id":"2","permissions":[]}"#, seen) } {
+        let _ = set_guild_application_command_permissions("user token", ApplicationId { value: 1 }, GuildId { value: 2 }, ApplicationCommandId { value: 3 })?
+    }
+    assert seen.try_recv()?.access_token == "user token"
+}

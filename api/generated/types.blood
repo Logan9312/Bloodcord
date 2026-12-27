@@ -319,7 +319,7 @@ pub struct AutoModerationAction {
 
 @derive(std.Json, Eq, std.Show)
 pub struct AutoModerationActionMetadata {
-    @std.Json(omit_empty) pub custom_message: str = "",
+    @std.Json(omit_empty) pub custom_message: Option<str> = .None,
     @std.Json(omit_empty) pub channel_id: Option<ChannelId> = .None,
     @std.Json(omit_empty) pub duration_seconds: Option<i64> = .None,
 }
@@ -1195,6 +1195,7 @@ pub struct GuildChannelCreate {
     @std.Json(omit_empty) pub default_forum_layout: Option<ForumLayout> = .None,
     @std.Json(omit_empty) pub default_tag_setting: Option<ThreadSearchTagSetting> = .None,
     @std.Json(omit_empty) pub available_tags: Vec<ForumTag> = [],
+    @std.Json(omit_empty) pub flags: Option<Flags<ChannelFlag>> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1744,8 +1745,8 @@ pub struct LobbyMessage {
     pub channel_id: ChannelId,
     pub author: User,
     @std.Json(omit_empty) pub lobby_member: Option<MessageLobbyMember> = .None,
-    @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
-    @std.Json(omit_empty) pub moderation_metadata: Map<str, str> = Map.new<str, str>(),
+    @std.Json(omit_empty) pub metadata: Option<Map<str, str>> = .None,
+    @std.Json(omit_empty) pub moderation_metadata: Option<Map<str, str>> = .None,
     pub flags: Flags<MessageFlag>,
     @std.Json(omit_empty) pub application_id: Option<ApplicationId> = .None,
 }
@@ -1848,7 +1849,7 @@ pub struct Message {
     @std.Json(omit_empty) pub lobby_member: Option<MessageLobbyMember> = .None,
     @std.Json(omit_empty) pub actor: Option<User> = .None,
     @std.Json(omit_empty) pub reactions: Vec<MessageReaction> = [],
-    @std.Json(omit_empty) pub referenced_message: Option<Message> = .None,
+    @std.Json(omit_empty) pub referenced_message: std.FieldPatch<Message> = .Unchanged,
     @std.Json(omit_empty) pub hit: Option<bool> = .None,
     @std.Json(omit_empty) pub restriction_count: Option<i64> = .None,
     @std.Json(omit_empty) pub author_restriction_count: Option<i64> = .None,
@@ -2076,8 +2077,8 @@ pub struct OnboardingPromptEdit {
 pub struct OnboardingPromptOption {
     pub id: OnboardingPromptOptionId,
     pub title: str,
-    pub description: str,
-    pub emoji: PartialEmoji,
+    pub description: Option<str>,
+    @std.Json(omit_empty) pub emoji: Option<PartialEmoji> = .None,
     pub role_ids: Vec<RoleId>,
     pub channel_ids: Vec<ChannelId>,
 }

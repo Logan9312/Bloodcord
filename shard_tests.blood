@@ -144,9 +144,10 @@ test "a bot that outgrows its shards starts again with more, unless you chose th
             provide { bloodcord.Live(bot, gateway) } {
                 scope {
                     let discord = fork { serve_twice(listener, chosen is .Recommended, first, second) }
+                    let started = now_ms()
                     let ended: Option<GatewayError> = try { run_with([]) { _ => Result<(), ApiError>.Ok(()) }?; .None } catch { err => .Some(err) }
                     assert std.tasks.Task.join_ok(move discord) == ""
-                    if chosen is .Recommended { assert ended == .Some(.DisallowedIntents) } else { assert ended is .Some(.Refused { code: 4011, .. }) }
+                    if chosen is .Recommended { assert ended == .Some(.DisallowedIntents) && now_ms() - started >= LOGIN_GAP_MS } else { assert ended is .Some(.Refused { code: 4011, .. }) }
                 }
             }
         }

@@ -412,6 +412,7 @@ priv fn gateway_listen(bot: Bot, config: GatewayConfig, intents: u64, sink: std.
             .Some(.Refused { code: NEEDS_MORE_SHARDS, .. }) if config.shards is .Recommended => {
                 std.Log.warn("the bot has outgrown ${range.total} shards, starting again with more")
                 too_few = range.total
+                if !pause(LOGIN_GAP_MS) { return }
             },
             .Some(err) => fail err.clone(),
         }

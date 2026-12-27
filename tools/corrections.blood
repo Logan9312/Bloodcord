@@ -25,6 +25,7 @@ priv fn add_corrections(mut rules: Rules) {
     rules.add(.MissingField, [
         ("Channel.app_permissions", "{\"type\": \"string\"}"),
         ("ThreadMember.presence", "{\"type\": [\"object\", \"null\"]}"),
+        ("GuildChannelCreate.flags", "{\"type\": \"integer\"}"),
         ("ApplicationCommandCreate.nsfw", "{\"type\": \"boolean\"}"),
         ("ApplicationCommandEdit.nsfw", "{\"type\": \"boolean\"}"),
     ])
@@ -33,7 +34,12 @@ priv fn add_corrections(mut rules: Rules) {
 
     rules.mark(.AlwaysNull, ["WidgetMember.avatar"])
 
-    rules.mark(.UndocumentedNull, ["EmbedImage.description", "EmbedVideo.description"])
+    rules.mark(.UndocumentedNull, ["AutoModerationActionMetadata.custom_message", "EmbedImage.description", "EmbedVideo.description", "LobbyMessage.metadata", "LobbyMessage.moderation_metadata", "OnboardingPromptOption.description"])
+
+    rules.mark(.NeedsAccessToken, [
+        "create_linked_lobby_guild_invite_for_self", "create_lobby_message", "create_or_join_lobby", "edit_lobby_channel_link", "get_lobby_messages",
+        "get_my_oauth2_authorization", "leave_lobby", "list_my_connections", "set_guild_application_command_permissions",
+    ])
 
     rules.add(.RetiredCall, [
         ("PATCH /guilds/{}/members/@me/nick", "deprecated for update_my_guild_member"),
@@ -53,6 +59,7 @@ priv fn add_corrections(mut rules: Rules) {
         ("Lobby", "flags"),
         ("Message", "components flags"),
         ("MinimalContentMessage", "mention_roles"),
+        ("OnboardingPromptOption", "emoji"),
         ("Poll", "expiry results"),
         ("ThreadMember", "id user_id"),
         ("User", "flags public_flags"),

@@ -141,6 +141,16 @@ pub struct PartialUser {
     @std.Json(omit_empty) pub username: Option<str> = .None,
     @std.Json(omit_empty) pub global_name: Option<str> = .None,
     @std.Json(omit_empty) pub avatar: Option<str> = .None,
+    @std.Json(omit_empty) pub discriminator: Option<str> = .None,
+    @std.Json(omit_empty) pub public_flags: Option<Flags<UserFlag>> = .None,
+    @std.Json(omit_empty) pub flags: Option<Flags<UserFlag>> = .None,
+    @std.Json(omit_empty) pub bot: Option<bool> = .None,
+    @std.Json(omit_empty) pub system: Option<bool> = .None,
+    @std.Json(omit_empty) pub banner: Option<str> = .None,
+    @std.Json(omit_empty) pub accent_color: Option<i64> = .None,
+    @std.Json(omit_empty) pub avatar_decoration_data: Option<UserAvatarDecoration> = .None,
+    @std.Json(omit_empty) pub collectibles: Option<UserCollectibles> = .None,
+    @std.Json(omit_empty) pub primary_guild: Option<UserPrimaryGuild> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
