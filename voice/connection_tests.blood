@@ -546,6 +546,22 @@ test "voice that can't be decrypted is told apart from what isn't voice" {
     }
 }
 
+test "a long packet is received whole" {
+    provide { std.sys.Host } {
+        let listener = std.sys.bind_udp(std.sys.SocketAddr.localhost(0))?
+        defer std.sys.Net.close_quiet(move listener)
+        std.sys.Net.set_nonblocking(listener, true)?
+        let socket = open_udp("127.0.0.1", std.sys.Net.local_port(listener)?)?
+        defer std.sys.Net.close_quiet(move socket)
+        let poller = watch_socket(listener)?
+        defer { let _ = try std.sys.Poll.close(mut poller) }
+        for length in [2_460u64, 10] { let _ = std.sys.Net.send(socket, long_frame(length))? }
+        let packets: Vec<Vec<u8>> = []
+        while packets.len() < 2 { for packet in wait_for_packets(listener, mut poller, 1_000)? { packets.push(packet.clone()) } }
+        assert packets == [long_frame(2_460), long_frame(10)]
+    }
+}
+
 test "a voice socket that can't be read is reported" {
     provide { std.sys.Host, std.tasks.PoolTasks, std.Log.Null } {
         let unreadable = std.sys.Fs.open("package.blood", .Read)?

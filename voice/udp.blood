@@ -1,6 +1,6 @@
 namespace bloodcord.voice
 
-priv const LARGEST_PACKET: u64 = 2_048
+priv const LARGEST_PACKET: u64 = 65_535
 priv const DISCOVERY_TRIES: u64 = 5
 priv const DISCOVERY_WAIT_MS: u64 = 1_000
 priv const CANCEL_CHECK_MS: u64 = 100
@@ -14,8 +14,9 @@ priv fn wait_for_packets(socket: std.os.Fd, mut poller: std.sys.Poller, ms: u64)
     let ready: Vec<std.sys.PollEvent> = []
     let packets: Vec<Vec<u8>> = []
     if std.sys.Poll.wait(mut poller, mut ready, .Some(ms * 1_000_000))? == 0 { return packets }
+    let packet = std.bytes.Bytes.new()
     loop {
-        let packet = std.bytes.Bytes.new()
+        packet.clear()
         if (try std.sys.Net.recv_upto(socket, mut packet, LARGEST_PACKET)).is_err() { return packets }
         packets.push(packet.view_of().to_vec())
         if packets.len() == 64 { return packets }
