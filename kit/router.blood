@@ -218,7 +218,6 @@ priv fn dispatch(event: Event) -> Result<(), HandleError> needs { Handler, std.L
         .Ok(())
     } catch {
         ApiError.Refused { status, code, message } => .Err(.Api(.Refused { status, code, message })),
-        ApiError.RateLimited { retry_after_ms } => .Err(.Api(.RateLimited { retry_after_ms })),
         ApiError.Transport { detail } => .Err(.Api(.Transport { detail })),
         ApiError.UnexpectedReply { path, problem, reply } => .Err(.Api(.UnexpectedReply { path, problem, reply })),
         err => .Err(.Command(err)),

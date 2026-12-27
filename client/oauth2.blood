@@ -41,13 +41,22 @@ priv fn OAuth2Client.request_token(client: OAuth2Client, fields: Vec<(str, str)>
 }
 
 priv fn OAuth2Client.post_form(client: OAuth2Client, path: str, fields: Vec<(str, str)>) -> str needs { CallsDiscord } fails { ApiError } {
+    loop {
+        let answer = client.send_form(path, fields)?
+        if answer.status >= 200 && answer.status <= 299 { return answer.body.clone() }
+        if answer.status != 429 { fail oauth2_error_from(answer) }
+        wait_until(now_ms() + block_ms(block_from(answer)), "POST $path")?
+    }
+}
+
+priv fn OAuth2Client.send_form(client: OAuth2Client, path: str, fields: Vec<(str, str)>) -> Answer needs { CallsDiscord } fails { ApiError } {
     let form = ""
     for (name, value) in fields {
         if form != "" { form.push("&") }
         std.url.push_query(mut form, name, value)
     }
     let credentials = std.enc.base64_str("${client.id}:${client.secret}", .Standard)
-    let answer = try {
+    try {
         answer_to(http.ClientRequest.new(.Post, "${client.api_url}$path")
             .with_header("Authorization", "Basic $credentials")?
             .with_header("User-Agent", USER_AGENT)?
@@ -60,12 +69,6 @@ priv fn OAuth2Client.post_form(client: OAuth2Client, path: str, fields: Vec<(str
             | http.InvalidHeader.BadValueByte { .. } => fail .Transport { detail: "the client ID or secret can't be sent" },
         err => fail err,
     }
-    match block_from(answer) {
-        .ThisBucket { ms } | .Everything { ms } => fail .RateLimited { retry_after_ms: ms },
-        .Nothing => (),
-    }
-    if answer.status < 200 || answer.status > 299 { fail oauth2_error_from(answer) }
-    answer.body
 }
 
 priv fn oauth2_error_from(answer: Answer) -> ApiError {

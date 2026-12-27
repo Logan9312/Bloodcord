@@ -137,14 +137,14 @@ priv fn reply_to(event: Event) -> str fails { ApiError, BadCommand } {
 
 priv fn refusal(event: Event) -> Option<BadCommand> {
     try { let _ = reply_to(event)?; .None } catch {
-        ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
+        ApiError.Refused { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
         problem => .Some(problem),
     }
 }
 
 priv fn definition_problem() -> Option<BadCommand> needs { Handler } {
     try { let _ = command_definitions()?; .None } catch {
-        ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
+        ApiError.Refused { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
         problem => .Some(problem),
     }
 }

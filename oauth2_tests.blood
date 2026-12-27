@@ -42,7 +42,7 @@ test "a code becomes a token, which can be refreshed and revoked" {
     }
 }
 
-test "OAuth2 refusals say why, and a rate limit says how long to wait" {
+test "OAuth2 refusals say why, and a rate limit is waited out" {
     provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
@@ -52,13 +52,17 @@ test "OAuth2 refusals say why, and a rate limit says how long to wait" {
                 answer_forms(listener, [
                     (400, r#"{"error":"invalid_grant","error_description":"Invalid \"code\" in request."}"#),
                     (429, r#"{"message":"slow down","retry_after":1.5,"global":false}"#),
+                    (200, GRANTED),
                 ])
             }
             let refused = try client.exchange_code("old", "https://example.com")
+            let started = now_ms()
             let limited = try client.refresh("refresh")
+            let took_ms = now_ms() - started
             let _ = std.tasks.Task.join_ok(move discord)
             assert refused is .Err(why) && why == .Refused { status: 400, code: 0, message: "invalid_grant: Invalid \"code\" in request." }
-            assert limited is .Err(.RateLimited { retry_after_ms }) && retry_after_ms >= 1_500
+            assert limited is .Ok(granted) && granted.access_token == "access"
+            assert took_ms >= 1_500
         }
     }
 }

@@ -136,7 +136,7 @@ priv fn send_together(rules: FakeRules, requests: Vec<Request>) -> Outcome needs
             let sending = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
             for i in 0..requests.len() {
                 sending.push_linear(fork {
-                    try { let _ = limited_send(limits, 120_000, requests[i])? } catch { err => { let _ = failures.try_send(err) } }
+                    try { let _ = limited_send(limits, requests[i])? } catch { err => { let _ = failures.try_send(err) } }
                 })
             }
             for task in move sending { std.tasks.Task.join_ok(move task) }
@@ -190,14 +190,21 @@ test "a refused interaction reply is retried too" {
     }
 }
 
-test "a wait that is too long, or refusals that never stop, end as RateLimited" {
+test "no wait is too long and no number of refusals is too many" {
     provide { SimulatedTime } {
-        let too_long = send_together(FakeRules { refuse_first: 1, retry_after: 600.0 }, [message_to(1)])
-        assert too_long.failures == [ApiError.RateLimited { retry_after_ms: 600_000 }]
-        assert too_long.took_ms < 1_000
-        let never_stops = send_together(FakeRules { refuse_first: 100, retry_after: 1.0 }, [message_to(1)])
-        assert never_stops.failures == [ApiError.RateLimited { retry_after_ms: 1_000 }]
-        assert never_stops.refused == MAX_REFUSALS
+        let long = send_together(FakeRules { refuse_first: 1, retry_after: 3_600.0 }, [message_to(1)])
+        assert long.served == 1 && long.failures.len() == 0
+        assert long.took_ms >= 3_600_000 && long.took_ms < 3_601_000
+        let often = send_together(FakeRules { refuse_first: 100, retry_after: 1.0 }, [message_to(1)])
+        assert often.served == 1 && often.refused == 100 && often.failures.len() == 0
+    }
+}
+
+test "a long queue for one channel is sent in full" {
+    provide { SimulatedTime } {
+        let sent = send_together(FakeRules { limit: 5, window_ms: 30_000 }, [message_to(1) for _ in 0..30])
+        assert sent.served == 30 && sent.failures.len() == 0
+        assert sent.took_ms > 120_000
     }
 }
 

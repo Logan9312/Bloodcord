@@ -86,7 +86,7 @@ test "a modal's fields are found by id" {
 
 test "a component without a handler is reported" {
     let problem = try { let _ = menu_bot_sends(received(3, r#"{"custom_id":"bandage","component_type":2}"#))?; Option<BadCommand>.None } catch {
-        ApiError.Refused { .. } | ApiError.RateLimited { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
+        ApiError.Refused { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
         err => .Some(err),
     }
     assert problem == .Some(.UnknownComponent { custom_id: "bandage" })

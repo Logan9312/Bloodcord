@@ -120,7 +120,7 @@ Run `blood pkg lock` to save the current commit, and `blood pkg update bloodcord
 
 ## Good to know
 
-- Rate-limited calls wait their turn. If the wait would be over two minutes, they fail with `RateLimited`.
+- Rate-limited calls wait as long as Discord asks, then go through.
 - `bloodcord.run_until_stopped()` lets handlers finish after Ctrl+C. On Linux, call it before you `fork` any tasks.
 - Voice plays `.opus` files. Convert others with `ffmpeg -i song.mp3 -c:a libopus song.opus`.
 - `voice.join` waits forever if the bot can't get into the channel, because Discord doesn't answer. `race` it against a sleep.
