@@ -180,8 +180,8 @@ test "permissions are unknown for a channel the bot can't see" {
 
 priv const TOPIC: ChannelId = ChannelId { value: 20 }
 
-priv fn thread_json(id: u64, parent: u64, type: u64 = 11, archived: bool = false) -> str {
-    "{\"id\":\"$id\",\"type\":$type,\"name\":\"thread $id\",\"guild_id\":\"1\",\"parent_id\":\"$parent\",\"thread_metadata\":{\"archived\":$archived,\"auto_archive_duration\":60,\"archive_timestamp\":\"2026-01-01T00:00:00Z\",\"locked\":false}}"
+priv fn thread_json(id: u64, parent: u64, type: u64 = 11, archived: bool = false, locked: bool = false) -> str {
+    "{\"id\":\"$id\",\"type\":$type,\"name\":\"thread $id\",\"guild_id\":\"1\",\"parent_id\":\"$parent\",\"thread_metadata\":{\"archived\":$archived,\"auto_archive_duration\":60,\"archive_timestamp\":\"2026-01-01T00:00:00Z\",\"locked\":$locked}}"
 }
 
 priv fn home_with_threads() -> Event {
@@ -220,8 +220,8 @@ test "a thread sync replaces the threads of the channels it covers" {
     assert threads_after([Event.from_dispatch("THREAD_LIST_SYNC", r#"{"guild_id":"1","channel_ids":[],"threads":[],"members":[]}"#)]) == [20, 21]
 }
 
-priv fn allowed_in_thread(type: u64, everyone: Vec<Permission>, more: str = "") -> Option<Flags<Permission>> fails { std.json.Bad } {
-    let guilds = known_after([guild_created([role_json(1, "@everyone", everyone)], [channel_json(10, "general", more)], [thread_json(20, 10, type)])])
+priv fn allowed_in_thread(type: u64, everyone: Vec<Permission>, more: str = "", locked: bool = false) -> Option<Flags<Permission>> fails { std.json.Bad } {
+    let guilds = known_after([guild_created([role_json(1, "@everyone", everyone)], [channel_json(10, "general", more)], [thread_json(20, 10, type, false, locked)])])
     known_permissions(guilds, SERVER, TOPIC, VISITOR, member("")?, Timestamp.from_unix_ms(1_800_000_000_000))
 }
 
@@ -230,6 +230,12 @@ test "a thread follows its channel, with its own permission for sending" {
     assert allowed_in_thread(11, [.ViewChannel, .SendMessagesInThreads])? == .Some(Flags.of([.ViewChannel, .SendMessages, .SendMessagesInThreads]))
     assert allowed_in_thread(11, [.SendMessagesInThreads])? == .Some(Flags<Permission> {})
     assert allowed_in_thread(11, [.ViewChannel], ",\"flags\":131072")? is .None
+}
+
+test "only moderators can send in a locked thread" {
+    assert allowed_in_thread(11, [.ViewChannel, .SendMessagesInThreads], "", true)? == .Some(Flags.of([.ViewChannel]))
+    let moderator: Vec<Permission> = [.ViewChannel, .SendMessages, .SendMessagesInThreads, .ManageThreads]
+    assert allowed_in_thread(11, moderator, "", true)? == .Some(Flags.of(moderator))
 }
 
 test "who can see a private thread is unknown, except for moderators and people who can't see its channel" {

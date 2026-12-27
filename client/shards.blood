@@ -71,7 +71,7 @@ priv fn login_unused(mut logins: LoginSlots, shard: Shard) {
     logins.slots[shard.index % logins.slots.len()] = .Free
 }
 
-priv fn logins_promised(logins: LoginSlots, sent_before_asking: u64) -> u64 {
+priv fn logins_promised(logins: LoginSlots) -> u64 {
     let again = logins.slots.filter { slot => slot is .UsedBy { shard } && !logins.starting.contains(shard) }
-    logins.starting.len() + again.len() + logins.sent - sent_before_asking
+    logins.starting.len() + again.len()
 }

@@ -254,13 +254,12 @@ test "only this process's shards that can't resume need a login" {
 test "logging in again needs one login for each shard doing so" {
     let logins = login_slots(2, [2])
     assert take_login_slot(mut logins, Shard { index: 1, count: 3 }, 0) is .None
-    assert logins_promised(logins, 0) == 2
+    assert logins_promised(logins) == 2
     assert take_login_slot(mut logins, Shard { index: 2, count: 3 }, 0) is .None
-    assert logins_promised(logins, 0) == 2
+    assert logins_promised(logins) == 2
     login_unused(mut logins, Shard { index: 1, count: 3 })
     login_sent(mut logins, Shard { index: 2, count: 3 }, 0)
-    assert logins_promised(logins, 0) == 1
-    assert logins_promised(logins, 1) == 0
+    assert logins_promised(logins) == 0
 }
 
 test "logging in again leaves enough logins for shards that haven't started" {
@@ -278,9 +277,37 @@ test "logging in again leaves enough logins for shards that haven't started" {
     }
 }
 
+test "a login sent while asking how many are left is counted once" {
+    for first_answer in [Option<u64>.Some(2), .None] {
+        provide { SimulatedTime } {
+            let bot = bot("test-token")
+            defer bot.close()
+            let left = std.sync.Channel.new<Option<u64>>(0)
+            defer std.sync.Channel.release(move left)
+            for answer in [first_answer, .Some(1), .Some(1)] { let _ = left.try_send(answer) }
+            let logins = std.sync.Shared.new_mutex<LoginSlots>(login_slots(2, [1]))
+            defer std.sync.Shared.release_mutex(move logins)
+            let counted = provide { LoginWhileAsking(logins, left) } { count_logins(bot, logins)? }
+            let .Some((limit, promised)) = counted else { assert false; return }
+            assert limit.remaining == 1 && promised == 0
+        }
+    }
+}
+
+priv layer LoginWhileAsking(logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>, left: std.sync.Channel<Option<u64>>): Exchange {
+    fn exchange(_request: Request) -> Answer fails { ApiError } {
+        std.sync.Shared.with_mutex(logins) { mut state => if state.starting.contains(1) { login_sent(mut state, Shard { index: 1, count: 2 }, 0) } }
+        let .Some(remaining) = left.try_recv().ok() ?? .None else { fail .Transport { detail: "offline" } }
+        logins_left_answer(remaining)
+    }
+}
+
 priv layer LoginsLeft(left: std.sync.Channel<u64>): Exchange {
     fn exchange(_request: Request) -> Answer fails { ApiError } {
-        let remaining = left.try_recv().ok() ?? 0
-        Answer { status: 200, body: "{\"url\":\"\",\"shards\":3,\"session_start_limit\":{\"total\":1000,\"remaining\":$remaining,\"reset_after\":1000,\"max_concurrency\":1}}" }
+        logins_left_answer(left.try_recv().ok() ?? 0)
     }
+}
+
+priv fn logins_left_answer(remaining: u64) -> Answer {
+    Answer { status: 200, body: "{\"url\":\"\",\"shards\":3,\"session_start_limit\":{\"total\":1000,\"remaining\":$remaining,\"reset_after\":1000,\"max_concurrency\":1}}" }
 }

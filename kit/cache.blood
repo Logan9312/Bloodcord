@@ -155,9 +155,9 @@ priv fn known_permissions(guilds: Map<GuildId, KnownGuild>, guild_id: GuildId, c
     let .Some(known) = guilds.get_view(guild_id) else { return .None }
     let .Some(channel) = known.find_channel(channel_id) else { return .None }
     let .Some(in_channel) = known.permissions_in(channel, user_id, member, now) else { return .None }
-    if channel.thread_metadata is .None { return .Some(in_channel) }
+    let .Some(thread) = channel.thread_metadata else { return .Some(in_channel) }
     let may_not_have_been_added = channel.type is .PrivateThread && in_channel.has(.ViewChannel) && !in_channel.has(.ManageThreads)
-    if may_not_have_been_added { .None } else { .Some(thread_permissions(in_channel)) }
+    if may_not_have_been_added { .None } else { .Some(thread_permissions(in_channel, thread)) }
 }
 
 priv fn bot_permissions(cache: Known, guild_id: GuildId, channel_id: ChannelId, now: Timestamp) -> Option<Flags<Permission>> {
@@ -166,7 +166,7 @@ priv fn bot_permissions(cache: Known, guild_id: GuildId, channel_id: ChannelId, 
     let .Some(member) = known.members.get_view(me.id) else { return .None }
     let .Some(channel) = known.find_channel(channel_id) else { return .None }
     let .Some(in_channel) = known.permissions_in(channel, me.id, member, now) else { return .None }
-    .Some(if channel.thread_metadata is .Some(_) { thread_permissions(in_channel) } else { in_channel })
+    .Some(if channel.thread_metadata is .Some(thread) { thread_permissions(in_channel, thread) } else { in_channel })
 }
 
 priv fn KnownGuild.permissions_in(known: KnownGuild, channel: Channel, user_id: UserId, member: GuildMember, now: Timestamp) -> Option<Flags<Permission>> {

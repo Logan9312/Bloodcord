@@ -304,15 +304,22 @@ priv fn wait_for_login_slot(login: Login, logins: std.sync.Shared<std.sync.Mutex
     }
 }
 
+priv fn count_logins(bot: Bot, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>) -> Option<(SessionStartLimit, u64)>
+    needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { GatewayError } {
+    loop {
+        let sent_before_asking = std.sync.Shared.with_mutex(logins) { mut state => state.sent }
+        let .Some(gateway) = wait_for_gateway(bot)? else { return .None }
+        let (sent, promised) = std.sync.Shared.with_mutex(logins) { mut state => (state.sent, logins_promised(state)) }
+        if sent == sent_before_asking { return .Some((gateway.session_start_limit.clone(), promised)) }
+    }
+}
+
 priv fn wait_to_login(bot: Bot, login: Login, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>) -> bool
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { GatewayError } {
     while wait_for_login_slot(login, logins) {
-        let (is_starting, sent_before_asking) = std.sync.Shared.with_mutex(logins) { mut state => (state.starting.contains(login.shard.index), state.sent) }
+        let is_starting = std.sync.Shared.with_mutex(logins) { mut state => state.starting.contains(login.shard.index) }
         if is_starting { return true }
-        let gateway = wait_for_gateway(bot)?
-        let .Some(found) = gateway else { return false }
-        let limit = found.session_start_limit
-        let promised = std.sync.Shared.with_mutex(logins) { mut state => logins_promised(state, sent_before_asking) }
+        let .Some((limit, promised)) = count_logins(bot, logins)? else { return false }
         let .Some(wait_ms) = login_reset_wait_ms(limit, promised) else { return true }
         std.sync.Shared.with_mutex(logins) { mut state => login_unused(mut state, login.shard) }
         std.Log.warn("Discord allows ${limit.remaining} more logins, waiting ${wait_ms / 1_000}s for more")
