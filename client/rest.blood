@@ -15,7 +15,7 @@ pub struct Request {
 
 @derive(Eq)
 pub enum ApiError {
-    Refused { status: u16, code: u64, message: str },
+    Refused { status: u16, code: Option<u64>, message: str },
     Transport { detail: str },
     UnexpectedReply { path: str, problem: str, reply: str },
 }
@@ -23,7 +23,8 @@ pub enum ApiError {
 impl std.Show for ApiError {
     fn show(x: Self, mut s: str) {
         s.push(match x {
-            .Refused { status, code, message } => "Discord refused with status $status, code $code: $message",
+            .Refused { status, code: .Some(code), message } => "Discord refused with status $status, code $code: $message",
+            .Refused { status, code: .None, message } => "Discord refused with status $status: $message",
             .Transport { detail } => "couldn't reach Discord: $detail",
             .UnexpectedReply { problem, .. } => "couldn't read Discord's reply: $problem",
         })
@@ -43,9 +44,9 @@ priv struct ErrorBody {
 
 priv fn api_error_from(status: u16, body: str) -> ApiError {
     let parsed = try { std.json.decode<ErrorBody>(body)? } catch {
-        std.json.Bad { .. } => ErrorBody { code: 0, message: body.clone() },
+        std.json.Bad { .. } => return .Refused { status, code: .None, message: body.clone() },
     }
-    ApiError.Refused { status, code: parsed.code, message: if parsed.errors == "" { parsed.message } else { "${parsed.message} ${parsed.errors}" } }
+    ApiError.Refused { status, code: .Some(parsed.code), message: if parsed.errors == "" { parsed.message } else { "${parsed.message} ${parsed.errors}" } }
 }
 
 priv layer HttpExchange(bot: Bot): Exchange needs { http.Client, std.sys.Random } {
@@ -66,7 +67,7 @@ priv fn http_exchange(bot: Bot, request: Request) -> Answer needs { http.Client,
             .with_header("User-Agent", bot.config.user_agent)?
         if request.reason != "" { call = call.with_header("X-Audit-Log-Reason", url_part(request.reason))? }
         if request.parts.len() > 0 {
-            let boundary = "bloodcord-${random_below(1 << 63)}-${random_below(1 << 63)}"
+            let boundary = "bloodcord-${random_below(1 << 63)?}-${random_below(1 << 63)?}"
             call = call.with_header("Content-Type", "multipart/form-data; boundary=$boundary")?.with_bytes_body(multipart_body(request, boundary))
         } else if request.body is .Some(json) { call = call.with_json_body(json) }
         answer_to(move call)?
@@ -75,6 +76,7 @@ priv fn http_exchange(bot: Bot, request: Request) -> Answer needs { http.Client,
             | http.InvalidHeader.EmptyBearerToken
             | http.InvalidHeader.BadNameByte { .. }
             | http.InvalidHeader.BadValueByte { .. } => fail .Transport { detail: "the token or user agent has a character headers can't carry" },
+        std.os.Errno { .. } => fail .Transport { detail: NO_RANDOMNESS },
         err => fail err,
     }
 }

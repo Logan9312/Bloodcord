@@ -6,7 +6,7 @@ pub struct GatewaySession {
     pub total: u64,
     pub id: str,
     pub sequence: u64,
-    pub resume_url: str,
+    @std.Json(omit_empty) pub resume_url: Option<str> = .None,
 }
 
 pub fn Bot.sessions(bot: Bot) -> Vec<GatewaySession> {
@@ -19,7 +19,7 @@ priv fn note_session(bot: Bot, shard: Shard, link: Link) {
     std.sync.Shared.with_mutex(bot.sessions) { mut open =>
         if link.session is .Some(session) && link.last_seq is .Some(sequence) {
             let _ = open.put(shard.index, GatewaySession {
-                shard: shard.index, total: shard.count, id: session.id.clone(), sequence, resume_url: session.resume_url.clone() ?? "",
+                shard: shard.index, total: shard.count, id: session.id.clone(), sequence, resume_url: session.resume_url.clone(),
             })
         } else { let _ = open.remove(shard.index) }
     }
@@ -43,6 +43,5 @@ priv fn shards_to_login(bot: Bot, resume: Vec<GatewaySession>, range: ShardRange
 }
 
 priv fn link_from(session: GatewaySession) -> Link {
-    let resume_url: Option<str> = if session.resume_url == "" { .None } else { .Some(session.resume_url.clone()) }
-    Link { session: .Some(Session { id: session.id.clone(), resume_url, failed_resumes: 0 }), last_seq: .Some(session.sequence) }
+    Link { session: .Some(Session { id: session.id.clone(), resume_url: session.resume_url.clone(), failed_resumes: 0 }), last_seq: .Some(session.sequence) }
 }

@@ -60,7 +60,7 @@ test "OAuth2 refusals say why, and a rate limit is waited out" {
             let limited = try client.refresh("refresh")
             let took_ms = now_ms() - started
             let _ = std.tasks.Task.join_ok(move discord)
-            assert refused is .Err(why) && why == .Refused { status: 400, code: 0, message: "invalid_grant: Invalid \"code\" in request." }
+            assert refused is .Err(why) && why == .Refused { status: 400, code: .None, message: "invalid_grant: Invalid \"code\" in request." }
             assert limited is .Ok(granted) && granted.access_token == "access"
             assert took_ms >= 1_500
         }

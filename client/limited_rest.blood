@@ -45,14 +45,19 @@ priv fn quota_from(answer: Answer) -> Quota {
     if answer.status < 500 && answer.status != 429 { .Unlimited } else { .Unknown }
 }
 
-priv fn block_from(answer: Answer) -> Block {
+priv fn unexplained_wait_ms() -> u64 needs { std.Log } {
+    std.Log.warn("Discord didn't say how long to wait, so the bot waits ${UNEXPLAINED_WAIT_MS / 1_000}s")
+    UNEXPLAINED_WAIT_MS
+}
+
+priv fn block_from(answer: Answer) -> Block needs { std.Log } {
     if answer.status != 429 { return .Nothing }
     try {
         let refusal = std.json.decode<RateLimitBody>(answer.body)?
         let ms = seconds_to_ms(refusal.retry_after)
         if refusal.global { .Everything { ms } } else { .ThisBucket { ms } }
     } catch {
-        std.json.Bad { .. } => .Everything { ms: header_ms(answer.retry_after) ?? UNEXPLAINED_WAIT_MS },
+        std.json.Bad { .. } => .Everything { ms: header_ms(answer.retry_after) ?? unexplained_wait_ms() },
     }
 }
 
@@ -61,24 +66,24 @@ priv fn block_ms(block: Block) -> u64 { match block { .ThisBucket { ms } | .Ever
 @derive(std.Json)
 priv struct IndexingBody { retry_after: f64 }
 
-priv fn indexing_wait_ms(answer: Answer) -> u64 {
+priv fn indexing_wait_ms(answer: Answer) -> u64 needs { std.Log } {
     let asked = try { seconds_to_ms(std.json.decode<IndexingBody>(answer.body)?.retry_after) } catch { std.json.Bad { .. } => 0 }
-    if asked == 0 { UNEXPLAINED_WAIT_MS } else { asked }
+    if asked == 0 { unexplained_wait_ms() } else { asked }
 }
 
 priv fn limited_send(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, request: Request) -> str
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { ApiError } {
     let route = route_of(request.method, request.path)
     loop {
-        let ticket = if route.has_limits { wait_for_turn(shared, route)? } else { Ticket { bucket: "", generation: 0 } }
+        let ticket: Option<Ticket> = if route.has_limits { .Some(wait_for_turn(shared, route)?) } else { .None }
         let answer = try { Exchange.exchange(request)? } catch {
             err => {
-                if route.has_limits { finish(shared, route, ticket, .None, .Unknown, .Nothing) }
+                if ticket is .Some(ticket) { finish(shared, route, ticket, .None, .Unknown, .Nothing) }
                 fail err
             },
         }
         let block = block_from(answer)
-        if route.has_limits { finish(shared, route, ticket, answer.limit_name, quota_from(answer), block) }
+        if ticket is .Some(ticket) { finish(shared, route, ticket, answer.limit_name, quota_from(answer), block) }
         let still_indexing = answer.status == 202 && request.method is .Get
         if answer.status >= 200 && answer.status <= 299 && !still_indexing { return answer.body.clone() }
         if answer.status != 429 && !still_indexing { fail api_error_from(answer.status, answer.body) }
@@ -92,9 +97,8 @@ priv fn wait_for_turn(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, route
     needs { std.sys.Clock, std.tasks.Tasks, std.Log } fails { ApiError } {
     loop {
         let now = now_ms()
-        let (turn, ticket) = std.sync.Shared.with_mutex(shared) { mut limits => take_turn(mut limits, route, now) }
-        match turn {
-            .Go { .. } => return ticket,
+        match (std.sync.Shared.with_mutex(shared) { mut limits => take_turn(mut limits, route, now) }) {
+            .Go(ticket) => return ticket,
             .WaitUntil { ms } => wait_until(ms, route.template)?,
             .WaitForReply => wait_until(now + REPLY_CHECK_MS, route.template)?,
         }

@@ -456,13 +456,13 @@ test "voice that can't be decrypted is told apart from what isn't voice" {
         let media = Media { dave: dave(TEST_BOT, TEST_ROOM)?, speakers: Map.new<u32, u64>() }
         media.speakers.insert(SPEAKER_SSRC, TEST_SPEAKER)
         media.dave.sending = .Plain
-        media.dave.accepts_plain = true
+        media.dave.plain = .On
         let sender = PacketSender { transport: fake_transport(1), ssrc: SPEAKER_SSRC }
         let packet = next_packet(mut sender, [0xf8, 1], 960) ?? []
         assert hear_packet(mut media, fake_transport(1), packet, 0) is .Voice(heard) && heard.opus == [0xf8, 1]
         assert hear_packet(mut media, fake_transport(2), packet, 0) is .Undecryptable
         assert hear_packet(mut media, fake_transport(1), [0, 0, 0, 0, 0, 0, 0, 0], 0) is .Nothing
-        media.dave.accepts_plain = false
+        media.dave.plain = .Off
         assert hear_packet(mut media, fake_transport(1), packet, 0) is .Undecryptable
         media.dave.users.insert(TEST_SPEAKER)
         media.dave.sending = .Waiting

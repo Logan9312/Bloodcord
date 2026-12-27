@@ -71,9 +71,8 @@ impl verify.Model<SharedWorld, SharedAction> for SharedModel {
                 clean_up(mut limits, world.now)
             },
             .TrySend { route } => {
-                let (turn, ticket) = take_turn(mut limits, shared_route(route), world.now)
-                match turn {
-                    .Go { .. } => {
+                match take_turn(mut limits, shared_route(route), world.now) {
+                    .Go(ticket) => {
                         world.sent.push(Sent { route, ticket, foreseeable: true })
                         if world.sent.any({ sent => sent.ticket.bucket != SHARED_KEY }) {
                             for i in 0..world.sent.len() { world.sent[i].foreseeable = false }
@@ -110,6 +109,13 @@ impl verify.Model<SharedWorld, SharedAction> for SharedModel {
 
     fn check(_m: Self, world: SharedWorld, mut broken: Vec<verify.FailureId>) {
         for rule in world.broken { broken.push(broken_rule(rule)) }
+        for sent in world.sent {
+            if !world.buckets.any({ held => held.0 == sent.ticket.bucket }) { broken.push(broken_rule("keeps a bucket while a reply is coming")) }
+        }
+        for (key, bucket) in world.buckets {
+            let waiting = world.sent.filter { sent => sent.ticket.bucket == key }
+            if bucket.in_flight != waiting.len() { broken.push(broken_rule("counts every request in flight")) }
+        }
     }
 }
 

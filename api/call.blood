@@ -64,14 +64,13 @@ priv fn push_query_repeated(mut path: str, name: str, values: Vec<str>) {
     for value in values { push_query(mut path, name, value) }
 }
 
-priv fn json_list(items: Vec<str>) -> str { "[${std.text.join(items, ",")}]" }
-
 priv fn file_part(name: str, file: Upload) -> Part {
     Part { name: name.clone(), filename: file.filename.clone(), content_type: file.content_type.clone(), data: file.data.clone() }
 }
 
 priv fn form_parts(json: str) -> Vec<Part> {
-    let fields = try { std.json.decode<Map<str, str>>(json)? } catch { std.json.Bad { .. } => Map.new<str, str>() }
+    let decoded = try std.json.decode<Map<str, str>>(json)
+    let .Ok(fields) = decoded else { assert false; return [] }
     [Part { name: name.clone(), data: std.bytes.of_str(value) } for (name, value) in fields.entries()]
 }
 

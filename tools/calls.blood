@@ -216,7 +216,7 @@ priv fn optional_files(call: Call) -> Vec<str> { [file.0.clone() for file in cal
 
 pub fn Generator.request_fields(g: Generator, call: Call, takes_files: bool) -> Vec<str> {
     let fields: Vec<str> = ["method: .${pascal(call.method)}", "path"]
-    if call.body != "" { fields.push("body: .Some(${g.encoded_body(call.body)})") }
+    if call.body != "" { fields.push("body: .Some(std.json.encode(body))") }
     let parts: Vec<str> = []
     if call.form != "" { parts.push("form_parts(std.json.encode(body))") }
     for (name, is_required) in call.files.entries() { if is_required { parts.push("[file_part(\"$name\", $name)]") } }
@@ -226,12 +226,6 @@ pub fn Generator.request_fields(g: Generator, call: Call, takes_files: bool) -> 
     if parts.len() > 1 { fields.push("parts: joined_parts([${listed(parts)}])") }
     if call.arguments.any({ argument => argument.name == "access_token" }) { fields.push("access_token: access_token.clone()") }
     fields
-}
-
-pub fn Generator.encoded_body(g: Generator, body: str) -> str {
-    let is_edit = if g.structs.get_view(inside(body, "Vec")) is .Some(known) { known.is_edit } else { false }
-    if !is_edit { return "std.json.encode(body)" }
-    if body.starts_with("Vec<") { "json_list([item.to_json_str() for item in body])" } else { "body.to_json_str()" }
 }
 
 pub fn Generator.render_query(mut g: Generator, call: Call) -> str {

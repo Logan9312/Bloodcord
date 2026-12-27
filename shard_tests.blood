@@ -240,7 +240,7 @@ test "a bot without enough logins left waits for the reset, then asks Discord ag
 
 test "only this process's shards that can't resume need a login" {
     let range = ShardRange { first: 2, count: 2, total: 5 }
-    let saved = GatewaySession { shard: 2, total: 5, id: "s", sequence: 1, resume_url: "" }
+    let saved = GatewaySession { shard: 2, total: 5, id: "s", sequence: 1 }
     let bot = bot("test-token")
     defer bot.close()
     assert shards_to_login(bot, [], range) == [2, 3]

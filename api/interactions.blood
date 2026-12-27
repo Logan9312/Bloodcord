@@ -187,7 +187,7 @@ pub fn InteractionResponse.to_json_str(x: InteractionResponse) -> str {
         .ChannelMessageWithSource(message) => InteractionResponseWire { type: .ChannelMessageWithSource, data: std.json.encode(message) },
         .DeferredChannelMessageWithSource(message) => InteractionResponseWire { type: .DeferredChannelMessageWithSource, data: std.json.encode(message) },
         .DeferredUpdateMessage => InteractionResponseWire { type: .DeferredUpdateMessage },
-        .UpdateMessage(edit) => InteractionResponseWire { type: .UpdateMessage, data: edit.to_json_str() },
+        .UpdateMessage(edit) => InteractionResponseWire { type: .UpdateMessage, data: std.json.encode(edit) },
         .ApplicationCommandAutocompleteResult(found) => InteractionResponseWire { type: .ApplicationCommandAutocompleteResult, data: std.json.encode(found) },
         .Modal(modal) => InteractionResponseWire { type: .Modal, data: std.json.encode(modal) },
         .LaunchActivity => InteractionResponseWire { type: .LaunchActivity },
