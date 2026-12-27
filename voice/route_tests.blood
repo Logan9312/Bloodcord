@@ -10,7 +10,7 @@ test "only a move restarts the wait for its voice server, not other changes to t
 }
 
 @derive(Copy, Eq, std.Show)
-priv enum Mistake { None, JoinsBeforeLeaving, TakesOwnLeavingForRemoval, KeepsOldServer, ForgetsBeingMoved, ForgetsEarlierJoin, TakesEarlierRoom }
+priv enum Mistake { None, JoinsBeforeLeaving, TakesOwnLeavingForRemoval, KeepsOldServer, ForgetsBeingMoved, ForgetsEarlierJoin, TakesEarlierRoom, TakesOldRoomForNewOne }
 
 @derive(Eq, Hash, std.Show)
 priv struct World {
@@ -32,10 +32,13 @@ priv struct World {
     moves: u8 = 1,
     losses: u8 = 2,
     server_changes: u8 = 1,
+    refusals: u8 = 0,
+    was_refused: bool = false,
+    unmoved_updates: u8 = 0,
 }
 
 @derive(Copy, Eq, std.Show)
-priv enum Happening { DiscordReads, GiveServer, BotReads, Kick, MoveToOtherRoom, ChangeServer, SessionLost, Rejoin }
+priv enum Happening { DiscordReads, GiveServer, BotReads, Kick, MoveToOtherRoom, ChangeServer, SessionLost, Rejoin, DiscordIgnoresJoin, UpdateWithoutMoving }
 
 @derive(Copy)
 priv struct Joining { mistake: Mistake }
@@ -54,6 +57,11 @@ priv fn world_enter(mut world: World, channel: u64) {
     world.needs_server = true
 }
 
+priv fn world_ask(mut world: World, mistake: Mistake) {
+    route_ask(mut world.route, if mistake is .TakesOldRoomForNewOne { .None } else { world.bot_knows_it_is_in })
+    world.asked.push(.Some(world.route.channel))
+}
+
 priv fn world_begin(mut world: World, mistake: Mistake) {
     let forgets_join = mistake is .ForgetsEarlierJoin
     let leaves_first = world.bot_knows_it_is_in == .Some(world.route.channel) || (world.has_unanswered_join && !forgets_join)
@@ -61,7 +69,7 @@ priv fn world_begin(mut world: World, mistake: Mistake) {
     let waits = leaves_first && !(mistake is .JoinsBeforeLeaving)
     route_begin(mut world.route, waits)
     if !moves { world.asked.push(.None) }
-    if !waits { world.asked.push(.Some(world.route.channel)) }
+    if !waits { world_ask(mut world, mistake) }
     world.waits_to_rejoin = false
 }
 
@@ -73,7 +81,7 @@ impl verify.Model<World, Happening> for Joining {
             world_begin(mut world, m.mistake)
             out.push(world)
         }
-        let in_other_room = World { route: Route { stage: .Joining, channel: 1 }, in_channel: .Some(2), bot_knows_it_is_in: .Some(2), moves: 0, server_changes: 0 }
+        let in_other_room = World { route: Route { stage: .Joining, channel: 1 }, in_channel: .Some(2), bot_knows_it_is_in: .Some(2), moves: 0, refusals: 1, unmoved_updates: 1 }
         world_begin(mut in_other_room, m.mistake)
         out.push(in_other_room)
         for room in [1u64, 2] {
@@ -89,11 +97,13 @@ impl verify.Model<World, Happening> for Joining {
     fn actions(_m: Self, s: World, mut out: Vec<Happening>) {
         if s.removed { return }
         if !s.asked.is_empty() { out.push(.DiscordReads) }
+        if s.refusals > 0 && s.asked == [.Some(1)] && s.in_channel == .Some(2) { out.push(.DiscordIgnoresJoin) }
         if !s.events.is_empty() { out.push(.BotReads) }
         if s.needs_server { out.push(.GiveServer) }
         if s.in_channel is .Some(_) {
             if s.kicks > 0 { out.push(.Kick) }
             if s.moves > 0 { out.push(.MoveToOtherRoom) }
+            if s.unmoved_updates > 0 { out.push(.UpdateWithoutMoving) }
             if s.server_changes > 0 { out.push(.ChangeServer) }
         }
         if s.losses > 0 && s.route.stage is .Connected { out.push(.SessionLost) }
@@ -118,7 +128,10 @@ impl verify.Model<World, Happening> for Joining {
             .BotReads => {
                 let news = world.events[0].clone()
                 let _ = try world.events.remove(0)
-                if news is .InChannel { channel, .. } { world.bot_knows_it_is_in = .Some(channel); world.has_unanswered_join = false }
+                if news is .InChannel { channel, .. } {
+                    if world.bot_knows_it_is_in != .Some(channel) { world.has_unanswered_join = false }
+                    world.bot_knows_it_is_in = .Some(channel)
+                }
                 if news is .OutOfChannel { world.bot_knows_it_is_in = .None }
                 if m.mistake is .KeepsOldServer && news is .Server(_) && world.route.stage is .Connected { return .Some(world) }
                 if m.mistake is .ForgetsBeingMoved && news is .InChannel { .. } && world.route.stage is .Connected { return .Some(world) }
@@ -127,7 +140,7 @@ impl verify.Model<World, Happening> for Joining {
                     .Wait => if m.mistake is .TakesOwnLeavingForRemoval && was_joining && news is .OutOfChannel { world.removed = true },
                     .Join => {
                         if !world.joined && !(m.mistake is .TakesEarlierRoom) { world.route.channel = 1 }
-                        world.asked.push(.Some(world.route.channel))
+                        world_ask(mut world, m.mistake)
                     },
                     .Connect => { world.connected_to = world.route.server.clone(); world.joined = true; world.waits_to_rejoin = false },
                     .Stop => world.connected_to = .None,
@@ -158,11 +171,24 @@ impl verify.Model<World, Happening> for Joining {
                 world.waits_to_rejoin = true
             },
             .Rejoin => world_begin(mut world, m.mistake),
+            .DiscordIgnoresJoin => {
+                world.refusals -= 1
+                world.was_refused = true
+                let _ = try world.asked.remove(0)
+            },
+            .UpdateWithoutMoving => {
+                world.unmoved_updates -= 1
+                if world.in_channel is .Some(channel) { world.events.push(.InChannel { channel, session: "session" }) }
+            },
         }
         .Some(world)
     }
 
     fn check(_m: Self, s: World, mut broken: Vec<verify.FailureId>) {
+        if s.was_refused {
+            if s.connected_to is .Some(_) { broken.push(verify.FailureId.invariant("joining", .Custom("talks in the room it asked to leave"))) }
+            return
+        }
         if s.removed && !s.was_kicked { broken.push(verify.FailureId.invariant("joining", .Custom("left without being removed"))) }
         if s.removed || !s.asked.is_empty() || !s.events.is_empty() || s.needs_server || s.waits_to_rejoin { return }
         if s.in_channel is .Some(channel) {
@@ -183,7 +209,7 @@ impl verify.Named<Happening> for Joining {
 
 test "a call always ends up on the newest server unless it is removed" {
     let _ = verify.spec<Joining, World, Happening>(Joining { mistake: .None }).explore(.{ name: "joining" })
-    for mistake in [Mistake.JoinsBeforeLeaving, .TakesOwnLeavingForRemoval, .KeepsOldServer, .ForgetsBeingMoved, .ForgetsEarlierJoin, .TakesEarlierRoom] {
+    for mistake in [Mistake.JoinsBeforeLeaving, .TakesOwnLeavingForRemoval, .KeepsOldServer, .ForgetsBeingMoved, .ForgetsEarlierJoin, .TakesEarlierRoom, .TakesOldRoomForNewOne] {
         verify.breaks("$mistake", verify.spec<Joining, World, Happening>(Joining { mistake }).try_explore(.{ name: "joining" }).verdict, .{}).assert_caught()
     }
 }

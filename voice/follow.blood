@@ -99,8 +99,8 @@ priv fn start_joining(line: Line, current: Option<u64>, mut trip: Trip) needs { 
 }
 
 priv fn ask_to_join(line: Line, mut trip: Trip) needs { bloodcord.Gateway, std.sys.Clock } {
-    trip.route.stage = .Joining
     if !trip.joined { trip.route.channel = line.channel_id.value }
+    route_ask(mut trip.route, current_channel(line))
     std.sync.Shared.with_mutex(line.desk) { mut desk =>
         if holds_guild(desk, line) { desk_guild(mut desk, line.guild_id) { mut guild => guild.has_unanswered_join = true } }
     }

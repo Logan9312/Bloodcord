@@ -133,7 +133,10 @@ priv fn desk_guild(mut desk: Desk, guild_id: bloodcord.GuildId, change: |mut Gui
 
 priv fn desk_news(mut desk: Desk, guild_id: bloodcord.GuildId, news: RouteNews) {
     desk_guild(mut desk, guild_id) { mut guild =>
-        if news is .InChannel { channel, .. } { guild.channel = .Some(channel); guild.has_unanswered_join = false }
+        if news is .InChannel { channel, .. } {
+            if guild.channel != .Some(channel) { guild.has_unanswered_join = false }
+            guild.channel = .Some(channel)
+        }
         if news is .OutOfChannel { guild.channel = .None }
         if guild.line is .Some(_) { guild.news.push(news.clone()) }
     }

@@ -65,7 +65,12 @@ priv layer FakeGateway(fake: Fake): bloodcord.Gateway, bloodcord.Rest {
                 std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel = .Some(SLOW_ROOM) }
             } else if channel.value == LATE_ROOM && was_in is .Some(_) {
                 std.sync.Shared.with_mutex(fake.state) { mut state => state.late_move = .Some(LATE_ROOM) }
-            } else if channel.value != CLOSED_ROOM {
+            } else if channel.value == CLOSED_ROOM {
+                if was_in is .Some(_) {
+                    fake_move_channel(fake, was_in)
+                    fake_give_server(fake)
+                }
+            } else {
                 fake_move_channel(fake, .Some(channel.value))
                 let keeps_server = was_in == .Some(channel.value) || was_in is .Some(_) && channel.value == ROOM_ON_SAME_SERVER
                 if !keeps_server { fake_give_server(fake) }
@@ -247,7 +252,7 @@ priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.
 }
 
 @derive(Copy, Eq, std.Show)
-priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, SwitchesTo { room: u64 }, GivesUpJoining, JoinsElsewhere, MutesItself, OvertakesItself }
+priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, SwitchesTo { room: u64 }, GivesUpMoving, GivesUpJoining, JoinsElsewhere, MutesItself, OvertakesItself }
 
 priv fn join_room(id: u64) -> Call needs { Voice } fails { VoiceError } { join(bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: id })? }
 
@@ -294,6 +299,10 @@ priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError }
             call.set_self_mute(true)
             let _ = try std.tasks.sleep(std.time.millis(150))
             for _ in 0..40 { call.send([0xf8, 1])? }
+        },
+        .GivesUpMoving => race {
+            { join_room(CLOSED_ROOM)?.leave() },
+            { let _ = try std.tasks.sleep(std.time.millis(500)) },
         },
         .GivesUpJoining | .JoinsElsewhere | .OvertakesItself => (),
     }
@@ -503,6 +512,14 @@ test "joining while another join is unanswered isn't taken for being removed" {
         let (log, failed) = in_fake_call(.OvertakesItself)?
         std.test.assert_eq("failed", failed, .None)
         std.test.assert_eq("steps", steps(log), ["leave", "join 5004", "leave", "join 5000", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "a bot whose move Discord ignores doesn't take its old channel for the new one" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.GivesUpMoving)?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5001", "leave"])
     }
 }
 
