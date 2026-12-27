@@ -24,7 +24,7 @@ priv struct Talk {
 
 priv struct Opened { socket: std.os.Fd, transport: TransportKey, ssrc: u32 }
 
-priv struct Session { media: std.sync.Shared<std.sync.Mutex<Media>>, spoken: std.sync.Channel<Option<VoiceError>> }
+priv struct Session { media: std.sync.Shared<std.sync.Mutex<Media>>, ended: std.sync.Channel<SessionEnd> }
 
 priv bundle SocketNeeds = { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log }
 
@@ -225,10 +225,7 @@ priv fn stay_connected(
     mut trip: Trip, mut conn: http.WsConn, mut talk: Talk, mut resumed: bool,
 ) needs { SocketNeeds } fails { SocketEnd } {
     while !std.tasks.scope_cancelled() {
-        if session.spoken.try_recv() is .Ok(ended) {
-            if ended is .Some(why) { fail .Finished(.Refused(why.clone())) }
-            fail .Finished(.Left)
-        }
+        if session.ended.try_recv() is .Ok(end) { fail .Finished(end.clone()) }
         if !line.left.load(.Acquire) { check_news(line, session, mut trip)? }
         let .Some(message) = receive_message(mut conn, mut talk, TICK_MS)? else { continue }
         if message.op == OP_RESUMED { resumed = true } else { handle_message(mut conn, session, message)? }
@@ -312,13 +309,13 @@ priv fn voice_session(line: Line, me: bloodcord.UserId, mut trip: Trip) -> Sessi
     let fresh = try { dave(me.value, trip.route.channel)? } catch { MlsError { why } => return .Broken { why } }
     let session = Session {
         media: std.sync.Shared.new_mutex<Media>(Media { dave: fresh, speakers: Map.new<u32, u64>() }),
-        spoken: std.sync.Channel.new<Option<VoiceError>>(1),
+        ended: std.sync.Channel.new<SessionEnd>(1),
     }
     let talk = Talk { server, session: trip.route.session.clone() ?? "", guild: "${line.guild_id}", me }
     let end = connect_and_talk(line, session, mut trip, mut talk)
-    let Session { media, spoken } = move session
+    let Session { media, ended } = move session
     std.sync.Shared.release_mutex(move media)
-    std.sync.Channel.release(move spoken)
+    std.sync.Channel.release(move ended)
     end
 }
 
@@ -343,10 +340,14 @@ priv fn talk_and_listen(
     line: Line, session: Session, socket: std.os.Fd, sender: PacketSender, mut trip: Trip, move conn: http.WsConn, mut talk: Talk,
 ) -> SessionEnd needs { CallNeeds } {
     scope {
-        let hearing = fork { hear(line, session.media, socket, sender.transport) }
+        let hearing = fork {
+            if (try hear(line, session.media, socket, sender.transport)) is .Err(err) {
+                let _ = session.ended.try_send(.Broken { why: "couldn't receive voice: $err" })
+            }
+        }
         let speaking = fork {
-            let ended = try speak(line, session.media, socket, sender.clone())
-            let _ = session.spoken.try_send(ended.err())
+            let spoken = try speak(line, session.media, socket, sender.clone())
+            let _ = session.ended.try_send(if spoken is .Err(why) { .Refused(why.clone()) } else { .Left })
         }
         let end = keep_session(line, session, mut trip, move conn, mut talk)
         std.tasks.Task.cancel(move hearing)

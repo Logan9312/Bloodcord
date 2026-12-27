@@ -1,6 +1,7 @@
 namespace bloodcord.voice
 
 priv const TEST_GUILD: u64 = 4000
+priv const ELSEWHERE_GUILD: u64 = 4001
 priv const TEST_ROOM: u64 = 5000
 priv const CLOSED_ROOM: u64 = 5001
 priv const OTHER_ROOM: u64 = 5002
@@ -66,6 +67,7 @@ priv layer FakeGateway(fake: Fake): bloodcord.Gateway, bloodcord.Rest {
             if was_in { fake_move_channel(fake, .None) }
         }
     }
+    fn runs_elsewhere(guild_id: bloodcord.GuildId) -> bool { guild_id.value == ELSEWHERE_GUILD }
     fn send(_request: bloodcord.Request) -> str fails { bloodcord.ApiError } { r#"{"id":"1000","username":"bot","discriminator":"0","avatar":null,"global_name":null}"# }
 }
 
@@ -216,7 +218,7 @@ priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.
 }
 
 @derive(Copy, Eq, std.Show)
-priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, SwitchesTo { room: u64 }, GivesUpJoining }
+priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, SwitchesTo { room: u64 }, GivesUpJoining, JoinsElsewhere }
 
 priv fn join_room(id: u64) -> Call needs { Voice } fails { VoiceError } { join(bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: id })? }
 
@@ -227,6 +229,7 @@ priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError }
             { let _ = try std.tasks.sleep(std.time.millis(100)) },
         }
     }
+    if guest is .JoinsElsewhere { return join(bloodcord.GuildId { value: ELSEWHERE_GUILD }, bloodcord.ChannelId { value: TEST_ROOM })?.leave() }
     let call = join_room(TEST_ROOM)?
     defer call.leave()
     match guest {
@@ -248,7 +251,7 @@ priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError }
             defer next.leave()
             for _ in 0..20 { next.send([0xf8, 2])? }
         },
-        .GivesUpJoining => (),
+        .GivesUpJoining | .JoinsElsewhere => (),
     }
 }
 
@@ -397,6 +400,27 @@ test "giving up on a join leaves the channel" {
         let (log, failed) = in_fake_call(.GivesUpJoining)?
         std.test.assert_eq("failed", failed, .None)
         std.test.assert_eq("steps", log, ["leave", "join 5001", "leave"])
+    }
+}
+
+test "joining a server whose shard runs in another process fails" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (_, failed) = in_fake_call(.JoinsElsewhere)?
+        std.test.assert_eq("failed", failed, .Some(.Unreachable { detail: "this server's shard runs in another process" }))
+    }
+}
+
+test "a voice socket that can't be read is reported" {
+    provide { std.sys.Host, std.tasks.PoolTasks, std.Log.Null } {
+        let unreadable = std.sys.Fs.open("package.blood", .Read)?
+        defer std.sys.Net.close_quiet(move unreadable)
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
+        defer std.sync.Shared.release_mutex(move desk)
+        let line = new_line(desk, bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: TEST_ROOM }, .{})
+        defer drop_line(move line)
+        let media = std.sync.Shared.new_mutex<Media>(Media { dave: dave(TEST_BOT, TEST_ROOM)?, speakers: Map.new<u32, u64>() })
+        defer std.sync.Shared.release_mutex(move media)
+        std.sync.Shared.with(line) { on => assert (try hear(on, media, unreadable, fake_transport(1))) is .Err(_) }
     }
 }
 

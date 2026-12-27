@@ -194,7 +194,10 @@ priv fn route_interaction(interaction: Interaction) needs { Handler } fails { Ap
     }
     let commands = Commands { incoming }
     Handler.commands(mut commands)?
-    if !commands.handled { fail unknown }
+    if commands.handled { return }
+    let events = Events {}
+    Handler.events(mut events)?
+    if !events.wanted.contains("INTERACTION_CREATE") { fail unknown }
 }
 
 priv fn handled_events() -> Vec<str> needs { Handler, std.Log } {

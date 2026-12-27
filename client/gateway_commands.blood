@@ -74,7 +74,7 @@ priv const COMMANDS_PER_MINUTE: u64 = MESSAGES_PER_MINUTE - KEPT_FOR_HEARTBEATS
 
 priv struct SentCommands { times_ms: Vec<u64> = [], presence: Option<str> = .None }
 
-priv struct CommandQueue { presence: Option<str> = .None, waiting: Vec<GatewayCommand> = [] }
+priv struct CommandQueue { presence: Option<str> = .None, waiting: Vec<GatewayCommand> = [], range: Option<ShardRange> = .None }
 
 priv fn queue_command(mut queue: CommandQueue, command: GatewayCommand) {
     if command is .UpdatePresence(_) { queue.presence = .Some(command_payload(command)) } else { queue.waiting.push(command.clone()) }

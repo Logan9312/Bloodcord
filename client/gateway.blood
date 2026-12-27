@@ -3,6 +3,7 @@ namespace bloodcord
 pub shareable service Gateway {
     fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError };
     fn send_command(command: GatewayCommand);
+    fn runs_elsewhere(guild_id: GuildId) -> bool;
 }
 
 priv const OP_DISPATCH: u32 = 0
@@ -113,6 +114,15 @@ priv fn receive_hello(mut conn: http.WsConn, mut unpacker: Unpacker) -> u64
     interval_ms
 }
 
+priv fn operating_system() -> str {
+    match std.os.target() {
+        .Linux => "linux",
+        .MacOs => "macos",
+        .Windows => "windows",
+        .Wasm => "wasm",
+    }
+}
+
 priv fn send_opening(mut conn: http.WsConn, bot: Bot, login: Login, opening: Opening, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>, mut progress: Progress)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
     match opening {
@@ -121,7 +131,7 @@ priv fn send_opening(mut conn: http.WsConn, bot: Bot, login: Login, opening: Ope
                 op: OP_IDENTIFY,
                 d: Identify {
                     token: bot.token.clone(),
-                    properties: IdentifyProperties { os: "linux", browser: "bloodcord", device: "bloodcord" },
+                    properties: IdentifyProperties { os: operating_system(), browser: "bloodcord", device: "bloodcord" },
                     intents: login.intents,
                     shard: [login.shard.index, login.shard.count],
                 },
@@ -338,6 +348,7 @@ priv fn gateway_listen(bot: Bot, config: GatewayConfig, intents: u64, sink: std.
             if !pause(wait_ms) { return }
             continue
         }
+        std.sync.Shared.with_mutex(bot.commands) { mut queue => queue.range = .Some(range) }
         let ended = run_shards(bot, config, intents, range, gateway.session_start_limit.max_concurrency, sink)
         match ended {
             .None => return,

@@ -25,7 +25,7 @@ priv const EVENT: Command<CreateEvent> = Command {
     name_localizations: [(.French, "evenement"), (.ChineseTaiwan, "活動")],
     description: "Creates an event",
     description_localizations: [(.French, "Crée un événement")],
-    default_member_permissions: [.ManageEvents, .ManageGuild],
+    default_member_permissions: .Some([.ManageEvents, .ManageGuild]),
     contexts: [.Guild, .BotDm, .PrivateChannel],
     integration_types: [.GuildInstall, .UserInstall],
     nsfw: true,
@@ -71,7 +71,7 @@ priv const PING: Command<()> = Command { name: "ping", description: "Pong", opti
 
 priv fn ping(command: SlashCommand<()>) needs { Rest } fails { ApiError } { command.reply("Pong!")? }
 
-priv const ADMIN: Group = Group { name: "admin", description: "Admin", default_member_permissions: [.Administrator] }
+priv const ADMIN: Group = Group { name: "admin", description: "Admin", default_member_permissions: .Some([.Administrator]) }
 priv const EVENTS: Group = Group { name: "events", description: "Events", name_localizations: [(.French, "evenements")] }
 
 priv const REMOVE: Command<Remove> = Command {
@@ -165,6 +165,11 @@ priv enum Size { Small, ExtraLarge }
 
 @derive(Options)
 priv struct Drink { size: Option<Size> }
+
+test "a command that needs no named permission is for administrators only" {
+    let command = Command<()> { name: "reset", description: "Reset", options: no_options(), default_member_permissions: .Some([]) }
+    assert std.json.encode(command.definition()) == r#"{"name":"reset","description":"Reset","default_member_permissions":"0"}"#
+}
 
 test "choices without details are named after their variants" {
     assert std.json.encode(Drink.options(size: .{ description: "How big" }).items) == r#"[{"type":3,"name":"size","description":"How big","choices":[{"name":"Small","value":"small"},{"name":"Extra Large","value":"extra_large"}]}]"#
