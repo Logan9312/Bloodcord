@@ -2,13 +2,13 @@ namespace bloodcord.voice
 
 priv const HEAD: [u8; 19] = b"OpusHead\x01\x02\x38\x01\x80\xbb\x00\x00\x00\x00\x00"
 
-priv fn test_page(flags: u8, sizes: [u8], body: [u8], stream: u8 = 7) -> Vec<u8> {
+priv fn test_page(flags: u8, sizes: [u8], body: [u8], stream: u8 = 7, number: u8 = 0) -> Vec<u8> {
     let out = b"OggS".to_vec()
     out.push_byte(0)
     out.push_byte(flags)
     for _ in 0..8 { out.push_byte(0) }
-    out.push_bytes([stream, 0, 0, 0])
-    for _ in 0..8 { out.push_byte(0) }
+    out.push_bytes([stream, 0, 0, 0, number, 0, 0, 0])
+    for _ in 0..4 { out.push_byte(0) }
     out.push_byte(sizes.len().to_u8())
     out.push_bytes(sizes)
     out.push_bytes(body)
@@ -35,8 +35,10 @@ test "an opus file gives its frames in order" {
 
 test "a frame can be longer than 255 bytes and cross pages" {
     let long = long_frame(600)
-    let file = test_file([test_page(0, [255, 255], long.view_of()[..510]), test_page(1, [90], long.view_of()[510..])])
-    assert opus_frames(file)? == [long]
+    let file = test_file([test_page(0, [255, 255], long.view_of()[..510]), test_page(1, [90], long.view_of()[510..], 7, 1)])
+    assert opus_frames(file)? == [long.clone()]
+    let with_a_page_missing = test_file([test_page(0, [255, 255], long.view_of()[..510]), test_page(1, [90], long.view_of()[510..], 7, 2)])
+    assert (try opus_frames(with_a_page_missing)) is .Err(.Damaged)
     let exact = long_frame(255)
     assert opus_frames(test_file([test_page(0, [255, 0], exact)]))? == [exact]
 }
