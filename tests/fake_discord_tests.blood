@@ -26,6 +26,7 @@ struct FakeOpening { path: str, op: u32, d: str }
 struct FakeDiscordLog {
     openings: Vec<FakeOpening> = [],
     heartbeats: Vec<str> = [],
+    commands: Vec<str> = [],
     setup: Vec<FakeDiscordCall> = [],
     calls: Vec<FakeDiscordCall> = [],
     problem: str = "",
@@ -260,6 +261,8 @@ fn play_connection(
                     .Some(.Drop) => return,
                     _ => (),
                 }
+            } else {
+                log.commands.push("${message.op} ${message.d}")
             }
         }
         if interruption is .None && accept_soon(listener) is .Some(accepted) {

@@ -18,6 +18,7 @@ priv const OP_HEARTBEAT_ACK: u32 = 11
 priv const HELLO_TIMEOUT_MS: u64 = 20_000
 priv const SEND_TIMEOUT_MS: u64 = 10_000
 priv const COMMAND_CHECK_MS: u64 = 100
+priv const LARGEST_SENT_BYTES: u64 = 4_096
 priv const MAX_MESSAGE_BYTES: u64 = 67_108_864
 
 @derive(std.Json)
@@ -130,22 +131,27 @@ priv fn operating_system() -> str {
     }
 }
 
+priv fn identify_payload(token: str, login: Login, presence: Option<PresenceEdit>) -> str {
+    std.json.encode(Outgoing<Identify> {
+        op: OP_IDENTIFY,
+        d: Identify {
+            token: token.clone(),
+            properties: IdentifyProperties { os: operating_system(), browser: "bloodcord", device: "bloodcord" },
+            large_threshold: login.large_threshold,
+            presence: presence.clone(),
+            intents: login.intents,
+            shard: [login.shard.index, login.shard.count],
+        },
+    })
+}
+
 priv fn send_opening(mut conn: http.WsConn, bot: Bot, login: Login, opening: Opening, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>, mut progress: Progress, mut sent: SentCommands)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
     match opening {
         .Identify => {
             sent.presence = std.sync.Shared.with_mutex(bot.commands) { mut queue => queue.presence.clone() }
-            gateway_send(mut conn, std.json.encode(Outgoing<Identify> {
-                op: OP_IDENTIFY,
-                d: Identify {
-                    token: bot.token.clone(),
-                    properties: IdentifyProperties { os: operating_system(), browser: "bloodcord", device: "bloodcord" },
-                    large_threshold: login.large_threshold,
-                    presence: sent.presence.clone(),
-                    intents: login.intents,
-                    shard: [login.shard.index, login.shard.count],
-                },
-            }))?
+            if identify_payload(bot.token, login, sent.presence).len() > LARGEST_SENT_BYTES { sent.presence = .None }
+            gateway_send(mut conn, identify_payload(bot.token, login, sent.presence))?
             let now = now_ms()
             std.sync.Shared.with_mutex(logins) { mut state => login_sent(mut state, login.shard, now) }
             progress.identified = true
@@ -181,6 +187,7 @@ priv fn gateway_session(
             OP_DISPATCH => {
                 let name = message.t ?? ""
                 if name == "READY" { remember_session(bot, mut link, message.d) }
+                if name == "RATE_LIMITED" { std.Log.warn("Discord ignored a gateway command because of a rate limit: ${message.d}") }
                 if message.s is .Some(seq) { event_received(mut link, seq) }
                 note_session(bot, login.shard, link)
                 if progress.ready_at is .None { progress.ready_at = .Some(now_ms()) }
@@ -202,6 +209,10 @@ priv fn send_waiting_commands(mut conn: http.WsConn, commands: std.sync.Shared<s
     loop {
         let now = now_ms()
         let .Some(payload) = std.sync.Shared.with_mutex(commands) { mut queue => next_command(mut queue, login.shard, mut sent, now) } else { return }
+        if payload.len() > LARGEST_SENT_BYTES {
+            std.Log.warn("dropped a gateway command of ${payload.len()} bytes, Discord allows $LARGEST_SENT_BYTES: ${payload[..payload.floor_char_boundary(100)]}")
+            continue
+        }
         gateway_send(mut conn, payload)?
     }
 }

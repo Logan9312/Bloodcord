@@ -385,3 +385,22 @@ test "the status sent at login isn't sent again" {
     queue_command(mut queue, .UpdatePresence(PresenceEdit { status: .Dnd }))
     assert (next_command(mut queue, Shard {}, mut sent, 0) ?? "").contains("dnd")
 }
+
+test "gateway commands over Discord's size limit aren't sent" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let activities: Vec<PresenceActivity> = [PresenceActivity { name: "chess" } for _ in 0..200]
+        let gateway = GatewayConfig { presence: .Some(PresenceEdit { activities }), ..local_gateway(listener)? }
+        let bot = local_bot(listener)?
+        defer bot.close()
+        provide { bloodcord.Live(bot, gateway) } {
+            Gateway.send_command(.RequestSoundboardSounds(SoundboardSoundsRequest { guild_ids: [.{ value: 1 }] }))
+            let (seen, _) = play(listener, ping_script()) { event =>
+                if event is .InteractionCreate(interaction) { try interaction.reply("Pong!") } else { .Ok(()) }
+            }
+            assert seen.openings.len() == 1 && !seen.openings[0].d.contains("presence")
+            assert seen.commands == [r#"31 {"guild_ids":["1"]}"#]
+        }
+    }
+}
