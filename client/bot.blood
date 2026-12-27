@@ -39,7 +39,7 @@ pub fn Bot.send_command(bot: Bot, command: GatewayCommand) {
 }
 
 priv fn send_as(bot: Bot, request: Request) -> str needs { CallsDiscord } fails { ApiError } {
-    provide { HttpExchange(bot) } { limited_send(bot.limits, bot.config.longest_rate_limit_wait_ms, request)? }
+    provide { HttpExchange(bot) } { limited_send(bot.limits, request)? }
 }
 
 priv layer CallsFrom(bot: Bot): Rest needs { CallsDiscord } {

@@ -234,7 +234,7 @@ priv fn gateway_connection(
 priv fn ask_gateway(bot: Bot) -> Option<GatewayBot>
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { GatewayError } {
     try {
-        .Some(std.json.decode<GatewayBot>(limited_send(bot.limits, bot.config.longest_rate_limit_wait_ms, Request { method: .Get, path: "/gateway/bot" })?)?)
+        .Some(std.json.decode<GatewayBot>(limited_send(bot.limits, Request { method: .Get, path: "/gateway/bot" })?)?)
     } catch {
         ApiError.Refused { status: 401, .. } => fail .InvalidToken,
         std.json.Bad { .. } => { std.Log.warn("couldn't read how Discord wants the bot to connect"); .None },

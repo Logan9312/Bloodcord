@@ -16,7 +16,6 @@ pub struct Request {
 @derive(Eq)
 pub enum ApiError {
     Refused { status: u16, code: u64, message: str },
-    RateLimited { retry_after_ms: u64 },
     Transport { detail: str },
     UnexpectedReply { path: str, problem: str, reply: str },
 }
@@ -25,7 +24,6 @@ impl std.Show for ApiError {
     fn show(x: Self, mut s: str) {
         s.push(match x {
             .Refused { status, code, message } => "Discord refused with status $status, code $code: $message",
-            .RateLimited { retry_after_ms } => "rate limited for another $retry_after_ms ms",
             .Transport { detail } => "couldn't reach Discord: $detail",
             .UnexpectedReply { problem, .. } => "couldn't read Discord's reply: $problem",
         })
