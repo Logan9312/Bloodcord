@@ -29,13 +29,11 @@ priv fn next_news(line: Line) -> News {
 }
 
 priv fn take_news(mut desk: Desk, line: Line) -> News {
-    let guild = desk.guilds.lookup(line.guild_id) ?? GuildVoice {}
-    if guild.line != line.id { return .Replaced }
-    if guild.news.is_empty() { return .Nothing }
-    let first = guild.news[0].clone()
-    let _ = try guild.news.remove(0)
-    let _ = desk.guilds.put(line.guild_id, guild)
-    .Route(first)
+    let news: News = .Replaced
+    desk_guild(mut desk, line.guild_id) { mut guild =>
+        if guild.line == .Some(line.id) { news = try { .Route(guild.news.remove(0)?) } catch { std.NotFound {} => .Nothing } }
+    }
+    news
 }
 
 priv fn send_changed_options(line: Line, route: Route) needs { bloodcord.Gateway } {
@@ -55,7 +53,7 @@ priv fn ask_to_be_in(line: Line, channel: Option<u64>) needs { bloodcord.Gateway
 
 priv fn take_guild(mut desk: Desk, line: Line) -> Option<u64> {
     let guild = desk.guilds.lookup(line.guild_id) ?? GuildVoice {}
-    guild.line = line.id
+    guild.line = .Some(line.id)
     guild.news = []
     let channel = guild.channel
     let _ = desk.guilds.put(line.guild_id, guild)
@@ -68,8 +66,8 @@ priv fn current_channel(line: Line) -> Option<u64> {
 
 priv fn give_up_guild(mut desk: Desk, line: Line) -> bool {
     let guild = desk.guilds.lookup(line.guild_id) ?? GuildVoice {}
-    if guild.line != line.id { return false }
-    guild.line = 0
+    if guild.line != .Some(line.id) { return false }
+    guild.line = .None
     guild.news = []
     let _ = desk.guilds.put(line.guild_id, guild)
     true

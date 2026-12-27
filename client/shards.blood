@@ -44,26 +44,28 @@ priv const LOGIN_GAP_MS: u64 = 5_000
 priv const SLOT_CHECK_MS: u64 = 100
 
 @derive(Copy)
-priv struct LoginSlot { last_ms: Option<u64> = .None, in_use: bool = false }
+priv enum LoginSlot { Free, InUse, UsedAt { ms: u64 } }
 
 priv struct LoginSlots { slots: Vec<LoginSlot> }
 
 priv fn login_slots(max_concurrency: i64) -> LoginSlots {
-    LoginSlots { slots: [LoginSlot {} for _ in 0..std.num.max(max_concurrency, 1).to_u64()] }
+    LoginSlots { slots: [LoginSlot.Free for _ in 0..std.num.max(max_concurrency, 1).to_u64()] }
 }
 
 priv fn take_login_slot(mut logins: LoginSlots, shard: Shard, now_ms: u64) -> Option<u64> {
     let at = shard.index % logins.slots.len()
-    if logins.slots[at].in_use { return .Some(SLOT_CHECK_MS) }
-    if logins.slots[at].last_ms is .Some(last) && now_ms < last + LOGIN_GAP_MS { return .Some(last + LOGIN_GAP_MS - now_ms) }
-    logins.slots[at].in_use = true
+    match logins.slots[at] {
+        .InUse => return .Some(SLOT_CHECK_MS),
+        .UsedAt { ms } if now_ms < ms + LOGIN_GAP_MS => return .Some(ms + LOGIN_GAP_MS - now_ms),
+        .Free | .UsedAt { .. } => logins.slots[at] = .InUse,
+    }
     .None
 }
 
 priv fn login_sent(mut logins: LoginSlots, shard: Shard, now_ms: u64) {
-    logins.slots[shard.index % logins.slots.len()] = LoginSlot { last_ms: .Some(now_ms) }
+    logins.slots[shard.index % logins.slots.len()] = .UsedAt { ms: now_ms }
 }
 
 priv fn login_unused(mut logins: LoginSlots, shard: Shard) {
-    logins.slots[shard.index % logins.slots.len()].in_use = false
+    logins.slots[shard.index % logins.slots.len()] = .Free
 }

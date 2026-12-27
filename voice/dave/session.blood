@@ -25,9 +25,11 @@ priv struct Dave {
     sending: Sending = .Waiting,
     receiving: Vec<ReceivingEpoch> = [],
     groups_joined: u64 = 0,
-    accepts_plain: bool = false,
-    plain_until: Option<u64> = .None,
+    plain: PlainReception = .Off,
 }
+
+@derive(Copy)
+priv enum PlainReception { Off, On, Until(u64) }
 
 priv fn id_bytes(id: u64) -> Vec<u8> {
     let out: Vec<u8> = []
@@ -48,7 +50,7 @@ priv fn dave(me: u64, channel: u64) -> Dave needs { std.sys.Random } fails { Mls
 priv fn dave_start(mut dave: Dave, version: u16) -> Vec<DaveReply> needs { std.sys.Random } fails { MlsError } {
     if version == 0 {
         dave.sending = .Plain
-        dave.accepts_plain = true
+        dave.plain = .On
         return []
     }
     dave_new_group(mut dave, version)?
@@ -122,11 +124,11 @@ priv fn dave_recover(mut dave: Dave, transition_id: u16) -> Vec<DaveReply> needs
 priv fn dave_commit(mut dave: Dave, transition_id: u16, message: [u8], now: u64) -> Vec<DaveReply> needs { std.sys.Random, std.Log } fails { MlsError } {
     let .Some(group) = dave.group.clone() else { return [] }
     if dave.own_commits.find_index({ own => own.message.view_of() == message }) is .Some(at) {
-        return dave_joined(mut dave, transition_id, dave.own_commits[at].next.clone(), now)
+        return dave_joined(mut dave, transition_id, dave.own_commits[at].next.clone(), now)?
     }
     if group.context.epoch == 0 { return [] }
     match (try apply_commit(group, message, dave.proposals)) {
-        .Ok(.Some(next)) => dave_joined(mut dave, transition_id, next.clone(), now),
+        .Ok(.Some(next)) => dave_joined(mut dave, transition_id, next.clone(), now)?,
         .Ok(.None) => {
             dave.group = .None
             dave.proposals = []
@@ -159,7 +161,7 @@ priv fn dave_open_welcome(dave: Dave, message: [u8]) -> Group fails { MlsError }
 
 priv fn dave_welcome(mut dave: Dave, transition_id: u16, message: [u8], now: u64) -> Vec<DaveReply> needs { std.sys.Random, std.Log } fails { MlsError } {
     match (try dave_open_welcome(dave, message)) {
-        .Ok(group) => dave_joined(mut dave, transition_id, group.clone(), now),
+        .Ok(group) => dave_joined(mut dave, transition_id, group.clone(), now)?,
         .Err(err) => {
             std.Log.warn("asking Discord to add the bot to the call's encryption again: ${err.why}")
             dave_recover(mut dave, transition_id)?
@@ -167,16 +169,16 @@ priv fn dave_welcome(mut dave: Dave, transition_id: u16, message: [u8], now: u64
     }
 }
 
-priv fn dave_joined(mut dave: Dave, transition_id: u16, group: Group, now: u64) -> Vec<DaveReply> {
+priv fn dave_joined(mut dave: Dave, transition_id: u16, group: Group, now: u64) -> Vec<DaveReply> fails { MlsError } {
+    let receivers = Map.new<u64, FrameReceiver>()
+    for identity in members(group) {
+        let user = user_from(identity)?
+        if user != dave.me { receivers.insert(user, frame_receiver(group, user)) }
+    }
     dave.group = .Some(group.clone())
     dave.pending = .None
     dave.proposals = []
     dave.own_commits = []
-    let receivers = Map.new<u64, FrameReceiver>()
-    for identity in members(group) {
-        let user = user_from(identity) ?? dave.me
-        if user != dave.me { receivers.insert(user, frame_receiver(group, user)) }
-    }
     dave.groups_joined += 1
     dave.receiving.push(ReceivingEpoch { number: dave.groups_joined, receivers, until: .None })
     dave_prepare(mut dave, transition_id, .Encrypted { group: group.clone(), number: dave.groups_joined }, now)
@@ -193,8 +195,7 @@ priv fn dave_prepare(mut dave: Dave, transition_id: u16, move prepared: Prepared
 
 priv fn dave_prepare_transition(mut dave: Dave, transition_id: u16, version: u16, now: u64) -> Vec<DaveReply> {
     if version == 0 {
-        dave.accepts_plain = true
-        dave.plain_until = .None
+        dave.plain = .On
         return dave_prepare(mut dave, transition_id, .Plain, now)
     }
     let prepared: Prepared = if dave.group is .Some(group) && group.context.epoch > 0 { .Encrypted { group: group.clone(), number: dave.groups_joined } } else { .Alone }
@@ -213,7 +214,7 @@ priv fn dave_execute(mut dave: Dave, transition_id: u16, now: u64) {
     for i in 0..dave.receiving.len() {
         if dave.receiving[i].number < current && dave.receiving[i].until is .None { dave.receiving[i].until = .Some(until) }
     }
-    if !(prepared is .Plain) && dave.accepts_plain && dave.plain_until is .None { dave.plain_until = .Some(until) }
+    if !(prepared is .Plain) && dave.plain is .On { dave.plain = .Until(until) }
     dave.sending = match prepared {
         .Plain => Sending.Plain,
         .Alone => .Waiting,
@@ -223,10 +224,7 @@ priv fn dave_execute(mut dave: Dave, transition_id: u16, now: u64) {
 
 priv fn dave_forget_old_keys(mut dave: Dave, now: u64) {
     dave.receiving.retain { epoch => !(epoch.until is .Some(until)) || until > now }
-    if dave.plain_until is .Some(until) && until <= now {
-        dave.accepts_plain = false
-        dave.plain_until = .None
-    }
+    if dave.plain is .Until(until) && until <= now { dave.plain = .Off }
 }
 
 priv fn dave_is_getting_ready(dave: Dave) -> bool {
@@ -250,18 +248,15 @@ priv fn dave_encrypt(mut dave: Dave, opus: [u8]) -> Option<Vec<u8>> fails { MlsE
 }
 
 priv fn dave_decrypt(mut dave: Dave, user: u64, frame: [u8], now: u64) -> Option<Vec<u8>> fails { MlsError } {
-    if frame.to_vec() == SILENCE.to_vec() { return .Some(frame.to_vec()) }
+    if std.bytes.eq(frame, SILENCE) { return .Some(frame.to_vec()) }
     dave_forget_old_keys(mut dave, now)
-    let .Some(sealed) = parse_frame(frame) else { return if dave.accepts_plain { .Some(frame.to_vec()) } else { .None } }
+    let .Some(sealed) = parse_frame(frame) else { return if dave.plain is .Off { .None } else { .Some(frame.to_vec()) } }
     let at = dave.receiving.len()
     while at > 0 {
         at -= 1
-        let .Some(receiver) = dave.receiving[at].receivers.lookup(user) else { continue }
-        let used = receiver.clone()
-        if decrypt_frame(mut used, sealed)? is .Some(opus) {
-            dave.receiving[at].receivers.insert(user, used)
-            return .Some(opus)
-        }
+        let opus: Option<Vec<u8>> = .None
+        let _ = dave.receiving[at].receivers.modify(user) { mut receiver => opus = decrypt_frame(mut receiver, sealed)? }?
+        if opus.is_some() { return opus }
     }
     .None
 }

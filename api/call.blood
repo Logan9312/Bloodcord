@@ -71,7 +71,8 @@ priv fn file_part(name: str, file: Upload) -> Part {
 }
 
 priv fn form_parts(json: str) -> Vec<Part> {
-    let fields = try { std.json.decode<Map<str, str>>(json)? } catch { std.json.Bad { .. } => Map.new<str, str>() }
+    let decoded = try std.json.decode<Map<str, str>>(json)
+    let .Ok(fields) = decoded else { assert false; return [] }
     [Part { name: name.clone(), data: std.bytes.of_str(value) } for (name, value) in fields.entries()]
 }
 

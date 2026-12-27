@@ -71,7 +71,7 @@ priv fn encrypt_frame(mut sender: FrameSender, opus: [u8]) -> Vec<u8> fails { Ml
 
 priv fn parse_frame(frame: [u8]) -> Option<SealedFrame> {
     let length = frame.len()
-    if length < SHORT_TAG_LEN + 4 || frame[length - 2..].to_vec() != FRAME_MARKER.to_vec() { return .None }
+    if length < SHORT_TAG_LEN + 4 || !std.bytes.eq(frame[length - 2..], FRAME_MARKER) { return .None }
     let footer = frame[length - 3].to_u64()
     if footer < SHORT_TAG_LEN + 4 || footer > length { return .None }
     let audio_end = length - footer

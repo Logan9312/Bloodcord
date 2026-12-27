@@ -44,7 +44,7 @@ impl verify.Model<LimitWorld, LimitAction> for LimitModel {
         match action {
             .Tick => world.now += 1,
             .TrySend => match bucket_turn(mut world.bucket, world.now) {
-                .Go { generation } => world.flights.push(.ToDiscord { generation }),
+                .Go(generation) => world.flights.push(.ToDiscord { generation }),
                 .WaitUntil { ms } => world.stuck = ms <= world.now,
                 .WaitForReply => world.stuck = world.flights.len() == 0,
             },
@@ -223,10 +223,10 @@ test "routes Discord puts in the same bucket share its limit" {
     let read = route_of(.Get, "/channels/1/messages")
     let write = route_of(.Post, "/channels/1/messages")
     for route in [read.clone(), write] {
-        let (_, ticket) = take_turn(mut limits, route, 0)
+        let .Go(ticket) = take_turn(mut limits, route, 0) else { assert false; return }
         turn_finished(mut limits, route, ticket, .Some("shared"), .Limited { limit: 2, remaining: 0, reset_after_ms: 500 }, .Nothing, 10)
     }
-    let (turn, _) = take_turn(mut limits, read, 20)
+    let turn = take_turn(mut limits, read, 20)
     assert turn == .WaitUntil { ms: 510 }
 }
 
@@ -234,21 +234,21 @@ test "a global refusal doesn't hold up other follow-ups, but a refused one waits
     let limits = rate_limits_new()
     limits.application_id = .Some("2000")
     let refused = route_of(.Post, "/webhooks/2000/token")
-    let (_, ticket) = take_turn(mut limits, refused, 0)
+    let .Go(ticket) = take_turn(mut limits, refused, 0) else { assert false; return }
     turn_finished(mut limits, refused, ticket, .None, .Unknown, .Everything { ms: 3_000 }, 10)
-    let (again, _) = take_turn(mut limits, refused, 20)
+    let again = take_turn(mut limits, refused, 20)
     assert again == .WaitUntil { ms: 3_010 }
-    let (message, _) = take_turn(mut limits, route_of(.Post, "/channels/1/messages"), 20)
+    let message = take_turn(mut limits, route_of(.Post, "/channels/1/messages"), 20)
     assert message == .WaitUntil { ms: 3_010 }
-    let (follow_up, _) = take_turn(mut limits, route_of(.Post, "/webhooks/2000/other"), 20)
-    assert follow_up is .Go { .. }
+    let follow_up = take_turn(mut limits, route_of(.Post, "/webhooks/2000/other"), 20)
+    assert follow_up is .Go(_)
 }
 
 test "the bot learns its application ID when a session starts" {
     let bot = bot("token")
     defer bot.close()
     let link = Link {}
-    remember_session(bot, mut link, r#"{"session_id":"s","resume_gateway_url":"wss://x","application":{"id":"2000","flags":0}}"#)
+    provide { std.Log.Null } { remember_session(bot, mut link, r#"{"session_id":"s","resume_gateway_url":"wss://x","application":{"id":"2000","flags":0}}"#) }
     assert link.session is .Some(_)
     assert std.sync.Shared.with_mutex(bot.limits) { mut limits => limits.application_id.clone() } == .Some("2000")
 }
@@ -257,15 +257,31 @@ test "limits that are no longer needed are forgotten" {
     let limits = rate_limits_new()
     for i in 0..5_000u64 {
         let route = route_of(.Post, "/webhooks/1/token$i")
-        let (_, ticket) = take_turn(mut limits, route, i * 100)
+        let .Go(ticket) = take_turn(mut limits, route, i * 100) else { assert false; return }
         turn_finished(mut limits, route, ticket, .Some("hook"), .Limited { limit: 5, remaining: 4, reset_after_ms: 1_000 }, .Nothing, i * 100 + 50)
     }
     assert limits.buckets.len() <= 512
 }
 
 test "a refusal that isn't from Discord's API pauses everything" {
-    assert block_from(Answer { status: 429, body: "<html>", retry_after: .Some("30") }) == .Everything { ms: 30_000 }
-    assert block_from(Answer { status: 429, body: "<html>" }) == .Everything { ms: 5_000 }
+    let warnings = std.sync.Channel.new<()>(0)
+    defer std.sync.Channel.release(move warnings)
+    provide { WarnsOn(warnings) } {
+        assert block_from(Answer { status: 429, body: "<html>", retry_after: .Some("30") }) == .Everything { ms: 30_000 }
+        assert warnings.try_recv() is .Err(_)
+        assert block_from(Answer { status: 429, body: "<html>" }) == .Everything { ms: 5_000 }
+        assert warnings.try_recv() is .Ok(_)
+    }
+}
+
+test "a session the bot can't read is forgotten with a warning" {
+    let warnings = std.sync.Channel.new<()>(0)
+    defer std.sync.Channel.release(move warnings)
+    let bot = bot("token")
+    defer bot.close()
+    let link = Link { last_seq: .Some(1) }
+    provide { WarnsOn(warnings) } { remember_session(bot, mut link, "{}") }
+    assert link.session is .None && warnings.try_recv() is .Ok(_)
 }
 
 test "a search waits until Discord has built its index" {

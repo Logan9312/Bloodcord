@@ -363,8 +363,8 @@ pub fn Generator.is_field_type_needed(mut g: Generator, entry: str) -> bool {
     let kind = g.rules.find(.FieldType, entry) ?? ""
     let (name, field) = owner_and_field(entry)
     let .Some(known) = g.structs.get_cloned(name) else { return true }
-    g.rules.ignored = rule_key(.FieldType, entry)
-    defer g.rules.ignored = ""
+    g.rules.ignored = .Some((.FieldType, entry.clone()))
+    defer g.rules.ignored = .None
     for schema in known.schemas {
         for property in g.properties(schema) ?? [] {
             if property.0 != field { continue }
@@ -377,6 +377,6 @@ pub fn Generator.is_field_type_needed(mut g: Generator, entry: str) -> bool {
 
 pub fn Generator.check_rules_are_needed(mut g: Generator) fails { Unhandled } {
     let outdated = g.rules.unused()
-    for entry in g.rules.names(.FieldType) { if !g.is_field_type_needed(entry) { outdated.push(rule_key(.FieldType, entry)) } }
+    for entry in g.rules.names(.FieldType) { if !g.is_field_type_needed(entry) { outdated.push(shown_rule((.FieldType, entry.clone()))) } }
     if !outdated.is_empty() { fail Unhandled { problem: "these have no effect any more; remove them:\n${std.text.join(outdated, "\n")}" } }
 }

@@ -44,10 +44,7 @@ pub fn run_until_stopped() needs { Gateway, Handler, std.sys.Signals, std.tasks.
         let waited = try wait_for_signal(signals, stop.token())
         stop.cancel()
         let closed = try std.sys.Signals.close(move signals)
-        match std.tasks.Task.join(move bot) {
-            .Ok(_) => (),
-            .Err(err) => fail err,
-        }
+        std.tasks.Task.join(move bot)?
         waited?
         closed?
     }
@@ -68,14 +65,10 @@ priv layer Stoppable(stop: std.tasks.CancelSource): Gateway needs { Gateway, std
             }
             stop.token().wait()
             std.tasks.scope_token().cancel()
-            match std.tasks.Task.join(move listening) {
-                .Ok(_) => (),
-                .Err(err) => fail err,
-            }
+            std.tasks.Task.join(move listening)?
         }
     }
-    fn send_command(command: GatewayCommand) { Gateway.send_command(command) }
-    fn runs_elsewhere(guild_id: GuildId) -> bool { Gateway.runs_elsewhere(guild_id) }
+    ..
 }
 
 priv fn run_with<E: std.Show>(handled_events: Vec<str>, handle: |Event| -> Result<(), E> from {})
@@ -88,10 +81,7 @@ priv fn run_with<E: std.Show>(handled_events: Vec<str>, handle: |Event| -> Resul
             Gateway.listen(handled_events, incoming)?
         }
         handle_concurrently(incoming, handle)
-        match std.tasks.Task.join(move listening) {
-            .Ok(_) => (),
-            .Err(err) => fail err,
-        }
+        std.tasks.Task.join(move listening)?
     }
 }
 

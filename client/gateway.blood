@@ -163,7 +163,7 @@ priv fn gateway_session(
 ) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { Disconnect } {
     let unpacker = unpacker()
     let interval_ms = receive_hello(mut conn, mut unpacker)?
-    let random_first_delay_ms = random_below(interval_ms)
+    let random_first_delay_ms = random_below(interval_ms) catch { std.os.Errno { .. } => fail .Dropped { detail: NO_RANDOMNESS } }
     let beat = Heartbeat { interval_ms, next_at: http.read_deadline(std.sys.Clock.now(), random_first_delay_ms), acked: true }
     let sent = SentCommands {}
     send_opening(mut conn, bot, login, opening, logins, mut progress, mut sent)?
@@ -206,20 +206,29 @@ priv fn send_waiting_commands(mut conn: http.WsConn, commands: std.sync.Shared<s
     }
 }
 
-priv fn remember_session(bot: Bot, mut link: Link, ready: str) {
+priv fn remember_session(bot: Bot, mut link: Link, ready: str) needs { std.Log } {
     try {
         let start = std.json.decode<SessionStart>(ready)?
         session_started(mut link, start.session_id, start.resume_gateway_url)
         std.sync.Shared.with_mutex(bot.limits) { mut limits => limits.application_id = .Some(start.application.id.clone()) }
     } catch {
-        std.json.Bad { .. } => forget_session(mut link),
+        std.json.Bad { at, expected, .. } => {
+            std.Log.warn("couldn't read the session Discord started, so it can't be resumed: expected $expected at byte $at")
+            forget_session(mut link)
+        },
     }
 }
 
 priv fn now_ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
 
-priv fn random_below(limit: u64) -> u64 needs { std.sys.Random } {
-    try { std.rand.below(std.rand.Bound(limit))? } catch { std.os.Errno { .. } => limit / 2 }
+priv const NO_RANDOMNESS: str = "the system has no randomness"
+
+priv fn random_below(limit: u64) -> u64 needs { std.sys.Random } fails { std.os.Errno } { std.rand.below(std.rand.Bound(limit))? }
+
+priv fn reconnect_wait_ms(longest_ms: u64) -> u64 needs { std.sys.Random, std.Log } {
+    longest_ms / 2 + (random_below(longest_ms / 2) catch {
+        std.os.Errno { .. } => { std.Log.warn("$NO_RANDOMNESS, so every shard waits just as long before reconnecting"); longest_ms / 2 },
+    })
 }
 
 priv fn resume_address(resume_url: str, gateway_url: str) -> str {
@@ -295,7 +304,7 @@ priv fn run_shard(
     loop {
         let opening = next_opening(link)
         let longest_wait_ms = longest_wait_ms(link)
-        if longest_wait_ms > 0 && !pause(longest_wait_ms / 2 + random_below(longest_wait_ms / 2)) { return }
+        if longest_wait_ms > 0 && !pause(reconnect_wait_ms(longest_wait_ms)) { return }
         if opening is .Identify && !wait_to_login(login, logins) { return }
 
         let progress = Progress {}
