@@ -276,3 +276,8 @@ test "a search waits until Discord has built its index" {
         assert sent.took_ms >= 6_000 && sent.took_ms < 7_000
     }
 }
+
+test "a wait is as long as Discord asks" {
+    assert seconds_to_ms(691_200.0) == 691_200_000
+    assert seconds_to_ms(0.0101) == 11
+}

@@ -281,6 +281,11 @@ test "members and their number follow joins, changes, leaves and requested lists
     let added = home_of(cache_with(joined([]), "GUILD_MEMBER_ADD", in_server(person(8)), everyone))
     assert member_ids(added) == [9, 7, 8]
     assert added.member_count == 3
+    let again = home_of(cache_with(joined([]), "GUILD_MEMBER_ADD", in_server(person(7)), everyone))
+    assert again.member_count == 2
+    let updated = home_of(cache_with(joined([]), "GUILD_MEMBER_UPDATE", in_server(person(8, "\"2\"")), everyone))
+    assert updated.members.get_cloned(UserId { value: 8 }).get()?.roles == [HELPERS]
+    assert updated.member_count == 2
     let gone = home_of(cache_with(joined([]), "GUILD_MEMBER_REMOVE", in_server("{\"user\":{\"id\":\"7\",\"username\":\"a\",\"discriminator\":\"0\"}}"), everyone))
     assert member_ids(gone) == [9]
     assert gone.member_count == 1

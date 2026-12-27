@@ -237,11 +237,12 @@ priv fn update_cache(mut cache: Known, event: Event, options: CacheOptions) {
             change(mut cache.guilds, update.guild_id) { mut known => leave_private_thread(mut known, my_id, update.id) }
         },
         .GuildMemberAdd(added) => change(mut cache.guilds, added.guild_id) { mut known =>
-            known.member_count += 1
+            if !(added.guild_member.user is .Some(user)) || !known.members.contains(user.id) { known.member_count += 1 }
             put_member(mut known.members, added.guild_member, me, options.members)
         },
         .GuildMemberUpdate(update) => change(mut cache.guilds, update.guild_id) { mut known =>
-            if known.members.get_cloned(update.user.id) is .Some(member) { let _ = known.members.put(update.user.id, updated_member(member, update)) }
+            let member = known.members.get_cloned(update.user.id) ?? unseen_member(update)
+            put_member(mut known.members, updated_member(member, update), me, options.members)
             if me == .Some(update.user.id) { forget_unseen_threads(mut known, me) }
         },
         .GuildMemberRemove(gone) => change(mut cache.guilds, gone.guild_id) { mut known =>
@@ -277,6 +278,12 @@ priv fn known_guild(created: GuildCreateEvent, me: Option<UserId>, options: Cach
 priv fn put_member(mut members: Map<UserId, GuildMember>, member: GuildMember, me: Option<UserId>, keeps_everyone: bool) {
     let .Some(user) = member.user else { return }
     if keeps_everyone || me == .Some(user.id) { let _ = members.put(user.id, member.clone()) }
+}
+
+priv fn unseen_member(update: GuildMemberUpdateEvent) -> GuildMember {
+    GuildMember {
+        avatar: .None, banner: .None, communication_disabled_until: .None, joined_at: update.joined_at, nick: .None, premium_since: .None, roles: [],
+    }
 }
 
 priv fn updated_member(member: GuildMember, update: GuildMemberUpdateEvent) -> GuildMember {

@@ -33,3 +33,8 @@ test "an interaction from HTTP runs the same handlers" {
     }
     assert sent.try_recv()? == r#"{"type":4,"data":{"content":"Pong!"}}"#
 }
+
+test "a command without its data is malformed" {
+    assert (try Interaction.from_json_str(r#"{"id":"1","application_id":"2","type":2,"token":"t"}"#)) is .Err(_)
+    assert Interaction.from_json_str(r#"{"id":"1","application_id":"2","type":1,"token":"t"}"#)?.data is .None
+}

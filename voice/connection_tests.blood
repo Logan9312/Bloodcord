@@ -411,6 +411,32 @@ test "joining a server whose shard runs in another process fails" {
     }
 }
 
+test "a call whose audio can't be sent joins again" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let unsendable = std.sys.Fs.open("package.blood", .Read)?
+        defer std.sys.Net.close_quiet(move unsendable)
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
+        defer std.sync.Shared.release_mutex(move desk)
+        let line = new_line(desk, bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: TEST_ROOM }, .{})
+        defer drop_line(move line)
+        let talking = dave(TEST_BOT, TEST_ROOM)?
+        talking.sending = .Plain
+        let media = std.sync.Shared.new_mutex<Media>(Media { dave: talking, speakers: Map.new<u32, u64>() })
+        defer std.sync.Shared.release_mutex(move media)
+        std.sync.Shared.with(line) { on =>
+            scope {
+                let speaking = fork {
+                    let spoken = try speak(on, media, unsendable, PacketSender { transport: fake_transport(1), ssrc: 1 })
+                    std.sync.Channel.close(on.outgoing)
+                    spoken is .Err(.Broken { .. })
+                }
+                while on.outgoing.send(Frame { opus: [0x80], samples: 120 }).is_ok() {}
+                assert std.tasks.Task.join_ok(move speaking)
+            }
+        }
+    }
+}
+
 test "voice that can't be decrypted is told apart from what isn't voice" {
     provide { std.sys.Host } {
         let media = Media { dave: dave(TEST_BOT, TEST_ROOM)?, speakers: Map.new<u32, u64>() }

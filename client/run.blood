@@ -8,9 +8,10 @@ pub layer Live(bot: Bot, gateway: GatewayConfig): Rest, Gateway
 
     fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError } {
         if bot.is_stopped() { return }
-        warn_about_intents(gateway.extra_intents, handled_events)
+        let intents = intent_bits(gateway.extra_intents, handled_events)
+        for warning in intent_warnings(intents, handled_events) { std.Log.warn(warning) }
         provide { HttpExchange(bot) } {
-            race { { gateway_listen(bot, gateway, intent_bits(gateway.extra_intents, handled_events), sink)? }, { while (try bot.stopped.recv()) is .Ok(_) {} } }
+            race { { gateway_listen(bot, gateway, intents, sink)? }, { while (try bot.stopped.recv()) is .Ok(_) {} } }
         }
     }
 
@@ -19,13 +20,15 @@ pub layer Live(bot: Bot, gateway: GatewayConfig): Rest, Gateway
     fn runs_elsewhere(guild_id: GuildId) -> bool { is_elsewhere(bot, guild_id) }
 }
 
-priv fn warn_about_intents(intents: Vec<Intent>, handled_events: Vec<str>) needs { std.Log } {
-    if handled_events.contains("MESSAGE_CREATE") && !intents.contains(.MessageContent) {
-        std.Log.warn("message_create only gets the text of direct messages and mentions unless GatewayConfig.extra_intents has .MessageContent")
+priv fn intent_warnings(intents: u64, handled_events: Vec<str>) -> Vec<str> {
+    let warnings: Vec<str> = []
+    if handled_events.contains("MESSAGE_CREATE") && intents & Intent.MessageContent.bit() == 0 {
+        warnings.push("message_create only gets the text of direct messages and mentions unless GatewayConfig.extra_intents has .MessageContent")
     }
-    if handled_events.contains("THREAD_MEMBERS_UPDATE") && !intents.contains(.GuildMembers) {
-        std.Log.warn("thread_members_update only reports the bot itself unless GatewayConfig.extra_intents has .GuildMembers")
+    if handled_events.contains("THREAD_MEMBERS_UPDATE") && intents & Intent.GuildMembers.bit() == 0 {
+        warnings.push("thread_members_update only reports the bot itself unless GatewayConfig.extra_intents has .GuildMembers")
     }
+    warnings
 }
 
 pub fn run() needs { Gateway, Handler, std.tasks.Tasks, std.Log } fails { GatewayError } {
