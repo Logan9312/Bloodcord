@@ -281,10 +281,15 @@ test "a sixth status within 20 seconds waits, without holding up other commands"
     queue_command(mut queue, members_of(1))
     assert next_command(mut queue, Shard {}, mut sent, 5_000) == .Some(command_payload(members_of(1)))
     assert next_command(mut queue, Shard {}, mut sent, 19_999) == .None
+    connection_opened(mut sent)
+    assert next_command(mut queue, Shard {}, mut sent, 19_999) == .None
     assert (next_command(mut queue, Shard {}, mut sent, 20_000) ?? "").contains("newest")
 }
 
-test "interactions without a command type or modal components are refused" {
+test "interactions without a command type, modal components or a label's component are refused" {
     assert (try std.json.decode<ApplicationCommandData>(r#"{"id":"6","name":"ping"}"#)).is_err()
     assert (try std.json.decode<ModalSubmitData>(r#"{"custom_id":"form"}"#)).is_err()
+    let labelled = "{\"custom_id\":\"form\",\"components\":[{\"type\":18,\"id\":1{MORE}}]}"
+    assert (try modal_submit_data(labelled.replace("{MORE}", ""))).is_err()
+    assert (try modal_submit_data(labelled.replace("{MORE}", ",\"component\":{\"type\":4,\"id\":2,\"custom_id\":\"why\",\"value\":\"\"}"))).is_ok()
 }

@@ -31,14 +31,6 @@ priv fn shard_of(ready: ReadyEvent) -> Shard {
     if ready.shard.len() == 2 { Shard { index: ready.shard[0].to_u64(), count: std.num.max(ready.shard[1], 1).to_u64() } } else { Shard {} }
 }
 
-priv fn logins_needed(range: ShardRange, resume: Vec<GatewaySession>) -> u64 {
-    let needed: u64 = 0
-    for index in range.first..range.first + range.count {
-        if session_for(resume, Shard { index, count: range.total }) is .None { needed += 1 }
-    }
-    needed
-}
-
 priv fn login_reset_wait_ms(limit: SessionStartLimit, needed: u64) -> Option<u64> {
     if std.num.max(limit.remaining, 0).to_u64() >= needed { return .None }
     .Some(std.num.max(limit.reset_after, 1_000).to_u64())
@@ -50,14 +42,17 @@ priv const SLOT_CHECK_MS: u64 = 100
 @derive(Copy)
 priv struct LoginSlot { last_ms: Option<u64> = .None, in_use: bool = false }
 
-priv struct LoginSlots { slots: Vec<LoginSlot> }
+priv struct LoginSlots { slots: Vec<LoginSlot>, starting: Vec<u64> }
 
-priv fn login_slots(max_concurrency: i64) -> LoginSlots {
-    LoginSlots { slots: [LoginSlot {} for _ in 0..std.num.max(max_concurrency, 1).to_u64()] }
+priv fn login_slots(max_concurrency: i64, starting: Vec<u64>) -> LoginSlots {
+    LoginSlots { slots: [LoginSlot {} for _ in 0..std.num.max(max_concurrency, 1).to_u64()], starting: starting.clone() }
 }
 
 priv fn take_login_slot(mut logins: LoginSlots, shard: Shard, now_ms: u64) -> Option<u64> {
-    let at = shard.index % logins.slots.len()
+    let bucket_size = logins.slots.len()
+    let must_wait_for_earlier_bucket = logins.starting.contains(shard.index) && logins.starting.any { index => index / bucket_size < shard.index / bucket_size }
+    if must_wait_for_earlier_bucket { return .Some(SLOT_CHECK_MS) }
+    let at = shard.index % bucket_size
     if logins.slots[at].in_use { return .Some(SLOT_CHECK_MS) }
     if logins.slots[at].last_ms is .Some(last) && now_ms < last + LOGIN_GAP_MS { return .Some(last + LOGIN_GAP_MS - now_ms) }
     logins.slots[at].in_use = true
@@ -66,6 +61,7 @@ priv fn take_login_slot(mut logins: LoginSlots, shard: Shard, now_ms: u64) -> Op
 
 priv fn login_sent(mut logins: LoginSlots, shard: Shard, now_ms: u64) {
     logins.slots[shard.index % logins.slots.len()] = LoginSlot { last_ms: .Some(now_ms) }
+    logins.starting.retain { index => index != shard.index }
 }
 
 priv fn login_unused(mut logins: LoginSlots, shard: Shard) {

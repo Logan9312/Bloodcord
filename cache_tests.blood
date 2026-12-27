@@ -443,9 +443,11 @@ test "private threads the bot only saw as a moderator are forgotten when it stop
     assert threads_after_losing_moderator(thread_json(20, 10, 11)) == [20]
     assert threads_after_losing_moderator(joined_thread) == [20]
     let renamed = Event.from_dispatch("THREAD_UPDATE", thread_json(20, 10, 12))
-    assert threads_after_losing_moderator(joined_thread, [renamed]) == [20]
+    assert threads_after_losing_moderator(joined_thread, [renamed.clone()]) == [20]
     let added = Event.from_dispatch("THREAD_MEMBERS_UPDATE", "{\"id\":\"20\",\"guild_id\":\"1\",\"member_count\":1,\"added_members\":[$MEMBERSHIP]}")
     assert threads_after_losing_moderator(thread_json(20, 10, 12), [added]) == [20]
+    let unarchived = Event.from_dispatch("THREAD_MEMBER_UPDATE", in_server(MEMBERSHIP))
+    assert threads_after_losing_moderator(thread_json(20, 10, 12), [renamed, unarchived]) == [20]
     let synced = Event.from_dispatch("THREAD_LIST_SYNC", "{\"guild_id\":\"1\",\"threads\":[${thread_json(20, 10, 12)}],\"members\":[$MEMBERSHIP]}")
     assert threads_after_losing_moderator(thread_json(20, 10, 12), [synced]) == [20]
     let removed = Event.from_dispatch("THREAD_MEMBERS_UPDATE", r#"{"id":"20","guild_id":"1","member_count":0,"removed_member_ids":["9"]}"#)

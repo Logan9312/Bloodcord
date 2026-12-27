@@ -587,6 +587,24 @@ test "a call that was replaced can't move or disconnect the bot" {
     assert drop_fake(move fake) == ["join 5002", "leave"]
 }
 
+test "a join given up before it starts leaves the current call alone" {
+    provide { std.sys.Host, std.tasks.PoolTasks } { provide { LocalNames } {
+        let fake = silent_fake()
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
+        let current = new_line(desk, .{ value: TEST_GUILD }, .{ value: TEST_ROOM }, .{})
+        let given_up = new_line(desk, .{ value: TEST_GUILD }, .{ value: OTHER_ROOM }, .{})
+        take_over(current)
+        std.sync.Shared.with(given_up) { on => hang_up(on) }
+        provide { FakeGateway(fake), FakeLog(fake) } { std.sync.Shared.with(given_up) { on => run_call(on) } }
+        let still_current = std.sync.Shared.with(current) { on => next_news(on) is .Nothing }
+        drop_line(move current)
+        drop_line(move given_up)
+        std.sync.Shared.release_mutex(move desk)
+        let log = drop_fake(move fake)
+        assert still_current && log == []
+    } }
+}
+
 test "a new session on one shard keeps the channels of servers on others" {
     let desk = Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() }
     for id in [0u64, 1] { desk_guild(mut desk, .{ value: id << 22 }) { mut guild => guild.channel = .Some(TEST_ROOM) } }

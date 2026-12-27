@@ -213,6 +213,7 @@ priv fn dave_execute(mut dave: Dave, transition_id: u16, now: u64) {
     for i in 0..dave.receiving.len() {
         if dave.receiving[i].number < current && dave.receiving[i].until is .None { dave.receiving[i].until = .Some(until) }
     }
+    dave_forget_old_keys(mut dave, now)
     if !(prepared is .Plain) && dave.accepts_plain && dave.plain_until is .None { dave.plain_until = .Some(until) }
     dave.sending = match prepared {
         .Plain => Sending.Plain,

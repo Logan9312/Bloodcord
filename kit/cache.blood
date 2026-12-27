@@ -33,10 +33,10 @@ pub shareable service Cache {
     fn my_permissions(guild_id: GuildId, channel_id: ChannelId) -> Option<Flags<Permission>>;
 }
 
-priv const CACHED_EVENTS: [str; 15] = [
+priv const CACHED_EVENTS: [str; 16] = [
     "GUILD_CREATE", "GUILD_UPDATE", "GUILD_DELETE", "GUILD_EMOJIS_UPDATE", "GUILD_STICKERS_UPDATE",
     "GUILD_ROLE_CREATE", "GUILD_ROLE_UPDATE", "GUILD_ROLE_DELETE", "CHANNEL_CREATE", "CHANNEL_UPDATE", "CHANNEL_DELETE",
-    "THREAD_CREATE", "THREAD_UPDATE", "THREAD_DELETE", "THREAD_LIST_SYNC",
+    "THREAD_CREATE", "THREAD_UPDATE", "THREAD_DELETE", "THREAD_LIST_SYNC", "THREAD_MEMBER_UPDATE",
 ]
 
 priv fn events_to_cache(options: CacheOptions) -> Vec<str> {
@@ -184,7 +184,7 @@ priv fn changes_cache(event: Event) -> bool {
     event is .Ready(_) | .GuildCreate(_) | .GuildUpdate(_) | .GuildDelete(_) | .GuildEmojisUpdate(_) | .GuildStickersUpdate(_)
         | .GuildRoleCreate(_) | .GuildRoleUpdate(_) | .GuildRoleDelete(_) | .ChannelCreate(_) | .ChannelUpdate(_) | .ChannelDelete(_)
         | .ThreadCreate(_) | .ThreadUpdate(_) | .ThreadDelete(_) | .ThreadListSync(_)
-        | .ThreadMembersUpdate(_) | .UserUpdate(_) | .GuildMemberAdd(_) | .GuildMemberUpdate(_) | .GuildMemberRemove(_) | .GuildMembersChunk(_) | .VoiceStateUpdate(_)
+        | .ThreadMemberUpdate(_) | .ThreadMembersUpdate(_) | .UserUpdate(_) | .GuildMemberAdd(_) | .GuildMemberUpdate(_) | .GuildMemberRemove(_) | .GuildMembersChunk(_) | .VoiceStateUpdate(_)
 }
 
 priv fn update_cache(mut cache: Known, event: Event, options: CacheOptions) {
@@ -227,6 +227,9 @@ priv fn update_cache(mut cache: Known, event: Event, options: CacheOptions) {
         .ThreadUpdate(thread) => put_thread(mut cache.guilds, thread),
         .ThreadDelete(gone) => change(mut cache.guilds, gone.guild_id) { mut known => forget_channel(mut known.threads, gone.id) },
         .ThreadListSync(sync) => change(mut cache.guilds, sync.guild_id) { mut known => replace_threads(mut known.threads, sync) },
+        .ThreadMemberUpdate(update) => if update.thread_member.id is .Some(id) {
+            change(mut cache.guilds, update.guild_id) { mut known => set_membership(mut known.threads, id, .Some(update.thread_member.clone())) }
+        },
         .ThreadMembersUpdate(update) => if me is .Some(my_id) {
             change(mut cache.guilds, update.guild_id) { mut known =>
                 if (update.added_members.find { member => member.user_id == me }) is .Some(membership) { set_membership(mut known.threads, update.id, .Some(membership)) }

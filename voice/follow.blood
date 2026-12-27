@@ -145,6 +145,7 @@ priv fn find_me(line: Line) -> bloodcord.UserId needs { bloodcord.Rest } fails {
 priv fn follow_call(line: Line) -> VoiceError needs { CallNeeds } fails { VoiceError } {
     check_shard(line)?
     let me = find_me(line)?
+    if line.left.load(.Acquire) { return .Unreachable { detail: "the call was left" } }
     let trip = Trip { route: Route { stage: .Joining, channel: line.channel_id.value } }
     start_joining(line, std.sync.Shared.with_mutex(line.desk) { mut desk => take_guild(mut desk, line) }, mut trip)
     let has_server = false

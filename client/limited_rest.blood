@@ -79,7 +79,7 @@ priv fn limited_send(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, reques
         }
         let block = block_from(answer)
         if route.has_limits { finish(shared, route, ticket, answer.limit_name, quota_from(answer), block) }
-        let still_indexing = answer.status == 202
+        let still_indexing = answer.status == 202 && request.method is .Get
         if answer.status >= 200 && answer.status <= 299 && !still_indexing { return answer.body.clone() }
         if answer.status != 429 && !still_indexing { fail api_error_from(answer.status, answer.body) }
 

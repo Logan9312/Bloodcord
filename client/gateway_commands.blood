@@ -77,6 +77,11 @@ priv const PRESENCE_WINDOW_MS: u64 = 20_000
 
 priv struct SentCommands { times_ms: Vec<u64> = [], presence_times_ms: Vec<u64> = [], presence: Option<PresenceEdit> = .None }
 
+priv fn connection_opened(mut sent: SentCommands) {
+    sent.times_ms = []
+    sent.presence = .None
+}
+
 priv struct CommandQueue { presence: Option<PresenceEdit> = .None, waiting: Vec<GatewayCommand> = [], range: Option<ShardRange> = .None }
 
 priv fn queue_command(mut queue: CommandQueue, command: GatewayCommand) {
