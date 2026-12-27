@@ -112,8 +112,8 @@ priv fn check_shard(line: Line) needs { bloodcord.Gateway } fails { VoiceError }
     if bloodcord.Gateway.runs_elsewhere(line.guild_id) { fail .Unreachable { detail: "this server's shard runs in another process" } }
 }
 
-priv fn waits_for_moved_server(trip: Trip) -> bool {
-    !trip.joined && trip.route.stage is .Joining && trip.route.session is .Some(_) && trip.deadline is .Some(_)
+priv fn was_just_moved(trip: Trip, before: Route) -> bool {
+    trip.route != before && !trip.joined && trip.route.stage is .Joining && trip.route.session is .Some(_) && trip.deadline is .Some(_)
 }
 
 priv fn wait_for_server(line: Line, mut trip: Trip) -> Option<SessionEnd>
@@ -122,12 +122,15 @@ priv fn wait_for_server(line: Line, mut trip: Trip) -> Option<SessionEnd>
         match next_news(line) {
             .Left => return .Some(.Left),
             .Replaced => return .Some(.Replaced),
-            .Route(news) => match route_news(mut trip.route, news) {
-                .Connect => return .None,
-                .Join => ask_to_join(line, mut trip),
-                .Removed => return .Some(.Removed),
-                .Stop => trip.deadline = .None,
-                .Wait => if waits_for_moved_server(trip) { trip.deadline = .Some(now_ms() + NEW_SERVER_WAIT_MS) },
+            .Route(news) => {
+                let before = trip.route.clone()
+                match route_news(mut trip.route, news) {
+                    .Connect => return .None,
+                    .Join => ask_to_join(line, mut trip),
+                    .Removed => return .Some(.Removed),
+                    .Stop => trip.deadline = .None,
+                    .Wait => if was_just_moved(trip, before) { trip.deadline = .Some(now_ms() + NEW_SERVER_WAIT_MS) },
+                }
             },
             .Nothing => {
                 send_changed_options(line, trip.route)

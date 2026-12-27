@@ -1,5 +1,14 @@
 namespace bloodcord.voice
 
+test "only a move restarts the wait for its voice server, not other changes to the bot's voice state" {
+    let trip = Trip { route: Route { stage: .Joining, channel: 2 }, deadline: .Some(5_000) }
+    for (channel, moved) in [(2u64, true), (2, false), (3, true)] {
+        let before = trip.route.clone()
+        assert route_news(mut trip.route, .InChannel { channel, session: "session" }) is .Wait
+        std.test.assert_eq("moved to $channel", was_just_moved(trip, before), moved)
+    }
+}
+
 @derive(Copy, Eq, std.Show)
 priv enum Mistake { None, JoinsBeforeLeaving, TakesOwnLeavingForRemoval, KeepsOldServer, ForgetsBeingMoved, ForgetsEarlierJoin, TakesEarlierRoom }
 

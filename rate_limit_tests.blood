@@ -250,6 +250,34 @@ test "a route that joins an unlimited bucket brings its limit" {
     assert bucket_turn(mut shared, 0) == .WaitUntil { ms: 500 }
 }
 
+test "requests already sent count towards the bucket Discord names" {
+    let limits = rate_limits_new()
+    let route = route_of(.Get, "/channels/1/messages")
+    let .Go(first) = take_turn(mut limits, route, 0) else { assert false; return }
+    turn_finished(mut limits, route, first, .None, .Unlimited, .Nothing, 0)
+    let .Go(second) = take_turn(mut limits, route, 0) else { assert false; return }
+    let .Go(third) = take_turn(mut limits, route, 0) else { assert false; return }
+    turn_finished(mut limits, route, second, .Some("named"), .Limited { limit: 2, remaining: 1, reset_after_ms: 500 }, .Nothing, 10)
+    assert take_turn(mut limits, route, 20) == .WaitUntil { ms: 510 }
+    turn_finished(mut limits, route, third, .Some("named"), .Limited { limit: 2, remaining: 0, reset_after_ms: 480 }, .Nothing, 30)
+    for _ in 0..2 { assert take_turn(mut limits, route, 510) is .Go(_) }
+    assert take_turn(mut limits, route, 510) == .WaitForReply
+}
+
+test "requests in one channel are still counted when another channel's reply names the bucket" {
+    let limits = rate_limits_new()
+    let here = route_of(.Get, "/channels/1/messages")
+    let there = route_of(.Get, "/channels/2/messages")
+    let .Go(first) = take_turn(mut limits, here, 0) else { assert false; return }
+    let .Go(second) = take_turn(mut limits, there, 0) else { assert false; return }
+    turn_finished(mut limits, here, first, .Some("named"), .Limited { limit: 1, remaining: 0, reset_after_ms: 500 }, .Nothing, 10)
+    assert take_turn(mut limits, there, 20) == .WaitForReply
+    turn_finished(mut limits, there, second, .Some("renamed"), .Limited { limit: 1, remaining: 0, reset_after_ms: 500 }, .Nothing, 30)
+    assert take_turn(mut limits, there, 40) == .WaitUntil { ms: 530 }
+    assert take_turn(mut limits, there, 530) is .Go(_)
+    for bucket in limits.buckets.values() { assert bucket.in_flight <= 1 }
+}
+
 test "routes Discord puts in the same bucket share its limit" {
     let limits = rate_limits_new()
     let read = route_of(.Get, "/channels/1/messages")
