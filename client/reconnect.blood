@@ -5,7 +5,6 @@ pub enum GatewayError {
     InvalidToken,
     InvalidIntents,
     DisallowedIntents,
-    NotEnoughLogins { remaining: u64, resets_after_ms: u64 },
     Refused { code: u16, reason: str },
 }
 

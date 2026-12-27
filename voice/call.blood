@@ -97,7 +97,7 @@ pub fn Call.leave(move call: Call) {
     drop_line(move line)
 }
 
-priv struct GuildVoice { line: u64 = 0, in_channel: bool = false, news: Vec<RouteNews> = [] }
+priv struct GuildVoice { line: u64 = 0, channel: Option<u64> = .None, news: Vec<RouteNews> = [] }
 
 priv struct Desk { me: Option<bloodcord.UserId> = .None, lines_opened: u64 = 0, guilds: Map<bloodcord.GuildId, GuildVoice> }
 
@@ -109,8 +109,8 @@ priv fn desk_guild(mut desk: Desk, guild_id: bloodcord.GuildId, change: |mut Gui
 
 priv fn desk_news(mut desk: Desk, guild_id: bloodcord.GuildId, news: RouteNews) {
     desk_guild(mut desk, guild_id) { mut guild =>
-        if news is .InChannel { .. } { guild.in_channel = true }
-        if news is .OutOfChannel { guild.in_channel = false }
+        if news is .InChannel { channel, .. } { guild.channel = .Some(channel) }
+        if news is .OutOfChannel { guild.channel = .None }
         if guild.line != 0 { guild.news.push(news.clone()) }
     }
 }
@@ -119,7 +119,7 @@ priv fn desk_event(mut desk: Desk, event: bloodcord.Event) {
     match event {
         .Ready(ready) => {
             desk.me = .Some(ready.user.id)
-            for guild_id in desk.guilds.keys() { desk_guild(mut desk, guild_id) { mut guild => guild.in_channel = false } }
+            for guild_id in desk.guilds.keys() { desk_guild(mut desk, guild_id) { mut guild => guild.channel = .None } }
         },
         .VoiceStateUpdate(state) => {
             let .Some(guild_id) = state.guild_id else { return }

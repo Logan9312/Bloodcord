@@ -82,15 +82,12 @@ priv enum Block { Nothing, ThisBucket { ms: u64 }, Everything { ms: u64 } }
 @derive(Eq, std.Hash, std.Show)
 priv struct Ticket { bucket: str, generation: u64 }
 
-priv const GLOBAL_LIMIT: u64 = 50
-priv const GLOBAL_WINDOW_MS: u64 = 1_000
 priv const FIRST_CLEANUP_AT: u64 = 256
 
 priv struct RateLimits {
     discord_names: Map<str, str>,
     buckets: Map<str, Bucket>,
     application_id: Option<str> = .None,
-    recent_ms: Vec<u64> = [],
     blocked_until_ms: u64 = 0,
     clean_up_at: u64 = FIRST_CLEANUP_AT,
 }
@@ -112,18 +109,12 @@ priv fn has_global_limit(limits: RateLimits, route: Route) -> bool {
 priv fn take_turn(mut limits: RateLimits, route: Route, now_ms: u64) -> (Turn, Ticket) {
     let key = bucket_key(limits, route)
     let nothing = Ticket { bucket: "", generation: 0 }
-    let counts_globally = has_global_limit(limits, route)
-    if counts_globally {
-        if limits.blocked_until_ms > now_ms { return (.WaitUntil { ms: limits.blocked_until_ms }, nothing) }
-        limits.recent_ms = [at for at in limits.recent_ms if at + GLOBAL_WINDOW_MS > now_ms]
-        if limits.recent_ms.len() >= GLOBAL_LIMIT { return (.WaitUntil { ms: limits.recent_ms[0] + GLOBAL_WINDOW_MS }, nothing) }
-    }
+    if limits.blocked_until_ms > now_ms && has_global_limit(limits, route) { return (.WaitUntil { ms: limits.blocked_until_ms }, nothing) }
 
     let bucket = limits.buckets.get_cloned(key) ?? Bucket {}
     let turn = bucket_turn(mut bucket, now_ms)
     let _ = limits.buckets.put(key.clone(), bucket)
     if turn is .Go { generation } {
-        if counts_globally { limits.recent_ms.push(now_ms) }
         clean_up(mut limits, now_ms)
         return (turn, Ticket { bucket: key, generation })
     }

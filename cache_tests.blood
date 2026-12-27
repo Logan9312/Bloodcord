@@ -412,7 +412,7 @@ test "a handler already finds what its event created, and errors still end the b
             assert Cache.guild_count() == 1
             assert Cache.is_available(SERVER)
             assert !Cache.is_available(.{ value: 5 })
-            assert Cache.member_count(SERVER) is .None
+            assert Cache.member_count(SERVER) == .Some(2)
         } }
     }
     assert found.load(.SeqCst) == 1

@@ -332,7 +332,12 @@ priv fn gateway_listen(bot: Bot, config: GatewayConfig, intents: u64, sink: std.
         let .Some(gateway) = wait_for_gateway(bot)? else { return }
         let range = shard_range(config.shards, std.num.max(gateway.shards, 1).to_u64())?
         if range.total <= too_few { fail .Refused { code: NEEDS_MORE_SHARDS, reason: "Discord wants more than ${range.total} shards" } }
-        check_logins_left(gateway.session_start_limit, logins_needed(range, config.resume))?
+        let needed = logins_needed(range, config.resume)
+        if login_reset_wait_ms(gateway.session_start_limit, needed) is .Some(wait_ms) {
+            std.Log.warn("Discord allows ${gateway.session_start_limit.remaining} more logins and the bot needs $needed, waiting ${wait_ms / 1_000}s for more")
+            if !pause(wait_ms) { return }
+            continue
+        }
         let ended = run_shards(bot, config, intents, range, gateway.session_start_limit.max_concurrency, sink)
         match ended {
             .None => return,

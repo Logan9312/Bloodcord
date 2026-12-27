@@ -35,11 +35,9 @@ priv fn logins_needed(range: ShardRange, resume: Vec<GatewaySession>) -> u64 {
     needed
 }
 
-priv fn check_logins_left(limit: SessionStartLimit, needed: u64) fails { GatewayError } {
-    let remaining = std.num.max(limit.remaining, 0).to_u64()
-    if remaining < needed {
-        fail .NotEnoughLogins { remaining, resets_after_ms: std.num.max(limit.reset_after, 0).to_u64() }
-    }
+priv fn login_reset_wait_ms(limit: SessionStartLimit, needed: u64) -> Option<u64> {
+    if std.num.max(limit.remaining, 0).to_u64() >= needed { return .None }
+    .Some(std.num.max(limit.reset_after, 1_000).to_u64())
 }
 
 priv const LOGIN_GAP_MS: u64 = 6_000
