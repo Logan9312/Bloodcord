@@ -208,6 +208,7 @@ priv fn say_hello(line: Line, session: Session, mut trip: Trip, mut conn: http.W
 
 priv fn open_session(line: Line, session: Session, mut trip: Trip, mut conn: http.WsConn, mut talk: Talk) -> Opened needs { SocketNeeds } fails { SocketEnd } {
     say_hello(line, session, mut trip, mut conn, mut talk)?
+    if trip.route.session is .Some(newest) { talk.session = newest.clone() }
     send_json(mut conn, OP_IDENTIFY, IdentifyBody {
         server_id: talk.guild.clone(), user_id: "${talk.me}", session_id: talk.session.clone(), token: talk.server.token.clone(),
         max_dave_protocol_version: DAVE_VERSION,

@@ -122,7 +122,7 @@ pub fn Call.leave(move call: Call) {
     drop_line(move line)
 }
 
-priv struct GuildVoice { line: Option<u64> = .None, channel: Option<u64> = .None, has_unanswered_join: bool = false, news: Vec<RouteNews> = [] }
+priv struct GuildVoice { line: Option<u64> = .None, channel: Option<u64> = .None, unanswered_join: Option<u64> = .None, news: Vec<RouteNews> = [] }
 
 priv struct Desk { me: Option<bloodcord.UserId> = .None, is_stopped: bool = false, lines_opened: u64 = 0, guilds: Map<bloodcord.GuildId, GuildVoice> }
 
@@ -134,7 +134,7 @@ priv fn desk_guild(mut desk: Desk, guild_id: bloodcord.GuildId, change: |mut Gui
 priv fn desk_news(mut desk: Desk, guild_id: bloodcord.GuildId, news: RouteNews) {
     desk_guild(mut desk, guild_id) { mut guild =>
         if news is .InChannel { channel, .. } {
-            if guild.channel != .Some(channel) { guild.has_unanswered_join = false }
+            if guild.channel != .Some(channel) { guild.unanswered_join = .None }
             guild.channel = .Some(channel)
         }
         if news is .OutOfChannel { guild.channel = .None }
@@ -151,7 +151,7 @@ priv fn desk_event(mut desk: Desk, event: bloodcord.Event) {
         .Ready(ready) => {
             desk.me = .Some(ready.user.id)
             for guild_id in desk.guilds.keys() {
-                if is_on_shard(guild_id, ready.shard) { desk_guild(mut desk, guild_id) { mut guild => guild.channel = .None; guild.has_unanswered_join = false } }
+                if is_on_shard(guild_id, ready.shard) { desk_guild(mut desk, guild_id) { mut guild => guild.channel = .None; guild.unanswered_join = .None } }
             }
         },
         .VoiceStateUpdate(state) => {
