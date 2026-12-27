@@ -11,7 +11,12 @@ priv fn local_gateway(listener: std.os.Fd, shards: Shards = .Recommended) -> Gat
 priv fn play(listener: std.os.Fd, script: FakeDiscordScript, handle: |Event| -> Result<(), ApiError> from {}) -> (FakeDiscordLog, Option<GatewayError>)
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks, std.Log, Gateway } {
     scope {
-        let server = fork { fake_discord_serve(listener, script, 10_000) }
+        let everything = std.tasks.scope_token()
+        let server = fork {
+            let log = fake_discord_serve(listener, script, 10_000)
+            if log.problem != "" { everything.cancel() }
+            log
+        }
         let ended: Option<GatewayError> = try { run_with([], handle)?; .None } catch { err => .Some(err) }
         (std.tasks.Task.join_ok(move server), ended)
     }
@@ -87,7 +92,7 @@ test "slash commands are handled at the same time" {
         let bot = local_bot(listener)?
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
-            let script = FakeDiscordScript { events: [("INTERACTION_CREATE", PING_COMMAND) for _ in 0..commands], calls: commands }
+            let script = FakeDiscordScript { events: [("INTERACTION_CREATE", PING_COMMAND) for _ in 0..commands], calls: commands, heartbeat_ms: 2_000 }
             let (seen, _) = play(listener, script) { event =>
                 match event {
                     .InteractionCreate(interaction) => {
