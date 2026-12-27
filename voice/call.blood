@@ -23,7 +23,8 @@ priv struct Line {
     id: u64,
     guild_id: bloodcord.GuildId,
     channel_id: bloodcord.ChannelId,
-    options: JoinOptions,
+    options: std.sync.Mutex<JoinOptions>,
+    options_changed: std.sync.Atomic<bool>,
     outgoing: std.sync.Channel<Frame>,
     incoming: std.sync.Channel<VoicePacket>,
     joined: std.sync.Channel<()>,
@@ -47,7 +48,8 @@ priv fn new_line(desk: std.sync.Shared<std.sync.Mutex<Desk>>, guild_id: bloodcor
     std.sync.Shared.new<Line>(Line {
         desk: std.sync.Shared.share(desk),
         id, guild_id, channel_id,
-        options: options.clone(),
+        options: std.sync.Mutex.new<JoinOptions>(options.clone()),
+        options_changed: std.sync.Atomic.new(false),
         outgoing: std.sync.Channel.new<Frame>(FRAMES_QUEUED),
         incoming: std.sync.Channel.new<VoicePacket>(PACKETS_KEPT),
         joined: std.sync.Channel.new<()>(1),
@@ -59,11 +61,12 @@ priv fn new_line(desk: std.sync.Shared<std.sync.Mutex<Desk>>, guild_id: bloodcor
 
 priv fn drop_line(move line: std.sync.Shared<Line>) {
     std.sync.Shared.release_with(move line) { move last =>
-        let Line { desk, outgoing, incoming, joined, ended, .. } = move last
+        let Line { desk, options, outgoing, incoming, joined, ended, .. } = move last
         std.sync.Shared.release_mutex(move desk)
         std.sync.Channel.release(move outgoing)
         std.sync.Channel.release(move incoming)
         std.sync.Channel.release(move joined)
+        let _ = std.sync.Mutex.into_inner(move options)
         let _ = std.sync.Mutex.into_inner(move ended)
     }
 }
@@ -98,6 +101,19 @@ pub fn Call.receive(call: Call) -> VoicePacket fails { VoiceError } {
     }
     let .Some(received) = packet else { fail std.sync.Shared.with(call.line) { line => why_ended(line) } }
     received
+}
+
+pub fn Call.set_self_mute(call: Call, self_mute: bool) {
+    std.sync.Shared.with(call.line) { line => change_options(line) { mut options => options.self_mute = self_mute } }
+}
+
+pub fn Call.set_self_deaf(call: Call, self_deaf: bool) {
+    std.sync.Shared.with(call.line) { line => change_options(line) { mut options => options.self_deaf = self_deaf } }
+}
+
+priv fn change_options(line: Line, change: |mut JoinOptions| -> () from { change }) {
+    std.sync.Mutex.with(line.options) { mut options => change(mut options) }
+    line.options_changed.store(true, .Release)
 }
 
 pub fn Call.leave(move call: Call) {

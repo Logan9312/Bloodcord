@@ -17,7 +17,7 @@ priv struct FakeCall {
     troubles: Vec<Trouble> = [],
     log: Vec<str> = [],
     warnings: Vec<str> = [],
-    in_channel: bool = false,
+    in_channel: Option<u64> = .None,
     servers_given: u64 = 0,
     port: u16,
     udp_port: u16,
@@ -45,7 +45,7 @@ priv fn fake_give_server(fake: Fake) {
 }
 
 priv fn fake_move_channel(fake: Fake, channel: Option<u64>) {
-    std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel = channel is .Some(_) }
+    std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel = channel }
     let _ = fake.events.try_send(fake_state_event(channel))
 }
 
@@ -57,14 +57,15 @@ priv layer FakeGateway(fake: Fake): bloodcord.Gateway, bloodcord.Rest {
         let .UpdateVoiceState(wanted) = command else { return }
         let was_in = std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel }
         if wanted.channel_id is .Some(channel) {
-            fake_log(fake, "join ${channel.value}")
+            fake_log(fake, "join ${channel.value}${if wanted.self_mute { " muted" } else { "" }}")
             if channel.value != CLOSED_ROOM {
                 fake_move_channel(fake, .Some(channel.value))
-                if !(was_in && channel.value == ROOM_ON_SAME_SERVER) { fake_give_server(fake) }
+                let keeps_server = was_in == .Some(channel.value) || was_in is .Some(_) && channel.value == ROOM_ON_SAME_SERVER
+                if !keeps_server { fake_give_server(fake) }
             }
         } else {
             fake_log(fake, "leave")
-            if was_in { fake_move_channel(fake, .None) }
+            if was_in is .Some(_) { fake_move_channel(fake, .None) }
         }
     }
     fn runs_elsewhere(guild_id: bloodcord.GuildId) -> bool { guild_id.value == ELSEWHERE_GUILD }
@@ -218,7 +219,7 @@ priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.
 }
 
 @derive(Copy, Eq, std.Show)
-priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, SwitchesTo { room: u64 }, GivesUpJoining, JoinsElsewhere }
+priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, SwitchesTo { room: u64 }, GivesUpJoining, JoinsElsewhere, MutesItself }
 
 priv fn join_room(id: u64) -> Call needs { Voice } fails { VoiceError } { join(bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: id })? }
 
@@ -251,6 +252,11 @@ priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError }
             let next = join_room(room)?
             defer next.leave()
             for _ in 0..20 { next.send([0xf8, 2])? }
+        },
+        .MutesItself => {
+            call.set_self_mute(true)
+            let _ = try std.tasks.sleep(std.time.millis(150))
+            for _ in 0..40 { call.send([0xf8, 1])? }
         },
         .GivesUpJoining | .JoinsElsewhere => (),
     }
@@ -339,6 +345,14 @@ test "a session that is gone is replaced by leaving and joining again" {
         let (refused, still_failed) = in_fake_call(.TalksFor { frames: 40 }, [.DropConnection], false)?
         std.test.assert_eq("failed", still_failed, .None)
         std.test.assert_eq("steps", steps(refused), ["leave", "join 5000", "identify 1000 session token1", "Trouble.DropConnection", "resume token1 3", "leave", "join 5000", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "a bot that mutes itself during a call stays muted when it joins again" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.MutesItself, [.Close { code: 4006 }])?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5000 muted", "Trouble.Close { code: 4006 }", "leave", "join 5000 muted", "identify 1000 session token2", "leave"])
     }
 }
 

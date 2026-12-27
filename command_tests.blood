@@ -278,3 +278,20 @@ test "each registration call sends the right request" {
         }
     }
 }
+
+@derive(Options)
+priv struct Match {
+    @bloodcord.Options(name: "max-players") max_players: i64,
+    @bloodcord.Options(name: "größe") size: Option<f64>,
+}
+
+test "options can have their own names and number choices" {
+    let details = Match.options(
+        max_players: .{ description: "How many", choices: [.{ name: "Duel", value: 2 }, .{ name: "Squad", value: 4, name_localizations: [(.French, "Équipe")] }] },
+        size: .{ description: "How big", choices: [.{ name: "Half", value: 0.5 }] },
+    )
+    assert std.json.encode(details.items) == r#"[{"type":4,"name":"max-players","description":"How many","required":true,"choices":[{"name":"Duel","value":2},{"name":"Squad","name_localizations":{"fr":"Équipe"},"value":4}]},{"type":10,"name":"größe","description":"How big","choices":[{"name":"Half","value":0.5}]}]"#
+    let given = std.json.decode<ApplicationCommandData>(r#"{"id":"1","name":"match","type":1,"options":[{"name":"max-players","type":4,"value":4}]}"#)?
+    let chosen = Options.read<Match>(given)?
+    assert chosen.max_players == 4 && chosen.size is .None
+}

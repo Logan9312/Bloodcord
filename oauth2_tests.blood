@@ -66,3 +66,25 @@ test "OAuth2 refusals say why, and a rate limit is waited out" {
         }
     }
 }
+
+test "an app without a secret sends its ID, and a webhook comes with its token" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let client = OAuth2Client { id: .{ value: 2000 }, api_url: "http://127.0.0.1:${std.sys.Net.local_port(listener)?}/api/v10" }
+        let webhook = r#","webhook":{"application_id":"2000","name":"news","url":"https://discord.com/api/webhooks/7/secret","channel_id":"5","token":"secret","type":1,"avatar":null,"guild_id":"6","id":"7"}}"#
+        scope {
+            let discord = fork { answer_forms(listener, [(200, "${GRANTED[..GRANTED.len() - 1]}$webhook"), (200, GRANTED)]) }
+            let token = try client.exchange_code("abc", "https://example.com", "verifier")
+            let refreshed = try client.refresh("refresh")
+            let calls = std.tasks.Task.join_ok(move discord)
+            assert token is .Ok(granted) && granted.webhook is .Some(made) && made.id.value == 7 && made.token == .Some("secret")
+            assert refreshed is .Ok(granted) && granted.webhook is .None
+            assert [call.body.clone() for call in calls] == [
+                "grant_type=authorization_code&code=abc&redirect_uri=https%3A%2F%2Fexample.com&code_verifier=verifier&client_id=2000",
+                "grant_type=refresh_token&refresh_token=refresh&client_id=2000",
+            ]
+            assert calls.all { call => call.authorization == "" }
+        }
+    }
+}

@@ -190,6 +190,43 @@ pub fn InteractionResponse.to_json_str(x: InteractionResponse) -> str {
 
 pub fn create_interaction_response(interaction_id: InteractionId, interaction_token: str, body: InteractionResponse, files: Vec<Upload> = [])
     needs { Rest } fails { ApiError } {
-    let path = "/interactions/$interaction_id/${url_part(interaction_token)}/callback"
-    call_empty(Request { method: .Post, path, body: .Some(body.to_json_str()), parts: attached_files(files) })?
+    call_empty(interaction_response_request(interaction_id, interaction_token, body, files))?
 }
+
+pub fn create_interaction_response_with_callback(interaction_id: InteractionId, interaction_token: str, body: InteractionResponse, files: Vec<Upload> = []) -> InteractionCallbackResponse
+    needs { Rest } fails { ApiError } {
+    let request = interaction_response_request(interaction_id, interaction_token, body, files)
+    request.path.push("?with_response=true")
+    call<InteractionCallbackResponse>(request)?
+}
+
+priv fn interaction_response_request(interaction_id: InteractionId, interaction_token: str, body: InteractionResponse, files: Vec<Upload>) -> Request {
+    let path = "/interactions/$interaction_id/${url_part(interaction_token)}/callback"
+    Request { method: .Post, path, body: .Some(body.to_json_str()), parts: attached_files(files) }
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct InteractionCallbackResponse {
+    pub interaction: InteractionCallback,
+    @std.Json(omit_empty) pub resource: Option<InteractionCallbackResource> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct InteractionCallback {
+    pub id: InteractionId,
+    pub type: InteractionType,
+    @std.Json(omit_empty) pub activity_instance_id: Option<str> = .None,
+    @std.Json(omit_empty) pub response_message_id: Option<MessageId> = .None,
+    @std.Json(omit_empty) pub response_message_loading: Option<bool> = .None,
+    @std.Json(omit_empty) pub response_message_ephemeral: Option<bool> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct InteractionCallbackResource {
+    pub type: InteractionCallbackType,
+    @std.Json(omit_empty) pub activity_instance: Option<InteractionCallbackActivityInstance> = .None,
+    @std.Json(omit_empty) pub message: Option<Message> = .None,
+}
+
+@derive(std.Json, Eq, std.Show)
+pub struct InteractionCallbackActivityInstance { pub id: str }

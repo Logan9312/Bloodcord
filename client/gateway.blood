@@ -35,9 +35,16 @@ priv struct Hello { heartbeat_interval: u64 }
 priv struct IdentifyProperties { os: str, browser: str, device: str }
 
 @derive(std.Json)
-priv struct Identify { token: str, properties: IdentifyProperties, intents: u64, shard: Vec<u64> }
+priv struct Identify {
+    token: str,
+    properties: IdentifyProperties,
+    @std.Json(omit_empty) large_threshold: Option<i64>,
+    @std.Json(omit_empty) presence: Option<PresenceEdit>,
+    intents: u64,
+    shard: Vec<u64>,
+}
 
-priv struct Login { url: str, intents: u64, shard: Shard, range: ShardRange, keep_session: bool }
+priv struct Login { url: str, intents: u64, large_threshold: Option<i64>, shard: Shard, range: ShardRange, keep_session: bool }
 
 @derive(std.Json)
 priv struct Resume { token: str, session_id: str, seq: u64 }
@@ -123,15 +130,18 @@ priv fn operating_system() -> str {
     }
 }
 
-priv fn send_opening(mut conn: http.WsConn, bot: Bot, login: Login, opening: Opening, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>, mut progress: Progress)
+priv fn send_opening(mut conn: http.WsConn, bot: Bot, login: Login, opening: Opening, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>, mut progress: Progress, mut sent: SentCommands)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
     match opening {
         .Identify => {
+            sent.presence = std.sync.Shared.with_mutex(bot.commands) { mut queue => queue.presence.clone() }
             gateway_send(mut conn, std.json.encode(Outgoing<Identify> {
                 op: OP_IDENTIFY,
                 d: Identify {
                     token: bot.token.clone(),
                     properties: IdentifyProperties { os: operating_system(), browser: "bloodcord", device: "bloodcord" },
+                    large_threshold: login.large_threshold,
+                    presence: sent.presence.clone(),
                     intents: login.intents,
                     shard: [login.shard.index, login.shard.count],
                 },
@@ -155,9 +165,9 @@ priv fn gateway_session(
     let interval_ms = receive_hello(mut conn, mut unpacker)?
     let random_first_delay_ms = random_below(interval_ms)
     let beat = Heartbeat { interval_ms, next_at: http.read_deadline(std.sys.Clock.now(), random_first_delay_ms), acked: true }
-    send_opening(mut conn, bot, login, opening, logins, mut progress)?
-
     let sent = SentCommands {}
+    send_opening(mut conn, bot, login, opening, logins, mut progress, mut sent)?
+
     while !std.tasks.scope_cancelled() {
         if progress.ready_at is .Some(_) { send_waiting_commands(mut conn, bot.commands, login, mut sent)? }
         if std.sys.Clock.now() >= beat.next_at {
@@ -321,7 +331,7 @@ priv fn run_shards(
         for index in range.first..range.first + range.count {
             shards.push_linear(fork {
                 let shard = Shard { index, count: range.total }
-                let login = Login { url: url.clone(), intents, shard, range, keep_session: config.keep_sessions }
+                let login = Login { url: url.clone(), intents, large_threshold: config.large_threshold, shard, range, keep_session: config.keep_sessions }
                 let ended = try run_shard(bot, login, logins, starting_link(bot, config.resume, shard), sink)
                 let _ = endings.try_send(ended.err())
             })
@@ -337,6 +347,7 @@ priv const NEEDS_MORE_SHARDS: u16 = 4011
 priv fn gateway_listen(bot: Bot, config: GatewayConfig, intents: u64, sink: std.sync.Channel<Event>)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange }
     fails { GatewayError } {
+    std.sync.Shared.with_mutex(bot.commands) { mut queue => if queue.presence is .None { queue.presence = config.presence.clone() } }
     let too_few: u64 = 0
     loop {
         let .Some(gateway) = wait_for_gateway(bot)? else { return }

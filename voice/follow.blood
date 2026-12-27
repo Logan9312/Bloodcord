@@ -38,12 +38,18 @@ priv fn take_news(mut desk: Desk, line: Line) -> News {
     .Route(first)
 }
 
+priv fn send_changed_options(line: Line, route: Route) needs { bloodcord.Gateway } {
+    if route.stage != .Leaving && line.options_changed.load(.Acquire) { ask_to_be_in(line, .Some(route.channel)) }
+}
+
 priv fn ask_to_be_in(line: Line, channel: Option<u64>) needs { bloodcord.Gateway } {
+    if channel is .Some(_) { line.options_changed.store(false, .Release) }
+    let options = std.sync.Mutex.with(line.options) { mut options => options.clone() }
     bloodcord.Gateway.send_command(.UpdateVoiceState(bloodcord.GatewayVoiceState {
         guild_id: line.guild_id,
         channel_id: if channel is .Some(value) { .Some(bloodcord.ChannelId { value }) } else { .None },
-        self_mute: line.options.self_mute,
-        self_deaf: line.options.self_deaf,
+        self_mute: options.self_mute,
+        self_deaf: options.self_deaf,
     }))
 }
 
@@ -102,6 +108,7 @@ priv fn wait_for_server(line: Line, mut trip: Trip) -> Option<SessionEnd>
                 .Wait => (),
             },
             .Nothing => {
+                send_changed_options(line, trip.route)
                 if !trip.joined { check_shard(line)? }
                 if trip.deadline is .Some(at) && now_ms() >= at {
                     if trip.lost is .Some(why) { return .Some(.Refused(why.clone())) }

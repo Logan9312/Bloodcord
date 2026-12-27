@@ -356,3 +356,32 @@ test "a reply can be larger than 8 MiB" {
         }
     }
 }
+
+test "the bot logs in with its status, and a newer one replaces it" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        for changed in [false, true] {
+            let listener = fake_discord_listen()?
+            defer std.sys.Net.close_quiet(move listener)
+            let gateway = GatewayConfig { presence: .Some(PresenceEdit { status: .Idle }), large_threshold: .Some(250), ..local_gateway(listener)? }
+            let bot = local_bot(listener)?
+            defer bot.close()
+            provide { bloodcord.Live(bot, gateway) } {
+                if changed { Gateway.send_command(.UpdatePresence(PresenceEdit { status: .Dnd })) }
+                let (seen, _) = play(listener, ping_script()) { event =>
+                    if event is .InteractionCreate(interaction) { try interaction.reply("Pong!") } else { .Ok(()) }
+                }
+                let status = if changed { "dnd" } else { "idle" }
+                assert seen.openings.len() == 1
+                assert seen.openings[0].d.contains("\"large_threshold\":250,\"presence\":{\"since\":null,\"activities\":[],\"status\":\"$status\",\"afk\":false},\"intents\"")
+            }
+        }
+    }
+}
+
+test "the status sent at login isn't sent again" {
+    let queue = CommandQueue { presence: .Some(PresenceEdit {}) }
+    let sent = SentCommands { presence: .Some(PresenceEdit {}) }
+    assert next_command(mut queue, Shard {}, mut sent, 0) == .None
+    queue_command(mut queue, .UpdatePresence(PresenceEdit { status: .Dnd }))
+    assert (next_command(mut queue, Shard {}, mut sent, 0) ?? "").contains("dnd")
+}

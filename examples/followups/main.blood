@@ -7,8 +7,10 @@ pub const HELLO: bloodcord.Command<()> = bloodcord.Command {
 }
 
 pub fn hello(command: bloodcord.SlashCommand<()>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
-    command.reply("Hello!")?
-    let _ = command.interaction.create_followup(.{ content: "This is a follow-up." })?
+    let interaction = command.interaction
+    let made = bloodcord.create_interaction_response_with_callback(interaction.id, interaction.token, .ChannelMessageWithSource(.{ content: "Hello!" }))?
+    let .Some(reply_id) = made.interaction.response_message_id else { return }
+    let _ = interaction.create_followup(.{ content: "This is a follow-up to message $reply_id." })?
 }
 
 pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {

@@ -12,7 +12,7 @@ pub struct Order {
     item: str,
     size: Size,
     quantity: Option<i64>,
-    gift_for: Option<bloodcord.User>,
+    @bloodcord.Options(name: "gift-for") gift_for: Option<bloodcord.User>,
 }
 
 pub const ORDER: bloodcord.Command<Order> = bloodcord.Command {
@@ -29,7 +29,7 @@ pub const ORDER: bloodcord.Command<Order> = bloodcord.Command {
                 extra_large: .{ name: "XL", name_localizations: [(.French, "Très grand")] },
             ),
         },
-        quantity: .{ description: "How many", min_value: 1, max_value: 10 },
+        quantity: .{ description: "How many", choices: [.{ name: "One", value: 1 }, .{ name: "Half a dozen", value: 6 }, .{ name: "A dozen", value: 12 }] },
         gift_for: .{ description: "Who it's for" },
     ),
 }

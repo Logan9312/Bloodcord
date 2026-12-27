@@ -5,17 +5,17 @@ pub struct Echo { channel: bloodcord.Channel }
 
 pub const ECHO: bloodcord.Command<Echo> = bloodcord.Command {
     name: "echo",
-    description: "Joins a voice channel and repeats what it hears",
+    description: "Joins a voice channel, listens, then repeats what it heard",
     options: Echo.options(channel: .{ description: "Which channel", channel_types: [.GuildVoice] }),
 }
 
 pub fn repeat(guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId) needs { bloodcord.voice.Voice } fails { bloodcord.voice.VoiceError } {
-    let call = bloodcord.voice.join(guild_id, channel_id)?
+    let call = bloodcord.voice.join(guild_id, channel_id, .{ self_mute: true })?
     defer call.leave()
-    for _ in 0..500 {
-        let packet = call.receive()?
-        call.send(packet.opus)?
-    }
+    let heard: Vec<bloodcord.voice.VoicePacket> = []
+    for _ in 0..250 { heard.push(call.receive()?) }
+    call.set_self_mute(false)
+    for packet in heard { call.send(packet.opus)? }
 }
 
 pub fn echo(command: bloodcord.SlashCommand<Echo>) needs { bloodcord.Rest, bloodcord.voice.Voice } fails { bloodcord.ApiError } {
