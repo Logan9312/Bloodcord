@@ -166,20 +166,45 @@ priv fn Commands.leave(mut x: Commands, group: Group, inner: Commands) {
     x.define(group_definition(group, inner.definitions))
 }
 
-pub fn command_definitions() -> Vec<ApplicationCommandCreate> needs { Handler } fails { ApiError, BadCommand } {
+@derive(Eq)
+pub enum HandleError {
+    Command(BadCommand),
+    Api(ApiError),
+}
+
+impl std.Show for HandleError {
+    fn show(x: Self, mut s: str) {
+        match x { .Command(problem) => s.push("$problem"), .Api(err) => s.push("$err") }
+    }
+}
+
+priv fn read_commands(mut commands: Commands) needs { Handler } fails { HandleError } {
+    try { Handler.commands(mut commands)? } catch {
+        ApiError.Refused { status, code, message } => fail .Api(.Refused { status, code, message }),
+        ApiError.Transport { detail } => fail .Api(.Transport { detail }),
+        ApiError.UnexpectedReply { path, problem, reply } => fail .Api(.UnexpectedReply { path, problem, reply }),
+        err => fail .Command(err),
+    }
+}
+
+priv fn read_events(mut events: Events) needs { Handler } fails { HandleError } {
+    try { Handler.events(mut events)? } catch { err => fail .Api(err) }
+}
+
+pub fn command_definitions() -> Vec<ApplicationCommandCreate> needs { Handler } fails { HandleError } {
     let commands = Commands {}
-    Handler.commands(mut commands)?
-    if commands.problem is .Some(problem) { fail problem.clone() }
+    read_commands(mut commands)?
+    if commands.problem is .Some(problem) { fail .Command(problem.clone()) }
     commands.definitions
 }
 
-priv fn handle(event: Event) needs { Handler } fails { ApiError, BadCommand } {
+priv fn handle(event: Event) needs { Handler } fails { HandleError } {
     let events = Events { received: .Some(event.clone()) }
-    Handler.events(mut events)?
+    read_events(mut events)?
     if event is .InteractionCreate(interaction) { route_interaction(interaction)? }
 }
 
-priv fn route_interaction(interaction: Interaction) needs { Handler } fails { ApiError, BadCommand } {
+priv fn route_interaction(interaction: Interaction) needs { Handler } fails { HandleError } {
     let (incoming, unknown): (Incoming, BadCommand) = match interaction.data {
         .ApplicationCommand(data) => (
             .Command(ReceivedCommand { interaction: interaction.clone(), data: data.clone(), suggesting: false }),
@@ -194,11 +219,11 @@ priv fn route_interaction(interaction: Interaction) needs { Handler } fails { Ap
         .None | .Unknown(_) => return,
     }
     let commands = Commands { incoming }
-    Handler.commands(mut commands)?
+    read_commands(mut commands)?
     if commands.handled { return }
     let events = Events {}
-    Handler.events(mut events)?
-    if !events.wanted.contains("INTERACTION_CREATE") { fail unknown }
+    read_events(mut events)?
+    if !events.wanted.contains("INTERACTION_CREATE") { fail .Command(unknown) }
 }
 
 priv fn handled_events() -> Vec<str> needs { Handler, std.Log } {
@@ -209,21 +234,7 @@ priv fn handled_events() -> Vec<str> needs { Handler, std.Log } {
     events.wanted
 }
 
-@derive(Eq, std.Show)
-pub enum HandleError {
-    Command(BadCommand),
-    Api(ApiError),
-}
-
 priv fn dispatch(event: Event) -> Result<(), HandleError> needs { Handler, std.Log } {
     if event is .Malformed { name, error, .. } { std.Log.warn("couldn't read a $name event: $error") }
-    try {
-        handle(event)?
-        .Ok(())
-    } catch {
-        ApiError.Refused { status, code, message } => .Err(.Api(.Refused { status, code, message })),
-        ApiError.Transport { detail } => .Err(.Api(.Transport { detail })),
-        ApiError.UnexpectedReply { path, problem, reply } => .Err(.Api(.UnexpectedReply { path, problem, reply })),
-        err => .Err(.Command(err)),
-    }
+    try handle(event)
 }

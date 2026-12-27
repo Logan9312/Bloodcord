@@ -44,7 +44,7 @@ priv layer MenuBot: Handler needs { Rest } {
     }
 }
 
-priv fn menu_bot_sends(event: Event) -> str fails { ApiError, BadCommand } {
+priv fn menu_bot_sends(event: Event) -> str fails { HandleError } {
     let sent = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move sent)
     provide { Recorded(sent) } { provide { MenuBot } { handle(event)? } }
@@ -87,8 +87,8 @@ test "a modal's fields are found by id" {
 
 test "a component without a handler is reported" {
     let problem = try { let _ = menu_bot_sends(received(3, r#"{"custom_id":"bandage","component_type":2}"#))?; Option<BadCommand>.None } catch {
-        ApiError.Refused { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
-        err => .Some(err),
+        HandleError.Command(err) => .Some(err),
+        HandleError.Api(_) => .None,
     }
     assert problem == .Some(.UnknownComponent { custom_id: "bandage" })
 }

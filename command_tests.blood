@@ -134,7 +134,7 @@ priv fn received(type: u32, data: str) -> Event {
     Event.from_dispatch("INTERACTION_CREATE", "{\"id\":\"1\",\"application_id\":\"2\",\"token\":\"t\",\"type\":$type,\"data\":$data}")
 }
 
-priv fn reply_to(event: Event) -> str fails { ApiError, BadCommand } {
+priv fn reply_to(event: Event) -> str fails { HandleError } {
     let sent = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move sent)
     provide { Recorded(sent) } { provide { TestBot } { handle(event)? } }
@@ -143,15 +143,15 @@ priv fn reply_to(event: Event) -> str fails { ApiError, BadCommand } {
 
 priv fn refusal(event: Event) -> Option<BadCommand> {
     try { let _ = reply_to(event)?; .None } catch {
-        ApiError.Refused { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
-        problem => .Some(problem),
+        HandleError.Command(problem) => .Some(problem),
+        HandleError.Api(_) => .None,
     }
 }
 
 priv fn definition_problem() -> Option<BadCommand> needs { Handler } {
     try { let _ = command_definitions()?; .None } catch {
-        ApiError.Refused { .. } | ApiError.Transport { .. } | ApiError.UnexpectedReply { .. } => .None,
-        problem => .Some(problem),
+        HandleError.Command(problem) => .Some(problem),
+        HandleError.Api(_) => .None,
     }
 }
 
@@ -255,10 +255,10 @@ test "a bot registers its commands, then answers one over the gateway" {
             provide { TestBot } {
                 scope {
                     let server = fork { fake_discord_serve(listener, ping_script(), 10_000) }
-                    try { let _ = get_my_application()?.overwrite_commands(.Global)? } catch { _ => assert false }
+                    let registered = try overwrite_commands(.Global)
                     let _ = try bloodcord.run()
                     let seen = std.tasks.Task.join_ok(move server)
-                    assert seen.problem == ""
+                    assert seen.problem == "" && registered.is_ok()
                     assert ["${call.method} ${call.path}" for call in seen.setup] == ["Method.Get /api/v10/applications/@me", "Method.Put /api/v10/applications/2000/commands"]
                     assert seen.setup[1].body == std.json.encode(command_definitions()?)
                     assert [call.body.clone() for call in seen.calls] == [r#"{"type":4,"data":{"content":"Pong!"}}"#]
@@ -281,20 +281,40 @@ priv layer FakeApplication(sent: std.sync.Channel<str>): Rest {
     }
 }
 
+priv layer Refusing: Rest {
+    fn send(_request: Request) -> str fails { ApiError } { fail .Refused { status: 401, code: .None, message: "Unauthorized" } }
+}
+
+priv layer Repeating: Handler {
+    fn commands(mut bot: Commands) fails { ApiError, BadCommand } {
+        for _ in 0..2 { bot.user_command("ping") { _clicked => () }? }
+    }
+}
+
+priv fn overwrite_problem() -> str needs { Rest, Handler } {
+    try { let _ = overwrite_commands(.Global)?; "none" } catch { err => "$err" }
+}
+
+test "one catch prints why the commands weren't registered" {
+    provide { Refusing } {
+        provide { TestBot } { assert overwrite_problem() == "Discord refused with status 401: Unauthorized" }
+        provide { Repeating } { assert overwrite_problem() == "${BadCommand.DuplicateCommand { name: "ping" }}" }
+    }
+}
+
 test "each registration call sends the right request" {
     let sent = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move sent)
     provide { FakeApplication(sent) } {
         provide { TestBot } {
-            let app = get_my_application()?
+            let _ = overwrite_commands(.Global)?
             assert sent.try_recv()? == "Method.Get /applications/@me "
-
-            let _ = app.overwrite_commands(.Global)?
             let every_command = sent.try_recv()?
             assert every_command.starts_with("Method.Put /applications/42/commands [")
             for name in ["ping", "event", "admin"] { assert every_command.contains("{\"name\":\"$name\"") }
 
-            let _ = app.overwrite_commands(.Guild(.{ value: 99 }))?
+            let _ = overwrite_commands(.Guild(.{ value: 99 }))?
+            assert sent.try_recv()? == "Method.Get /applications/@me "
             assert sent.try_recv()?.starts_with("Method.Put /applications/42/guilds/99/commands [")
         }
     }

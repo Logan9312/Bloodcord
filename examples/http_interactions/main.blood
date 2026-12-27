@@ -40,7 +40,7 @@ pub layer Website(key: bloodcord.PublicKey, received: std.sync.Channel<bloodcord
 @derive(std.Json)
 priv struct Pong { type: u32 }
 
-pub fn main() fails { bloodcord.MissingEnv, bloodcord.BadPublicKey, bloodcord.ApiError, bloodcord.BadCommand } {
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.BadPublicKey, bloodcord.HandleError } {
     provide { bloodcord.Host } {
         let key = bloodcord.public_key(std.sys.Env.var("DISCORD_PUBLIC_KEY") ?? "")?
         let bot = bloodcord.bot(bloodcord.token_from_env()?)
@@ -48,8 +48,7 @@ pub fn main() fails { bloodcord.MissingEnv, bloodcord.BadPublicKey, bloodcord.Ap
         let received = std.sync.Channel.new<bloodcord.Interaction>(0)
         defer std.sync.Channel.release(move received)
         provide { bloodcord.Live(bot, .{}), MyBot, Website(key, received) } {
-            let app = bloodcord.get_my_application()?
-            let _ = app.overwrite_commands(.Global)?
+            let _ = bloodcord.overwrite_commands(.Global)?
             scope {
                 let workers = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
                 for _ in 0..WORKERS {

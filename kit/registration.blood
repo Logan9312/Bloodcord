@@ -1,10 +1,12 @@
 namespace bloodcord
 
-pub fn Application.overwrite_commands(x: Application, scope: CommandScope) -> Vec<ApplicationCommand>
-    needs { Rest, Handler } fails { ApiError, BadCommand } {
+pub fn overwrite_commands(scope: CommandScope) -> Vec<ApplicationCommand> needs { Rest, Handler } fails { HandleError } {
     let commands = command_definitions()?
-    match scope {
-        .Global => bulk_set_application_commands(x.id, commands)?,
-        .Guild(guild) => bulk_set_guild_application_commands(x.id, guild, commands)?,
-    }
+    try {
+        let app = get_my_application()?
+        match scope {
+            .Global => bulk_set_application_commands(app.id, commands)?,
+            .Guild(guild) => bulk_set_guild_application_commands(app.id, guild, commands)?,
+        }
+    } catch { err => fail .Api(err) }
 }
