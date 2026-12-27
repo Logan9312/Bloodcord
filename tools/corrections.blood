@@ -40,7 +40,7 @@ priv fn add_corrections(mut rules: Rules) {
 
     rules.mark(.NeedsAccessToken, [
         "create_linked_lobby_guild_invite_for_self", "create_lobby_message", "create_or_join_lobby", "edit_lobby_channel_link", "get_lobby_messages",
-        "get_my_oauth2_authorization", "leave_lobby", "list_my_connections", "set_guild_application_command_permissions",
+        "get_my_oauth2_authorization", "get_openid_connect_userinfo", "leave_lobby", "list_my_connections", "set_guild_application_command_permissions",
     ])
 
     rules.add(.RetiredCall, [
@@ -68,6 +68,7 @@ priv fn add_corrections(mut rules: Rules) {
         ("Poll", "expiry results"),
         ("ScheduledEventUser", "response user_id"),
         ("ThreadMember", "id user_id"),
+        ("Threads", "has_more"),
         ("User", "flags public_flags"),
         ("Webhook", "name"),
     ])

@@ -422,11 +422,15 @@ pub struct BulkAddInviteTargetUsers {
 }
 
 @derive(std.Json, Eq, std.Show)
+pub struct BulkBanResult {
+    pub banned_users: Vec<UserId>,
+    pub failed_users: Vec<UserId>,
+}
+
+@derive(std.Json, Eq, std.Show)
 pub struct BulkBanUsers {
-    @std.Json(omit_empty) pub user_ids: Vec<UserId> = [],
+    pub user_ids: Vec<UserId>,
     @std.Json(omit_empty) pub delete_message_seconds: Option<i64> = .None,
-    @std.Json(omit_empty) pub banned_users: Vec<UserId> = [],
-    @std.Json(omit_empty) pub failed_users: Vec<UserId> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2730,7 +2734,7 @@ pub struct ThreadSearchResult {
 pub struct Threads {
     pub threads: Vec<Channel>,
     pub members: Vec<ThreadMember>,
-    pub has_more: bool,
+    @std.Json(omit_empty) pub has_more: Option<bool> = .None,
     @std.Json(omit_empty) pub first_messages: Vec<Message> = [],
 }
 

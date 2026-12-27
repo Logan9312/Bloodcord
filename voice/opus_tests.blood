@@ -66,4 +66,10 @@ test "a file that is damaged, isn't opus or isn't stereo says so" {
     let surround = good.clone()
     surround.set(28 + 18, 1)?
     assert (try opus_frames(surround)) is .Err(.TooManyChannels)
+    let three_channels = good.clone()
+    three_channels.set(28 + 9, 3)?
+    assert (try opus_frames(three_channels)) is .Err(.TooManyChannels)
+    let no_channels = good.clone()
+    no_channels.set(28 + 9, 0)?
+    assert (try opus_frames(no_channels)) is .Err(.NotOpus)
 }

@@ -218,6 +218,17 @@ test "routes share a limit per channel, server or webhook, not per message or us
     assert !route_of(.Post, "/interactions/1/token/callback").has_limits
 }
 
+test "a reply without limits doesn't replace the limit already known" {
+    let bucket = Bucket {}
+    assert bucket_turn(mut bucket, 0) == .Go(0)
+    bucket_replied(mut bucket, 0, .Limited { limit: 2, remaining: 1, reset_after_ms: 2_000 }, 0)
+    assert bucket_turn(mut bucket, 10) == .Go(0)
+    bucket_replied(mut bucket, 0, .Unlimited, 10)
+    assert bucket_turn(mut bucket, 20) == .WaitUntil { ms: 2_000 }
+    for _ in 0..2 { assert bucket_turn(mut bucket, 2_000) is .Go(_) }
+    assert bucket_turn(mut bucket, 2_000) is .WaitForReply
+}
+
 test "routes Discord puts in the same bucket share its limit" {
     let limits = rate_limits_new()
     let read = route_of(.Get, "/channels/1/messages")

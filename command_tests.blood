@@ -116,6 +116,12 @@ priv layer PermissionsOnSubcommand: Handler needs { Rest } {
     }
 }
 
+priv layer UserCommandInGroup: Handler needs { Rest } {
+    fn commands(mut bot: Commands) fails { ApiError, BadCommand } {
+        bot.group(ADMIN) { admin => admin.user_command("Inspect") { _command => () }? }
+    }
+}
+
 priv layer Recorded(sent: std.sync.Channel<str>): Rest {
     fn send(request: Request) -> str fails { ApiError } {
         let body = match request.body { .Some(json) => json.clone(), .None => "" }
@@ -221,6 +227,21 @@ test "permissions on a subcommand are refused, because Discord ignores them" {
     provide { Recorded(sent) } {
         provide { PermissionsOnSubcommand } { assert definition_problem() == .Some(.SettingsOnSubcommand { name: "event" }) }
     }
+}
+
+test "a user or message command in a group is refused, because Discord only groups slash commands" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent) } {
+        provide { UserCommandInGroup } { assert definition_problem() == .Some(.NotASlashCommand { name: "Inspect" }) }
+    }
+}
+
+test "a number limit is only left out when it's Discord's own" {
+    let widest = describe_option<f64, NumberOption>(.{ description: "Any" }, "n")
+    assert widest.min_value is .None && widest.max_value is .None
+    let narrower = describe_option<f64, NumberOption>(.{ description: "Most", min_value: -9007199254740991.0, max_value: 9007199254740991.0 }, "n")
+    assert narrower.min_value is .Some(_) && narrower.max_value is .Some(_)
 }
 
 test "a bot registers its commands, then answers one over the gateway" {

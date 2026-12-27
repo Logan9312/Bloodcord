@@ -75,6 +75,7 @@ priv fn add_overrides(mut rules: Rules) {
         ("GuildScheduledEventEntityMetadata", "EntityMetadataExternal EntityMetadataStageInstance EntityMetadataVoice EntityMetadataExternalResponse EntityMetadataStageInstanceResponse EntityMetadataVoiceResponse"),
         ("GuildScheduledEventExceptionEdit", "GuildScheduledEventExceptionPatchRequestPartial"),
         ("RecurrenceRuleNWeekday", "ByNWeekday ByNWeekdayResponse"),
+        ("BulkBanResult", "BulkBanUsersResponse"),
         ("GuildEdit", "GuildPatchRequestPartial"),
         ("WelcomeScreenEdit", "WelcomeScreenPatchRequestPartial"),
         ("WelcomeScreen", "GuildWelcomeScreenResponse"),

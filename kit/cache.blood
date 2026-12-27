@@ -316,6 +316,7 @@ priv fn updated_member(member: GuildMember, update: GuildMemberUpdateEvent) -> G
         banner: update.banner.clone(),
         premium_since: update.premium_since,
         communication_disabled_until: update.communication_disabled_until,
+        joined_at: if update.joined_at is .Some(_) { update.joined_at } else { member.joined_at },
         avatar_decoration_data: update.avatar_decoration_data.clone(),
         collectibles: update.collectibles.clone(),
         deaf: if update.deaf is .Some(_) { update.deaf } else { member.deaf },

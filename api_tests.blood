@@ -343,6 +343,8 @@ test "calls that only work for a user send that user's token" {
         let _ = set_guild_application_command_permissions("user token", ApplicationId { value: 1 }, GuildId { value: 2 }, ApplicationCommandId { value: 3 })?
     }
     assert seen.try_recv()?.access_token == "user token"
+    provide { Answers(r#"{"sub":"3"}"#, seen) } { let _ = get_openid_connect_userinfo("user token")? }
+    assert seen.try_recv()?.access_token == "user token"
 }
 
 test "a new forum post comes with its first message" {
@@ -361,6 +363,15 @@ test "a server is read when its scheduled events only have the documented fields
     assert std.json.decode<GuildScheduledEvent>(event)?.guild_scheduled_event_exceptions == []
     let attendee = std.json.decode<ScheduledEventUser>(r#"{"guild_scheduled_event_id":"5","user":{"id":"3","username":"ada","discriminator":"0"}}"#)?
     assert attendee.user is .Some(user) && user.username == "ada" && attendee.user_id is .None
+}
+
+test "a server's active threads are read without has_more" {
+    assert std.json.decode<Threads>(r#"{"threads":[],"members":[]}"#)?.has_more is .None
+}
+
+test "a ban result that is missing isn't read as nobody" {
+    assert std.json.decode<BulkBanResult>(r#"{"banned_users":["1"],"failed_users":[]}"#)?.banned_users == [UserId { value: 1 }]
+    assert (try std.json.decode<BulkBanResult>("{}")) is .Err(_)
 }
 
 test "an integration's app is read without flags" {

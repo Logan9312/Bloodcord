@@ -128,7 +128,7 @@ Run `blood pkg lock` to save the current commit, and `blood pkg update bloodcord
 - Only warnings and errors are logged. To also see reconnects, put `provide { bloodcord.StderrLogFrom(.Info) } { .. }` inside `provide { bloodcord.Host }`, around the rest of the bot.
 - Voice plays `.opus` files. Convert others with `ffmpeg -i song.mp3 -c:a libopus song.opus`.
 - `voice.join` waits forever if the bot can't get into the channel, because Discord doesn't answer. `race` it against a sleep.
-- Bloodcord shards by itself. If you split a bot over several processes, direct messages only reach the one with shard 0.
+- Bloodcord shards by itself. If you split a bot over several processes, direct messages only reach the one with shard 0. Each process only spaces out its own logins, so wait until one's shards are ready before starting the next.
 
 ## Not supported
 

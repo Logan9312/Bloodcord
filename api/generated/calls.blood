@@ -657,9 +657,9 @@ pub fn unban_user_from_guild(guild_id: GuildId, user_id: UserId, body: UnbanUser
     call_empty(Request { method: .Delete, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bulk_ban_users_from_guild(guild_id: GuildId, body: BulkBanUsers = BulkBanUsers {}) -> BulkBanUsers needs { Rest } fails { ApiError } {
+pub fn bulk_ban_users_from_guild(guild_id: GuildId, body: BulkBanUsers) -> BulkBanResult needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/bulk-ban"
-    call<BulkBanUsers>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
+    call<BulkBanResult>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn list_guild_channels(guild_id: GuildId) -> Vec<Channel> needs { Rest } fails { ApiError } {
@@ -1335,9 +1335,9 @@ pub fn get_public_keys() -> OAuth2GetKeys needs { Rest } fails { ApiError } {
     call<OAuth2GetKeys>(Request { method: .Get, path })?
 }
 
-pub fn get_openid_connect_userinfo() -> OAuth2GetOpenIDConnectUserInfo needs { Rest } fails { ApiError } {
+pub fn get_openid_connect_userinfo(access_token: str) -> OAuth2GetOpenIDConnectUserInfo needs { Rest } fails { ApiError } {
     let path = "/oauth2/userinfo"
-    call<OAuth2GetOpenIDConnectUserInfo>(Request { method: .Get, path })?
+    call<OAuth2GetOpenIDConnectUserInfo>(Request { method: .Get, path, access_token: access_token.clone() })?
 }
 
 pub fn update_user_message_external_moderation_metadata(user_id_1: UserId, user_id_2: UserId, message_id: MessageId, body: Map<str, str>) needs { Rest } fails { ApiError } {

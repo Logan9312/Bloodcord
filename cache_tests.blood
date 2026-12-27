@@ -302,6 +302,15 @@ test "members and their number follow joins, changes, leaves and requested lists
     assert listed.member_count == 2
 }
 
+test "a member's join time is filled in once Discord sends it" {
+    let guest = "\"user\":{\"id\":\"8\",\"username\":\"guest\",\"discriminator\":\"0\"},\"roles\":[],\"flags\":0"
+    let events = joined([])
+    events.push(Event.from_dispatch("GUILD_MEMBER_ADD", in_server("{$guest,\"joined_at\":null}")))
+    let update = in_server("{$guest,\"joined_at\":\"2025-01-01T00:00:00Z\"}")
+    let changed = home_of(cache_with(events, "GUILD_MEMBER_UPDATE", update, .{ members: true })).members.get_cloned(UserId { value: 8 }).get()?
+    assert changed.joined_at.map { move at => "$at" } == .Some("2025-01-01T00:00:00Z")
+}
+
 test "a changed member keeps what the event leaves out" {
     let muted = in_server(person(7, "\"2\"", ",\"nick\":\"Ada\",\"mute\":true,\"communication_disabled_until\":\"2099-01-01T00:00:00Z\""))
     let events = joined([])

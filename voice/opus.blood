@@ -23,8 +23,8 @@ priv fn next_page(mut from: std.bytes.Reader) -> Option<OggPage> {
 pub enum BadOpusFile { NotOpus, TooManyChannels, Damaged }
 
 priv fn check_header(packet: [u8]) fails { BadOpusFile } {
-    if packet.len() < 19 || packet[..8] != b"OpusHead" || packet[8] >= 16 { fail .NotOpus }
-    if packet[18] != 0 { fail .TooManyChannels }
+    if packet.len() < 19 || packet[..8] != b"OpusHead" || packet[8] >= 16 || packet[9] == 0 { fail .NotOpus }
+    if packet[18] != 0 || packet[9] > 2 { fail .TooManyChannels }
 }
 
 /// The frames of an Ogg Opus file (`.opus`), ready for `Call.send`.

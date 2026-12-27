@@ -56,6 +56,7 @@ priv fn bucket_replied(mut bucket: Bucket, generation: u64, quota: Quota, now_ms
 priv fn apply_quota(mut bucket: Bucket, quota: Quota, now_ms: u64) {
     let (limit, reported, reset_after_ms) = match quota {
         .Limited { limit, remaining, reset_after_ms } => (limit, remaining, reset_after_ms),
+        .Unlimited if !bucket.learning => return,
         .Unlimited => (UNLIMITED, UNLIMITED, UNLIMITED_RECHECK_MS),
         .Unknown => return,
     }

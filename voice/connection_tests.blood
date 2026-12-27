@@ -427,6 +427,8 @@ test "a stopped sender leaves later audio for the next voice server" {
                 assert on.outgoing.try_send(Frame { opus: [0xf8, 1], samples: 960 }).is_ok()
                 assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Err(_)
                 assert on.outgoing.try_recv() is .Ok(kept) && kept.opus == [0xf8, 1]
+                let _ = try speak(on, session, socket, PacketSender { transport: fake_transport(1), ssrc: 1 })
+                assert on.joined.try_recv() is .Err(_)
             }
         }
     }

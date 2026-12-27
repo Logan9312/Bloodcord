@@ -380,7 +380,7 @@ pub fn Bot.unban_user_from_guild(bot: Bot, guild_id: GuildId, user_id: UserId, b
     provide { CallsFrom(bot) } { unban_user_from_guild(guild_id, user_id, body)? }
 }
 
-pub fn Bot.bulk_ban_users_from_guild(bot: Bot, guild_id: GuildId, body: BulkBanUsers = BulkBanUsers {}) -> BulkBanUsers needs { CallsDiscord } fails { ApiError } {
+pub fn Bot.bulk_ban_users_from_guild(bot: Bot, guild_id: GuildId, body: BulkBanUsers) -> BulkBanResult needs { CallsDiscord } fails { ApiError } {
     provide { CallsFrom(bot) } { bulk_ban_users_from_guild(guild_id, body)? }
 }
 
@@ -804,8 +804,8 @@ pub fn Bot.get_public_keys(bot: Bot) -> OAuth2GetKeys needs { CallsDiscord } fai
     provide { CallsFrom(bot) } { get_public_keys()? }
 }
 
-pub fn Bot.get_openid_connect_userinfo(bot: Bot) -> OAuth2GetOpenIDConnectUserInfo needs { CallsDiscord } fails { ApiError } {
-    provide { CallsFrom(bot) } { get_openid_connect_userinfo()? }
+pub fn Bot.get_openid_connect_userinfo(bot: Bot, access_token: str) -> OAuth2GetOpenIDConnectUserInfo needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_openid_connect_userinfo(access_token)? }
 }
 
 pub fn Bot.update_user_message_external_moderation_metadata(bot: Bot, user_id_1: UserId, user_id_2: UserId, message_id: MessageId, body: Map<str, str>) needs { CallsDiscord } fails { ApiError } {
