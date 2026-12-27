@@ -1,6 +1,6 @@
 namespace generate
 
-pub struct EventField { name: str, kind: str, optional: bool = false, nullable: bool = false, flattened: bool = false }
+pub struct EventField { name: str, kind: str, optional: bool = false, nullable: bool = false, flattened: bool = false, missing_list_matters: bool = false }
 
 pub struct Table { heading: str, rows: Vec<Vec<str>> }
 
@@ -133,7 +133,7 @@ pub fn Events.field(mut events: Events, mut g: Generator, owner: str, row: Vec<s
     let text = without_start(row[1], "?")
     let is_event = owner == std.text.ascii_upper_str(owner)
     let kind = events.field_type(mut g, owner, if is_event { event_struct(owner) } else { owner.clone() }, name, text, row)?
-    EventField { name, kind, optional, nullable }
+    EventField { name, kind, optional, nullable, missing_list_matters: optional && g.rules.has(.EventMissingListMatters, "$owner.$name") }
 }
 
 pub fn Events.field_type(mut events: Events, mut g: Generator, owner: str, struct_name: str, name: str, text: str, row: Vec<str>) -> str fails { Unhandled } {
@@ -221,7 +221,7 @@ priv fn render_event_struct(name: str, fields: Vec<EventField>) -> str {
     for field in fields {
         let start = "pub ${identifier(field.name)}:"
         lines.push(if field.flattened { "    @std.Json(flatten) $start ${field.kind},\n" }
-            else if field.optional && field.kind.starts_with("Vec<") && !field.nullable { "    @std.Json(omit_empty) $start ${field.kind} = [],\n" }
+            else if field.optional && field.kind.starts_with("Vec<") && !field.nullable && !field.missing_list_matters { "    @std.Json(omit_empty) $start ${field.kind} = [],\n" }
             else if field.optional { "    @std.Json(omit_empty) $start Option<${field.kind}> = .None,\n" }
             else if field.nullable { "    $start Option<${field.kind}>,\n" }
             else { "    $start ${field.kind},\n" })

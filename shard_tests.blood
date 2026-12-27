@@ -251,6 +251,17 @@ test "only this process's shards that can't resume need a login" {
     assert login_reset_wait_ms(limit, 3) == .Some(60_000)
 }
 
+test "logging in again needs one login for each shard doing so" {
+    let logins = login_slots(2, [2])
+    assert take_login_slot(mut logins, Shard { index: 1, count: 3 }, 0) is .None
+    assert logins_promised(logins) == 2
+    assert take_login_slot(mut logins, Shard { index: 2, count: 3 }, 0) is .None
+    assert logins_promised(logins) == 2
+    login_unused(mut logins, Shard { index: 1, count: 3 })
+    login_sent(mut logins, Shard { index: 2, count: 3 }, 0)
+    assert logins_promised(logins) == 0
+}
+
 test "logging in again leaves enough logins for shards that haven't started" {
     provide { SimulatedTime } {
         let bot = bot("test-token")

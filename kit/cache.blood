@@ -46,7 +46,7 @@ priv fn events_to_cache(options: CacheOptions) -> Vec<str> {
     events
 }
 
-pub layer Cached(options: CacheOptions): Gateway, Cache needs { Gateway, std.sys.Clock, std.tasks.Tasks } {
+pub layer Cached(options: CacheOptions): Gateway, Cache needs { Gateway, std.sys.Clock, std.tasks.Tasks, std.Log } {
     let known: std.sync.Shared<std.sync.Mutex<Known>> = std.sync.Shared.new_mutex<Known>(Known { guilds: Map.new<GuildId, KnownGuild>() })
 
     fn listen(handled_events: Vec<str>, sink: std.sync.Channel<Event>) fails { GatewayError } {
@@ -61,6 +61,10 @@ pub layer Cached(options: CacheOptions): Gateway, Cache needs { Gateway, std.sys
             }
             loop {
                 let event = try { incoming.recv()? } catch { std.sync.ChannelClosed { .. } => break }
+                let resumed_empty = event is .Resumed && (std.sync.Shared.with_mutex(known) { mut cache => cache.me is .None })
+                if resumed_empty {
+                    std.Log.warn("the cache stays empty because a session was resumed, and Discord only lists servers in a new one")
+                }
                 if changes_cache(event) { std.sync.Shared.with_mutex(known) { mut cache => update_cache(mut cache, event, options) } }
                 let _ = sink.try_send(move event)
             }
@@ -208,7 +212,10 @@ priv fn update_cache(mut cache: Known, event: Event, options: CacheOptions) {
         .GuildStickersUpdate(update) => change(mut cache.guilds, update.guild_id) { mut known => known.guild.stickers = update.stickers.clone() },
         .GuildRoleCreate(update) => change(mut cache.guilds, update.guild_id) { mut known => put_role(mut known.guild.roles, update.role) },
         .GuildRoleUpdate(update) => change_access(mut cache.guilds, update.guild_id, me) { mut known => put_role(mut known.guild.roles, update.role) },
-        .GuildRoleDelete(update) => change_access(mut cache.guilds, update.guild_id, me) { mut known => forget_role(mut known.guild.roles, update.role_id) },
+        .GuildRoleDelete(update) => change_access(mut cache.guilds, update.guild_id, me) { mut known =>
+            forget_role(mut known.guild.roles, update.role_id)
+            take_role_from_members(mut known.members, update.role_id)
+        },
         .ChannelCreate(channel) | .ChannelUpdate(channel) => if channel.guild_id is .Some(guild_id) {
             change_access(mut cache.guilds, guild_id, me) { mut known =>
                 forget_channel(mut known.channels, channel.id)
@@ -365,8 +372,11 @@ priv fn in_guild(channels: Vec<Channel>, guild_id: GuildId) -> Vec<Channel> {
 }
 
 priv fn replace_threads(mut threads: Vec<Channel>, sync: ThreadListSyncEvent) {
-    let covers_every_channel = sync.channel_ids.is_empty()
-    threads.retain { thread => !covers_every_channel && !sync.channel_ids.any { id => thread.parent_id == .Some(id) } }
+    if sync.channel_ids is .Some(parents) {
+        threads.retain { thread => !parents.any { id => thread.parent_id == .Some(id) } }
+    } else {
+        threads.clear()
+    }
     threads.append_cloned(in_guild(sync.threads, sync.guild_id))
     for membership in sync.members { if membership.id is .Some(id) { set_membership(mut threads, id, .Some(membership.clone())) } }
 }
@@ -392,6 +402,15 @@ priv fn change(mut guilds: Map<GuildId, KnownGuild>, id: GuildId, apply: |mut Kn
 }
 
 priv fn forget_role(mut roles: Vec<Role>, id: RoleId) { roles.retain { role => role.id != id } }
+
+priv fn take_role_from_members(mut members: Map<UserId, GuildMember>, id: RoleId) {
+    for user_id in members.keys() {
+        let .Some(member) = members.get_cloned(user_id) else { continue }
+        if !member.roles.contains(id) { continue }
+        member.roles.retain { role => role != id }
+        let _ = members.put(user_id, member)
+    }
+}
 
 priv fn forget_channel(mut channels: Vec<Channel>, id: ChannelId) { channels.retain { channel => channel.id != id } }
 

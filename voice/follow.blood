@@ -56,6 +56,12 @@ priv fn ask_to_be_in(line: Line, channel: Option<u64>) needs { bloodcord.Gateway
     }
 }
 
+priv enum Entry { AlreadyLeft, Entered { current: Option<u64> } }
+
+priv fn enter_guild(mut desk: Desk, line: Line) -> Entry {
+    if line.left.load(.Acquire) { .AlreadyLeft } else { .Entered { current: take_guild(mut desk, line) } }
+}
+
 priv fn take_guild(mut desk: Desk, line: Line) -> Option<u64> {
     let guild = desk.guilds.lookup(line.guild_id) ?? GuildVoice {}
     guild.line = line.id
@@ -145,9 +151,10 @@ priv fn find_me(line: Line) -> bloodcord.UserId needs { bloodcord.Rest } fails {
 priv fn follow_call(line: Line) -> VoiceError needs { CallNeeds } fails { VoiceError } {
     check_shard(line)?
     let me = find_me(line)?
-    if line.left.load(.Acquire) { return .Unreachable { detail: "the call was left" } }
     let trip = Trip { route: Route { stage: .Joining, channel: line.channel_id.value } }
-    start_joining(line, std.sync.Shared.with_mutex(line.desk) { mut desk => take_guild(mut desk, line) }, mut trip)
+    let entry = std.sync.Shared.with_mutex(line.desk) { mut desk => enter_guild(mut desk, line) }
+    let .Entered { current } = entry else { return .Unreachable { detail: "the call was left" } }
+    start_joining(line, current, mut trip)
     let has_server = false
     loop {
         let waited = if has_server { Option<SessionEnd>.None } else { wait_for_server(line, mut trip)? }

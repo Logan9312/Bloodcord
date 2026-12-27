@@ -217,6 +217,7 @@ test "a thread sync replaces the threads of the channels it covers" {
     let one_channel = "{\"guild_id\":\"1\",\"channel_ids\":[\"10\"],\"threads\":[${thread_json(30, 10)}],\"members\":[]}"
     assert threads_after([Event.from_dispatch("THREAD_LIST_SYNC", whole_server)]) == [30]
     assert threads_after([Event.from_dispatch("THREAD_LIST_SYNC", one_channel)]) == [21, 30]
+    assert threads_after([Event.from_dispatch("THREAD_LIST_SYNC", r#"{"guild_id":"1","channel_ids":[],"threads":[],"members":[]}"#)]) == [20, 21]
 }
 
 priv fn allowed_in_thread(type: u64, everyone: Vec<Permission>, more: str = "") -> Option<Flags<Permission>> fails { std.json.Bad } {
@@ -361,6 +362,33 @@ test "threads are forgotten when a role change hides their channel from the bot"
     assert thread_ids(home_of(cache_with(joined([], threads), "GUILD_MEMBER_UPDATE", timed_out))) == [20, 21]
     let hides_general = channel_json(10, "general", ",\"guild_id\":\"1\",\"permission_overwrites\":[${overwrite(9, 1, [], [.ViewChannel])}]")
     assert thread_ids(home_of(cache_with(joined([], threads), "CHANNEL_UPDATE", hides_general))) == [21]
+}
+
+test "deleting a role takes it from its members" {
+    let events = joined([])
+    let through_role = ",\"guild_id\":\"1\",\"permission_overwrites\":[${overwrite(2, 0, [.ViewChannel], [])}]"
+    events.push(Event.from_dispatch("CHANNEL_UPDATE", channel_json(10, "general", through_role)))
+    assert my_permissions_after(events, GENERAL).get()?.has(.ViewChannel)
+    events.push(Event.from_dispatch("GUILD_ROLE_DELETE", r#"{"guild_id":"1","role_id":"2"}"#))
+    assert my_permissions_after(events, GENERAL) == .Some(Flags<Permission> {})
+}
+
+test "a cache that resumes without its servers says so" {
+    let asked = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move asked)
+    for knows_itself in [false, true] {
+        let events: Vec<Event> = if knows_itself { [ready(""), Event.Resumed] } else { [Event.Resumed] }
+        let warnings = std.sync.Channel.new<()>(0)
+        defer std.sync.Channel.release(move warnings)
+        provide { std.sys.Clock.Live, std.tasks.PoolTasks, WarnsOn(warnings) } {
+            provide { Scripted(events, asked) } { provide { bloodcord.Cached(.{}) } {
+                let _ = try run_with([]) { _event => Result<(), ApiError>.Ok(()) }
+            } }
+        }
+        let seen: u64 = 0
+        while warnings.try_recv() is .Ok(_) { seen += 1 }
+        assert seen == if knows_itself { 0 } else { 1 }
+    }
 }
 
 test "regaining one channel keeps threads already synced for another" {

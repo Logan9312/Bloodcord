@@ -40,7 +40,7 @@ priv const LOGIN_GAP_MS: u64 = 5_000
 priv const SLOT_CHECK_MS: u64 = 100
 
 @derive(Copy)
-priv struct LoginSlot { last_ms: Option<u64> = .None, in_use: bool = false }
+priv struct LoginSlot { last_ms: Option<u64> = .None, used_by: Option<u64> = .None }
 
 priv struct LoginSlots { slots: Vec<LoginSlot>, starting: Vec<u64> }
 
@@ -53,9 +53,9 @@ priv fn take_login_slot(mut logins: LoginSlots, shard: Shard, now_ms: u64) -> Op
     let must_wait_for_earlier_bucket = logins.starting.contains(shard.index) && logins.starting.any { index => index / bucket_size < shard.index / bucket_size }
     if must_wait_for_earlier_bucket { return .Some(SLOT_CHECK_MS) }
     let at = shard.index % bucket_size
-    if logins.slots[at].in_use { return .Some(SLOT_CHECK_MS) }
+    if logins.slots[at].used_by is .Some(_) { return .Some(SLOT_CHECK_MS) }
     if logins.slots[at].last_ms is .Some(last) && now_ms < last + LOGIN_GAP_MS { return .Some(last + LOGIN_GAP_MS - now_ms) }
-    logins.slots[at].in_use = true
+    logins.slots[at].used_by = .Some(shard.index)
     .None
 }
 
@@ -65,5 +65,10 @@ priv fn login_sent(mut logins: LoginSlots, shard: Shard, now_ms: u64) {
 }
 
 priv fn login_unused(mut logins: LoginSlots, shard: Shard) {
-    logins.slots[shard.index % logins.slots.len()].in_use = false
+    logins.slots[shard.index % logins.slots.len()].used_by = .None
+}
+
+priv fn logins_promised(logins: LoginSlots) -> u64 {
+    let again = logins.slots.filter { slot => slot.used_by is .Some(index) && !logins.starting.contains(index) }
+    logins.starting.len() + again.len()
 }

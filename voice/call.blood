@@ -84,7 +84,7 @@ priv fn why_ended(line: Line) -> VoiceError {
 }
 
 priv fn hang_up(line: Line) {
-    line.left.store(true, .Release)
+    std.sync.Shared.with_mutex(line.desk) { mut _desk => line.left.store(true, .Release) }
     std.sync.Channel.close(line.outgoing)
 }
 

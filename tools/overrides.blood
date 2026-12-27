@@ -17,6 +17,8 @@ priv fn add_overrides(mut rules: Rules) {
         ("INVALID_SESSION", "handled by the gateway client"),
     ])
 
+    rules.mark_fields(.EventMissingListMatters, [("THREAD_LIST_SYNC", "channel_ids")])
+
     rules.add_groups(.OneType, [
         ("Channel", "GuildChannelResponse PrivateChannelResponse PrivateGroupChannelResponse ThreadResponse CreatedThreadResponse"),
         ("ChannelEdit", "UpdateDMRequestPartial UpdateGroupDMRequestPartial UpdateGuildChannelRequestPartial UpdateThreadRequestPartial"),

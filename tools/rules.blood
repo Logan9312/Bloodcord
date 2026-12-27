@@ -3,7 +3,7 @@ namespace generate
 @derive(Copy, Eq, std.Show)
 pub enum Rule {
     AlwaysHasReply, AlwaysNull, AttachesFiles, BodySchema, CommaSeparated, ComponentStruct, DocType, EditBodyForPut, EnumName,
-    EventDecoder, EventEnum, EventFieldType, EventNotAlwaysSent, EventPayload, EventSameAs, ExtraEventFields, FieldType,
+    EventDecoder, EventEnum, EventFieldType, EventMissingListMatters, EventNotAlwaysSent, EventPayload, EventSameAs, ExtraEventFields, FieldType,
     FlagField, FlagSentAsText, FlagTable, FlagsOf, HandWrittenType, IdField, IdOf, LocaleName, MissingEnumValue, MissingField,
     NotAlwaysSent, OneType, PageOf, ReplyThatIsAnError, RetiredCall, SchemaWithoutContent, SentWhenEmpty, SingleComponentField,
     SkippedCall, SkippedEvent, UndocumentedFlags, UndocumentedNull,

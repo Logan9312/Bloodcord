@@ -303,9 +303,8 @@ priv fn wait_to_login(bot: Bot, login: Login, logins: std.sync.Shared<std.sync.M
         let gateway = wait_for_gateway(bot)?
         let .Some(found) = gateway else { return false }
         let limit = found.session_start_limit
-        let kept_for_starting = std.sync.Shared.with_mutex(logins) { mut state => state.starting.len() }
-        let shards_at_once = std.num.min(std.num.max(limit.max_concurrency, 1).to_u64(), login.range.count)
-        let .Some(wait_ms) = login_reset_wait_ms(limit, kept_for_starting + shards_at_once) else { return true }
+        let promised = std.sync.Shared.with_mutex(logins) { mut state => logins_promised(state) }
+        let .Some(wait_ms) = login_reset_wait_ms(limit, promised) else { return true }
         std.sync.Shared.with_mutex(logins) { mut state => login_unused(mut state, login.shard) }
         std.Log.warn("Discord allows ${limit.remaining} more logins, waiting ${wait_ms / 1_000}s for more")
         if !pause(wait_ms) { return false }
