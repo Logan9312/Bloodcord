@@ -81,6 +81,6 @@ priv fn oauth2_error_from(answer: Answer) -> ApiError {
     try {
         let refusal = std.json.decode<OAuth2Refusal>(answer.body)?
         let message = if refusal.error_description == "" { refusal.error } else { "${refusal.error}: ${refusal.error_description}" }
-        .Refused { status: answer.status, code: 0, message }
+        .Refused { status: answer.status, code: .None, message }
     } catch { std.json.Bad { .. } => api_error_from(answer.status, answer.body) }
 }

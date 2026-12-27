@@ -243,7 +243,7 @@ test "a refused reply reports Discord's error and the bot keeps running" {
                     _ => .Ok(())
                 }
             }
-            assert errors.try_recv() == .Ok(.Refused { status: 404, code: 10062, message: "Unknown interaction" })
+            assert errors.try_recv() == .Ok(.Refused { status: 404, code: .Some(10062), message: "Unknown interaction" })
             assert ended == .Some(.InvalidToken)
         }
     }

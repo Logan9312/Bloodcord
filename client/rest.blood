@@ -15,7 +15,7 @@ pub struct Request {
 
 @derive(Eq)
 pub enum ApiError {
-    Refused { status: u16, code: u64, message: str },
+    Refused { status: u16, code: Option<u64>, message: str },
     Transport { detail: str },
     UnexpectedReply { path: str, problem: str, reply: str },
 }
@@ -23,7 +23,8 @@ pub enum ApiError {
 impl std.Show for ApiError {
     fn show(x: Self, mut s: str) {
         s.push(match x {
-            .Refused { status, code, message } => "Discord refused with status $status, code $code: $message",
+            .Refused { status, code: .Some(code), message } => "Discord refused with status $status, code $code: $message",
+            .Refused { status, code: .None, message } => "Discord refused with status $status: $message",
             .Transport { detail } => "couldn't reach Discord: $detail",
             .UnexpectedReply { problem, .. } => "couldn't read Discord's reply: $problem",
         })
@@ -43,9 +44,9 @@ priv struct ErrorBody {
 
 priv fn api_error_from(status: u16, body: str) -> ApiError {
     let parsed = try { std.json.decode<ErrorBody>(body)? } catch {
-        std.json.Bad { .. } => ErrorBody { code: 0, message: body.clone() },
+        std.json.Bad { .. } => return .Refused { status, code: .None, message: body.clone() },
     }
-    ApiError.Refused { status, code: parsed.code, message: if parsed.errors == "" { parsed.message } else { "${parsed.message} ${parsed.errors}" } }
+    ApiError.Refused { status, code: .Some(parsed.code), message: if parsed.errors == "" { parsed.message } else { "${parsed.message} ${parsed.errors}" } }
 }
 
 priv layer HttpExchange(bot: Bot): Exchange needs { http.Client, std.sys.Random } {

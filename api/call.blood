@@ -64,8 +64,6 @@ priv fn push_query_repeated(mut path: str, name: str, values: Vec<str>) {
     for value in values { push_query(mut path, name, value) }
 }
 
-priv fn json_list(items: Vec<str>) -> str { "[${std.text.join(items, ",")}]" }
-
 priv fn file_part(name: str, file: Upload) -> Part {
     Part { name: name.clone(), filename: file.filename.clone(), content_type: file.content_type.clone(), data: file.data.clone() }
 }
