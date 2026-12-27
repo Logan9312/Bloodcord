@@ -58,9 +58,9 @@ test "stopping one bot leaves the other running" {
         defer first.close()
         let second = bot_without_discord()
         defer second.close()
-        let first_waiting = std.sync.Channel.new<()>(0)
+        let first_waiting = std.sync.Channel.new<str>(0)
         defer std.sync.Channel.release(move first_waiting)
-        let second_waiting = std.sync.Channel.new<()>(0)
+        let second_waiting = std.sync.Channel.new<str>(0)
         defer std.sync.Channel.release(move second_waiting)
         let second_ended = std.sync.Atomic.new(false)
         scope {

@@ -19,6 +19,7 @@ priv shareable service Exchange {
 priv struct RateLimitBody { retry_after: f64, global: bool }
 
 priv const UNEXPLAINED_WAIT_MS: u64 = 5_000
+priv const NO_WAIT_GIVEN: str = "Discord didn't say how long to wait"
 priv const WORTH_LOGGING_MS: u64 = 5_000
 priv const LONGEST_SLEEP_SECONDS: f64 = 3_153_600_000.0
 priv const REPLY_CHECK_MS: u64 = 10
@@ -45,8 +46,8 @@ priv fn quota_from(answer: Answer) -> Quota {
     if answer.status < 500 && answer.status != 429 { .Unlimited } else { .Unknown }
 }
 
-priv fn unexplained_wait_ms() -> u64 needs { std.Log } {
-    std.Log.warn("Discord didn't say how long to wait, so the bot waits ${UNEXPLAINED_WAIT_MS / 1_000}s")
+priv fn unexplained_wait_ms(why: str) -> u64 needs { std.Log } {
+    std.Log.warn("$why, so the bot waits ${UNEXPLAINED_WAIT_MS / 1_000}s")
     UNEXPLAINED_WAIT_MS
 }
 
@@ -57,7 +58,7 @@ priv fn block_from(answer: Answer) -> Block needs { std.Log } {
         let ms = seconds_to_ms(refusal.retry_after)
         if refusal.global { .Everything { ms } } else { .ThisBucket { ms } }
     } catch {
-        std.json.Bad { .. } => .Everything { ms: header_ms(answer.retry_after) ?? unexplained_wait_ms() },
+        std.json.Bad { .. } => .Everything { ms: header_ms(answer.retry_after) ?? unexplained_wait_ms(NO_WAIT_GIVEN) },
     }
 }
 
@@ -67,8 +68,10 @@ priv fn block_ms(block: Block) -> u64 { match block { .ThisBucket { ms } | .Ever
 priv struct IndexingBody { retry_after: f64 }
 
 priv fn indexing_wait_ms(answer: Answer) -> u64 needs { std.Log } {
-    let asked = try { seconds_to_ms(std.json.decode<IndexingBody>(answer.body)?.retry_after) } catch { std.json.Bad { .. } => 0 }
-    if asked == 0 { unexplained_wait_ms() } else { asked }
+    try {
+        let asked = seconds_to_ms(std.json.decode<IndexingBody>(answer.body)?.retry_after)
+        if asked == 0 { unexplained_wait_ms("Discord asked for a short delay without saying how long") } else { asked }
+    } catch { std.json.Bad { .. } => unexplained_wait_ms(NO_WAIT_GIVEN) }
 }
 
 priv fn limited_send(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, request: Request) -> str

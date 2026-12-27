@@ -393,7 +393,7 @@ test "a cache that resumes without its servers says so" {
         ([ready(""), renamed, Event.Resumed], 0),
     ]
     for (events, expected) in cases {
-        let warnings = std.sync.Channel.new<()>(0)
+        let warnings = std.sync.Channel.new<str>(0)
         defer std.sync.Channel.release(move warnings)
         provide { std.sys.Clock.Live, std.tasks.PoolTasks, WarnsOn(warnings) } {
             provide { Scripted(events, asked) } { provide { bloodcord.Cached(.{}) } {

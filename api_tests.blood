@@ -149,7 +149,7 @@ test "flags are read, changed and sent back without losing bits Discord adds lat
 test "times keep their exact instant" {
     let time = std.json.decode<Timestamp>(r#""2026-01-01T02:00:00.123456+02:00""#)?
     assert std.json.encode(time) == r#""2026-01-01T00:00:00.123456Z""#
-    assert time.unix_ms()? == 1_767_225_600_123
+    assert time.unix_ms() == 1_767_225_600_123
     assert "${std.json.decode<Timestamp>(r#""2262-01-01T00:00:00Z""#)?}" == "2262-01-01T00:00:00Z"
 }
 
@@ -158,21 +158,21 @@ test "dates outside the range of Blood's own time stay exact" {
         assert "${std.json.decode<Timestamp>("\"$date\"")?}" == date
     }
     let far = std.json.decode<Timestamp>(r#""9999-12-31T23:59:59.25Z""#)?
-    assert far.unix_ms()? == 253_402_300_799_250 && (try far.time()) is .Err(_)
+    assert far.unix_ms() == 253_402_300_799_250 && (try far.time()) is .Err(_)
     for bad in ["", "9999", "9999-13-01T00:00:00Z", "2300-02-29T00:00:00Z", "2026-02-29T00:00:00Z", "tomorrow", "é999-12-31T23:59:59Z", "999é-12-31T23:59:59Z"] { assert (try std.json.decode<Timestamp>("\"$bad\"")) is .Err(_) }
 }
 
 test "every number of milliseconds is kept, and converts to Blood's own time when it fits" {
     for ms in [std.i64.MIN, -9_223_372_036_854, -1_001, -1_000, -1, 0, 1, 1_767_225_600_123, 9_223_372_036_854, std.i64.MAX] {
         let time = Timestamp.from_unix_ms(ms)
-        assert time.unix_ms()? == ms
+        assert time.unix_ms() == ms
         if (try time.time()) is .Ok(own) { assert own.ns == ms * 1_000_000 && Timestamp.from_time(own) == time && "$time" == std.time.format_rfc3339(own) }
     }
     for ns in [std.i64.MIN, -1, std.i64.MAX] { assert Timestamp.from_time(std.time.Timestamp { ns }).time()?.ns == ns }
     assert "${UnixMillis { value: std.i64.MAX }.time()}" == "292278994-08-17T07:12:55.807Z"
     assert "${UnixMillis { value: std.i64.MIN }.time()}" == "-292275055-05-16T16:47:04.192Z"
     let furthest = UnixSeconds { value: std.i64.MAX }.time()
-    assert "$furthest".ends_with("Z") && (try furthest.unix_ms()) is .Err(_)
+    assert "$furthest".ends_with("Z") && (try furthest.time()) is .Err(_)
 }
 
 test "damaged events are reported and never crash the bot" {

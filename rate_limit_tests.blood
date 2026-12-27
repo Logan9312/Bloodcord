@@ -267,7 +267,7 @@ test "limits that are no longer needed are forgotten" {
 }
 
 test "a refusal that isn't from Discord's API pauses everything" {
-    let warnings = std.sync.Channel.new<()>(0)
+    let warnings = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move warnings)
     provide { WarnsOn(warnings) } {
         assert block_from(Answer { status: 429, body: "<html>", retry_after: .Some("30") }) == .Everything { ms: 30_000 }
@@ -278,7 +278,7 @@ test "a refusal that isn't from Discord's API pauses everything" {
 }
 
 test "a session the bot can't read is forgotten with a warning" {
-    let warnings = std.sync.Channel.new<()>(0)
+    let warnings = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move warnings)
     let bot = bot("token")
     defer bot.close()
@@ -301,6 +301,19 @@ test "a write Discord accepted isn't sent again" {
         let write = Request { method: .Post, path: "/channels/1/messages" }
         let sent = send_together(FakeRules { refuse_first: 1, retry_after: 3.0, refusal_status: 202 }, [write])
         assert sent.served == 0 && sent.failures.len() == 0
+    }
+}
+
+test "a search that isn't ready waits as Discord asks, and the log says why the bot chose a wait" {
+    let warnings = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move warnings)
+    provide { WarnsOn(warnings) } {
+        assert indexing_wait_ms(Answer { status: 202, body: r#"{"retry_after":2}"# }) == 2_000
+        assert warnings.try_recv() is .Err(_)
+        assert indexing_wait_ms(Answer { status: 202, body: r#"{"retry_after":0}"# }) == 5_000
+        assert warnings.try_recv()?.contains("asked for a short delay")
+        assert indexing_wait_ms(Answer { status: 202, body: "{}" }) == 5_000
+        assert warnings.try_recv()?.contains("didn't say how long")
     }
 }
 

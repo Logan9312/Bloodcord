@@ -277,7 +277,7 @@ test "a bot that is waiting to reconnect can still be stopped" {
         let bot = bloodcord.bot("test-token")
         let gateway = GatewayConfig { gateway_url: "ws://127.0.0.1:1/" }
         defer bot.close()
-        let waiting = std.sync.Channel.new<()>(0)
+        let waiting = std.sync.Channel.new<str>(0)
         defer std.sync.Channel.release(move waiting)
         provide { WarnsOn(waiting) } { provide { bloodcord.Live(bot, gateway) } {
             let started = std.sys.Clock.now()
