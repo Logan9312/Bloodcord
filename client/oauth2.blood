@@ -2,7 +2,7 @@ namespace bloodcord
 
 pub struct OAuth2Client {
     pub id: ApplicationId,
-    pub secret: str,
+    pub secret: str = "",
     pub api_url: str = API_URL,
 }
 
@@ -13,13 +13,16 @@ pub struct AccessToken {
     pub expires_in: i64,
     pub refresh_token: str,
     pub scope: str,
+    @std.Json(omit_empty) pub webhook: Option<Webhook> = .None,
 }
 
 @derive(std.Json)
 priv struct OAuth2Refusal { error: str, error_description: str = "" }
 
-pub fn OAuth2Client.exchange_code(client: OAuth2Client, code: str, redirect_uri: str) -> AccessToken needs { CallsDiscord } fails { ApiError } {
-    client.request_token([("grant_type", "authorization_code"), ("code", code.clone()), ("redirect_uri", redirect_uri.clone())])?
+pub fn OAuth2Client.exchange_code(client: OAuth2Client, code: str, redirect_uri: str, code_verifier: str = "") -> AccessToken needs { CallsDiscord } fails { ApiError } {
+    let fields: Vec<(str, str)> = [("grant_type", "authorization_code"), ("code", code.clone()), ("redirect_uri", redirect_uri.clone())]
+    if code_verifier != "" { fields.push(("code_verifier", code_verifier.clone())) }
+    client.request_token(fields)?
 }
 
 pub fn OAuth2Client.refresh(client: OAuth2Client, refresh_token: str) -> AccessToken needs { CallsDiscord } fails { ApiError } {
@@ -50,18 +53,21 @@ priv fn OAuth2Client.post_form(client: OAuth2Client, path: str, fields: Vec<(str
 }
 
 priv fn OAuth2Client.send_form(client: OAuth2Client, path: str, fields: Vec<(str, str)>) -> Answer needs { CallsDiscord } fails { ApiError } {
+    let is_public = client.secret == ""
+    let sent = fields.clone()
+    if is_public { sent.push(("client_id", "${client.id}")) }
     let form = ""
-    for (name, value) in fields {
+    for (name, value) in sent {
         if form != "" { form.push("&") }
         std.url.push_query(mut form, name, value)
     }
     let credentials = std.enc.base64_str("${client.id}:${client.secret}", .Standard)
     try {
-        answer_to(http.ClientRequest.new(.Post, "${client.api_url}$path")
-            .with_header("Authorization", "Basic $credentials")?
+        let request = http.ClientRequest.new(.Post, "${client.api_url}$path")
             .with_header("User-Agent", USER_AGENT)?
             .with_header("Content-Type", "application/x-www-form-urlencoded")?
-            .with_bytes_body(std.text.into_bytes(move form).into_vec()))?
+            .with_bytes_body(std.text.into_bytes(move form).into_vec())
+        answer_to(if is_public { request } else { request.with_header("Authorization", "Basic $credentials")? })?
     } catch {
         http.InvalidHeader.EmptyName
             | http.InvalidHeader.EmptyBearerToken

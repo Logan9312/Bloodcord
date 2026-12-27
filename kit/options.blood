@@ -1,7 +1,10 @@
 namespace bloodcord
 
+pub struct OptionAttrs { pub name: str = "" }
+
 @deriver(
     bloodcord.derive_options,
+    attrs: bloodcord.OptionAttrs,
     outputs: ["default", "struct {T}.Details", "fn {T}.options"],
     uses: [bloodcord.OptionType, bloodcord.OptionInfo, bloodcord.TextOption, bloodcord.IntegerOption, bloodcord.NumberOption, bloodcord.ChannelOption, bloodcord.AttachmentOption, bloodcord.ChoiceOption, bloodcord.Channel, bloodcord.Attachment, bloodcord.User, bloodcord.Role, bloodcord.Mentionable, bloodcord.OptionList, bloodcord.option_list, bloodcord.describe_option, std.Option],
 )
@@ -53,12 +56,20 @@ priv fn is_one_of(s: std.meta.Schema, def: std.meta.Def, names: Vec<str>) -> boo
     false
 }
 
+priv fn option_name(field: std.meta.Field) -> str fails { std.meta.Refused } {
+    if std.meta.attr(field.attrs, "name")? is .Some(.Str { value }) { value.clone() } else { field.name.clone() }
+}
+
 priv fn check_option_order(s: std.meta.Schema, fields: Vec<std.meta.Field>) fails { std.meta.Refused } {
     if fields.len() > 25 { fail std.meta.Refused { field: "", reason: "Discord allows at most 25 options" } }
     let seen_optional = false
+    let names: Vec<str> = []
     for field in fields {
-        if field.name.len() > 32 || field.name != field.name.lower() {
-            fail std.meta.Refused { field: field.name.clone(), reason: "Discord wants option names in lowercase, up to 32 characters" }
+        let name = option_name(field)?
+        if names.contains(name) { fail std.meta.Refused { field: field.name.clone(), reason: "two options are named $name" } }
+        names.push(name.clone())
+        if name == "" || std.text.char_count(name) > 32 || name != name.lower() {
+            fail std.meta.Refused { field: field.name.clone(), reason: "Discord wants option names in lowercase, with 1 to 32 characters" }
         }
         if is_optional(s, field.ty)? { seen_optional = true } else if seen_optional {
             fail std.meta.Refused { field: field.name.clone(), reason: "Discord wants required options before optional ones" }
@@ -70,6 +81,9 @@ priv fn options_plan(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
     let info = std.meta.def_info(s, s.target)
     let std.meta.DefShape.Struct { linear: false, fields } = info.shape else {
         fail std.meta.Refused { field: "", reason: "bloodcord.Options expects a struct with one field per option" }
+    }
+    if !std.meta.def_attrs(s, s.target).is_empty() {
+        fail std.meta.Refused { field: "", reason: "bloodcord.Options takes a name on a field, not on the struct" }
     }
     check_option_order(s, fields)?
     let option_type = std.meta.declared_use(s, "bloodcord.OptionType")?
@@ -86,14 +100,15 @@ priv fn options_plan(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
     let values: Vec<std.meta.FieldInit> = []
     for field in fields {
         let name = field.name.clone()
+        let shown = option_name(field)?
         let ty = field.ty
         let info_ty = details_for(s, mut b, ty)?
         details.push(std.meta.StructField { name: name.clone(), ty: info_ty })
         let argument = std.meta.param(mut b, 0)
         let given = std.meta.field_expr(mut b, argument, name)
-        described.push(quote { $describe::<$ty, $info_ty>($given, $name) })
+        described.push(quote { $describe::<$ty, $info_ty>($given, $shown) })
         let data = std.meta.param(mut b, 0)
-        values.push(std.meta.FieldInit { name: name.clone(), value: quote { $option_type.read::<$ty>($data, $name)? } })
+        values.push(std.meta.FieldInit { name: name.clone(), value: quote { $option_type.read::<$ty>($data, $shown)? } })
     }
     std.meta.items(b, [
         std.meta.Item.Struct { name: "${info.name}.Details", fields: details },

@@ -254,3 +254,18 @@ test "a null in a field Discord must send rejects the whole event" {
     let event = Event.from_dispatch("TYPING_START", r#"{"channel_id":null,"user_id":"3","timestamp":1}"#)
     assert event is .Malformed { .. }
 }
+
+test "an interaction response can return the message it made" {
+    let seen = std.sync.Channel.new<Request>(0)
+    defer std.sync.Channel.release(move seen)
+    let answer = r#"{"interaction":{"id":"1","type":2,"response_message_id":"5","response_message_loading":false,"response_message_ephemeral":true},"resource":{"type":4}}"#
+    provide { Answers(answer, seen) } {
+        let made = create_interaction_response_with_callback(.{ value: 1 }, "token", .ChannelMessageWithSource(MessageCreate { content: "hi" }))?
+        let request = seen.try_recv()?
+        assert request.path == "/interactions/1/token/callback?with_response=true"
+        assert request.body == .Some(r#"{"type":4,"data":{"content":"hi"}}"#)
+        assert made.interaction.response_message_id == .Some(MessageId { value: 5 })
+        assert made.interaction.response_message_ephemeral == .Some(true)
+        assert made.resource == .Some(InteractionCallbackResource { type: .ChannelMessageWithSource })
+    }
+}

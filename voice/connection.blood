@@ -26,7 +26,7 @@ priv struct Opened { socket: std.os.Fd, transport: TransportKey, ssrc: u32 }
 
 priv struct Session { media: std.sync.Shared<std.sync.Mutex<Media>>, ended: std.sync.Channel<SessionEnd> }
 
-priv bundle SocketNeeds = { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log }
+priv bundle SocketNeeds = { bloodcord.Gateway, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log }
 
 priv fn socket_error(err: http.WsConnError) -> SocketEnd { .Dropped { why: "$err" } }
 
@@ -154,9 +154,9 @@ priv fn handle_message(mut conn: http.WsConn, session: Session, message: VoiceMe
     send_replies(mut conn, replies)?
 }
 
-priv fn check_news(line: Line, session: Session, mut trip: Trip) fails { SocketEnd } {
+priv fn check_news(line: Line, session: Session, mut trip: Trip) needs { bloodcord.Gateway } fails { SocketEnd } {
     match next_news(line) {
-        .Nothing => (),
+        .Nothing => send_changed_options(line, trip.route),
         .Left => fail .Finished(.Left),
         .Replaced => fail .Finished(.Replaced),
         .Route(news) => match route_news(mut trip.route, news) {
