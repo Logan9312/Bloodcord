@@ -3,7 +3,7 @@ namespace voice
 pub fn say_who_is_talking(event: bloodcord.MessageCreateEvent) needs { bloodcord.Rest, bloodcord.Cache } fails { bloodcord.ApiError } {
     let .Some(guild_id) = event.guild_id else { return }
     let .Some(me) = bloodcord.Cache.me() else { return }
-    let is_for_me = event.message.mentions.any { mentioned => mentioned.id == me.id }
+    let is_for_me = event.message.mentions.any { mentioned => mentioned.user.id == me.id }
     if !is_for_me { return }
     let .Some(permissions) = bloodcord.Cache.my_permissions(guild_id, event.message.channel_id) else { return }
     if !permissions.has(.SendMessages) { return }

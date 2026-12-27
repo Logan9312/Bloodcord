@@ -74,7 +74,7 @@ priv fn route_joined(mut bucket: Bucket, quota: Quota, now_ms: u64) {
 }
 
 @derive(Eq, std.Show)
-priv struct Route { template: str, resource: str, has_limits: bool }
+priv struct Route { template: str, resource: str, has_limits: bool, is_for_interaction: bool = false }
 
 @derive(Copy, Eq, std.Hash, std.Show)
 priv enum Block { Nothing, ThisBucket { ms: u64 }, Everything { ms: u64 } }
@@ -102,6 +102,7 @@ priv fn bucket_key(limits: RateLimits, route: Route) -> str {
 }
 
 priv fn has_global_limit(limits: RateLimits, route: Route) -> bool {
+    if route.is_for_interaction { return false }
     let .Some(id) = limits.application_id else { return true }
     !route.resource.starts_with("webhooks/$id/")
 }

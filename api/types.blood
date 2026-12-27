@@ -155,3 +155,9 @@ pub struct ReadyApplication {
     pub flags: Flags<ApplicationFlag>,
     @std.Json(omit_empty) pub flags_new: Option<Flags<ApplicationFlag>> = .None,
 }
+
+@derive(std.Json, Eq, std.Show)
+pub struct MentionedUser {
+    @std.Json(flatten) pub user: User,
+    @std.Json(omit_empty) pub member: Option<GuildMember> = .None,
+}

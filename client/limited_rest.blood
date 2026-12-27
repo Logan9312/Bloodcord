@@ -73,7 +73,7 @@ priv fn indexing_wait_ms(answer: Answer) -> u64 needs { std.Log } {
 
 priv fn limited_send(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, request: Request) -> str
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { ApiError } {
-    let route = route_of(request.method, request.path)
+    let route = Route { is_for_interaction: request.is_for_interaction, ..route_of(request.method, request.path) }
     loop {
         let ticket: Option<Ticket> = if route.has_limits { .Some(wait_for_turn(shared, route)?) } else { .None }
         let answer = try { Exchange.exchange(request)? } catch {

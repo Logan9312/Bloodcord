@@ -171,6 +171,7 @@ priv fn add_overrides(mut rules: Rules) {
         ("RoleTags.premium_subscriber", "NullFlag"),
         ("RoleTags.available_for_purchase", "NullFlag"),
         ("RoleTags.guild_connections", "NullFlag"),
+        ("Message.mentions", "Vec<MentionedUser>"),
         ("ThreadMember.presence", "PresenceUpdateEvent"),
         ("GetEntitlementsQuery.sku_ids", "Vec<SkuId>"),
         ("GetCurrentUserApplicationEntitlementsQuery.sku_ids", "Vec<SkuId>"),

@@ -11,6 +11,7 @@ pub struct Request {
     pub parts: Vec<Part> = [],
     pub access_token: str = "",
     pub reason: str = "",
+    pub is_for_interaction: bool = false,
 }
 
 @derive(Eq)

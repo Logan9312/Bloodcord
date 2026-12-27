@@ -188,3 +188,37 @@ test "a server's widget image has an address for each style" {
     assert guild_widget_image_url(guild_id) == "https://discord.com/api/v10/guilds/5/widget.png?style=shield"
     assert guild_widget_image_url(guild_id, .Banner2) == "https://discord.com/api/v10/guilds/5/widget.png?style=banner2"
 }
+
+priv layer OnlyForInteractions(sent: std.sync.Channel<bool>): Rest {
+    fn send(request: Request) -> str fails { ApiError } {
+        let _ = sent.try_send(request.is_for_interaction)
+        hello_message()
+    }
+}
+
+test "everything sent to follow up on an interaction is marked as such" {
+    let interaction = Interaction.from_json_str(r#"{"id":"1","application_id":"2","type":3,"token":"t","data":{"custom_id":"yes","component_type":2}}"#)?
+    let sent = std.sync.Channel.new<bool>(0)
+    defer std.sync.Channel.release(move sent)
+    let id = MessageId { value: 5 }
+    provide { OnlyForInteractions(sent) } {
+        let _ = interaction.get_reply()?
+        let _ = interaction.edit_reply(MessageEdit {})?
+        interaction.delete_reply()?
+        let _ = interaction.create_followup(WebhookMessageCreate {})?
+        let _ = interaction.get_followup(id)?
+        let _ = interaction.edit_followup(id, MessageEdit {})?
+        interaction.delete_followup(id)?
+    }
+    for _ in 0..7 { assert sent.try_recv()? }
+}
+
+test "a mentioned member's nickname and roles are kept" {
+    let member = r#","member":{"nick":"Countess","roles":["2"],"joined_at":"2026-01-01T00:00:00Z","deaf":false,"mute":false,"flags":0}}"#
+    let mention = "${ADA.strip_suffix("}") ?? ""}$member"
+    let event = Event.from_dispatch("MESSAGE_CREATE", hello_message().replace("\"mentions\":[]", "\"mentions\":[$mention,$ADA]"))
+    let .MessageCreate(created) = event else { assert false; return }
+    let nicknames: Vec<Option<str>> = [if person.member is .Some(found) { found.nick.clone() } else { .None } for person in created.message.mentions]
+    assert nicknames == [.Some("Countess"), .None]
+    assert created.message.mentions[0].user.username == "ada"
+}

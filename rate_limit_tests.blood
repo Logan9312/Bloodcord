@@ -242,6 +242,9 @@ test "a global refusal doesn't hold up other follow-ups, but a refused one waits
     assert message == .WaitUntil { ms: 3_010 }
     let follow_up = take_turn(mut limits, route_of(.Post, "/webhooks/2000/other"), 20)
     assert follow_up is .Go(_)
+    let of_unknown_bot = Route { is_for_interaction: true, ..route_of(.Post, "/webhooks/3000/token") }
+    let turn = take_turn(mut limits, of_unknown_bot, 20)
+    assert turn is .Go(_)
 }
 
 test "the bot learns its application ID when a session starts" {

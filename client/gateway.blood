@@ -307,12 +307,12 @@ priv fn wait_for_login_slot(login: Login, logins: std.sync.Shared<std.sync.Mutex
 priv fn wait_to_login(bot: Bot, login: Login, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>) -> bool
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { GatewayError } {
     while wait_for_login_slot(login, logins) {
-        let is_starting = std.sync.Shared.with_mutex(logins) { mut state => state.starting.contains(login.shard.index) }
+        let (is_starting, sent_before_asking) = std.sync.Shared.with_mutex(logins) { mut state => (state.starting.contains(login.shard.index), state.sent) }
         if is_starting { return true }
         let gateway = wait_for_gateway(bot)?
         let .Some(found) = gateway else { return false }
         let limit = found.session_start_limit
-        let promised = std.sync.Shared.with_mutex(logins) { mut state => logins_promised(state) }
+        let promised = std.sync.Shared.with_mutex(logins) { mut state => logins_promised(state, sent_before_asking) }
         let .Some(wait_ms) = login_reset_wait_ms(limit, promised) else { return true }
         std.sync.Shared.with_mutex(logins) { mut state => login_unused(mut state, login.shard) }
         std.Log.warn("Discord allows ${limit.remaining} more logins, waiting ${wait_ms / 1_000}s for more")

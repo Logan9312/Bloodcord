@@ -1811,7 +1811,7 @@ pub struct MenuActionItem {
 pub struct Message {
     pub type: MessageType,
     pub content: str,
-    pub mentions: Vec<User>,
+    pub mentions: Vec<MentionedUser>,
     pub mention_roles: Vec<RoleId>,
     pub attachments: Vec<Attachment>,
     pub embeds: Vec<Embed>,

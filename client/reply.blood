@@ -1,5 +1,9 @@
 namespace bloodcord
 
+priv layer ForInteraction: Rest needs { Rest } {
+    fn send(request: Request) -> str fails { ApiError } { Rest.send(Request { is_for_interaction: true, ..request.clone() })? }
+}
+
 pub fn Interaction.respond(x: Interaction, message: MessageCreate, files: Vec<Upload> = []) needs { Rest } fails { ApiError } {
     create_interaction_response(x.id, x.token, .ChannelMessageWithSource(message.clone()), files)?
 }
@@ -18,25 +22,25 @@ pub fn Interaction.defer_reply(x: Interaction, flags: Vec<MessageFlag> = []) nee
 }
 
 pub fn Interaction.edit_reply(x: Interaction, edit: MessageEdit, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
-    update_original_webhook_message(x.webhook_id(), x.token, edit, UpdateOriginalWebhookMessageQuery {}, files)?
+    provide { ForInteraction } { update_original_webhook_message(x.webhook_id(), x.token, edit, UpdateOriginalWebhookMessageQuery {}, files)? }
 }
 
-pub fn Interaction.get_reply(x: Interaction) -> Message needs { Rest } fails { ApiError } { get_original_webhook_message(x.webhook_id(), x.token)? }
+pub fn Interaction.get_reply(x: Interaction) -> Message needs { Rest } fails { ApiError } { provide { ForInteraction } { get_original_webhook_message(x.webhook_id(), x.token)? } }
 
-pub fn Interaction.delete_reply(x: Interaction) needs { Rest } fails { ApiError } { delete_original_webhook_message(x.webhook_id(), x.token)? }
+pub fn Interaction.delete_reply(x: Interaction) needs { Rest } fails { ApiError } { provide { ForInteraction } { delete_original_webhook_message(x.webhook_id(), x.token)? } }
 
 pub fn Interaction.create_followup(x: Interaction, message: WebhookMessageCreate, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
     let path = "/webhooks/${x.webhook_id()}/${url_part(x.token)}?wait=true"
-    call<Message>(Request { method: .Post, path, body: .Some(std.json.encode(message)), parts: attached_files(files) })?
+    provide { ForInteraction } { call<Message>(Request { method: .Post, path, body: .Some(std.json.encode(message)), parts: attached_files(files) })? }
 }
 
-pub fn Interaction.get_followup(x: Interaction, id: MessageId) -> Message needs { Rest } fails { ApiError } { get_webhook_message(x.webhook_id(), x.token, id)? }
+pub fn Interaction.get_followup(x: Interaction, id: MessageId) -> Message needs { Rest } fails { ApiError } { provide { ForInteraction } { get_webhook_message(x.webhook_id(), x.token, id)? } }
 
 pub fn Interaction.edit_followup(x: Interaction, id: MessageId, edit: MessageEdit, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
-    update_webhook_message(x.webhook_id(), x.token, id, edit, UpdateWebhookMessageQuery {}, files)?
+    provide { ForInteraction } { update_webhook_message(x.webhook_id(), x.token, id, edit, UpdateWebhookMessageQuery {}, files)? }
 }
 
-pub fn Interaction.delete_followup(x: Interaction, id: MessageId) needs { Rest } fails { ApiError } { delete_webhook_message(x.webhook_id(), x.token, id)? }
+pub fn Interaction.delete_followup(x: Interaction, id: MessageId) needs { Rest } fails { ApiError } { provide { ForInteraction } { delete_webhook_message(x.webhook_id(), x.token, id)? } }
 
 priv fn Interaction.webhook_id(x: Interaction) -> WebhookId { WebhookId { value: x.application_id.value } }
 

@@ -376,8 +376,17 @@ test "deleting a role takes it from its members" {
 test "a cache that resumes without its servers says so" {
     let asked = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move asked)
-    for knows_itself in [false, true] {
-        let events: Vec<Event> = if knows_itself { [ready(""), Event.Resumed] } else { [Event.Resumed] }
+    let renamed = Event.from_dispatch("GUILD_UPDATE", "{${guild_json("Renamed", [])}}")
+    let myself = Event.from_dispatch("USER_UPDATE", r#"{"id":"9","username":"bot","discriminator":"0"}"#)
+    let other_shard = Event.from_dispatch("READY", r#"{"v":10,"user":{"id":"9","username":"bot","discriminator":"0"},"guilds":[],"session_id":"s","resume_gateway_url":"","shard":[1,2],"application":{"id":"9","flags":0}}"#)
+    let cases: Vec<(Vec<Event>, u64)> = [
+        ([Event.Resumed], 1),
+        ([myself, Event.Resumed], 1),
+        ([other_shard.clone(), renamed.clone(), renamed.clone(), Event.Resumed], 1),
+        ([other_shard, Event.Resumed], 0),
+        ([ready(""), renamed, Event.Resumed], 0),
+    ]
+    for (events, expected) in cases {
         let warnings = std.sync.Channel.new<()>(0)
         defer std.sync.Channel.release(move warnings)
         provide { std.sys.Clock.Live, std.tasks.PoolTasks, WarnsOn(warnings) } {
@@ -387,7 +396,7 @@ test "a cache that resumes without its servers says so" {
         }
         let seen: u64 = 0
         while warnings.try_recv() is .Ok(_) { seen += 1 }
-        assert seen == if knows_itself { 0 } else { 1 }
+        assert seen == expected
     }
 }
 
