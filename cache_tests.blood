@@ -32,7 +32,7 @@ priv fn known_after(events: Vec<Event>) -> Map<GuildId, KnownGuild> {
 
 priv fn cache_after(events: Vec<Event>, options: CacheOptions = CacheOptions {}) -> Known {
     let cache = Known { guilds: Map.new<GuildId, KnownGuild>() }
-    for event in events { if changes_cache(event) { update_cache(mut cache, event, options) } }
+    for event in events { update_cache(mut cache, event, options) }
     cache
 }
 

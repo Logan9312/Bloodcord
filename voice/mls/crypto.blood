@@ -30,7 +30,9 @@ priv fn mac(key: [u8], message: [u8]) -> Vec<u8> {
 priv fn extract(salt: [u8], secret: [u8]) -> Vec<u8> { std.crypto.hkdf_sha256_extract(salt, secret).to_vec() }
 
 priv fn expand(secret: [u8], info: [u8], length: u64) -> Vec<u8> requires length <= 255 * 32 {
-    try { std.crypto.hkdf_sha256_expand(secret, info, length)? } catch { std.crypto.HkdfError.OutputTooLong => [] }
+    let expanded = try std.crypto.hkdf_sha256_expand(secret, info, length)
+    let .Ok(out) = expanded else { assert false; return [] }
+    out
 }
 
 priv fn mls_label(label: str, content: [u8]) -> Vec<u8> {

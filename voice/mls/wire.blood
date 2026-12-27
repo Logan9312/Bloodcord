@@ -8,25 +8,13 @@ priv const CIPHER_SUITE: u16 = 2
 
 priv fn cut_short() -> MlsError { MlsError { why: "the message is cut short" } }
 
-priv fn read_u8(mut from: std.bytes.Reader) -> u8 fails { MlsError } {
-    let .Some(x) = from.u8() else { fail cut_short() }
-    x
-}
+priv fn read_u8(mut from: std.bytes.Reader) -> u8 fails { MlsError } { from.u8() ?? fail cut_short() }
 
-priv fn read_u16(mut from: std.bytes.Reader) -> u16 fails { MlsError } {
-    let .Some(x) = from.u16_be() else { fail cut_short() }
-    x
-}
+priv fn read_u16(mut from: std.bytes.Reader) -> u16 fails { MlsError } { from.u16_be() ?? fail cut_short() }
 
-priv fn read_u32(mut from: std.bytes.Reader) -> u32 fails { MlsError } {
-    let .Some(x) = from.u32_be() else { fail cut_short() }
-    x
-}
+priv fn read_u32(mut from: std.bytes.Reader) -> u32 fails { MlsError } { from.u32_be() ?? fail cut_short() }
 
-priv fn read_u64(mut from: std.bytes.Reader) -> u64 fails { MlsError } {
-    let .Some(x) = from.u64_be() else { fail cut_short() }
-    x
-}
+priv fn read_u64(mut from: std.bytes.Reader) -> u64 fails { MlsError } { from.u64_be() ?? fail cut_short() }
 
 priv fn read_length(mut from: std.bytes.Reader) -> u64 fails { MlsError } {
     let first = read_u8(mut from)?.to_u64()
