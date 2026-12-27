@@ -73,6 +73,8 @@ pub layer Cached(options: CacheOptions): Gateway, Cache needs { Gateway, std.sys
 
     fn send_command(command: GatewayCommand) { Gateway.send_command(command) }
 
+    fn runs_elsewhere(guild_id: GuildId) -> bool { Gateway.runs_elsewhere(guild_id) }
+
     fn me() -> Option<User> { std.sync.Shared.with_mutex(known) { mut cache => cache.me.clone() } }
 
     fn guild(id: GuildId) -> Option<Guild> {

@@ -6,7 +6,7 @@ pub struct Command<C> {
     pub description: str,
     pub description_localizations: Vec<(Locale, str)> = [],
     pub options: OptionList<C>,
-    pub default_member_permissions: Vec<Permission> = [],
+    pub default_member_permissions: Option<Vec<Permission>> = .None,
     pub contexts: Vec<InteractionContextType> = [],
     pub integration_types: Vec<InstallType> = [],
     pub nsfw: bool = false,
@@ -17,7 +17,7 @@ pub struct Group {
     pub name_localizations: Vec<(Locale, str)> = [],
     pub description: str,
     pub description_localizations: Vec<(Locale, str)> = [],
-    pub default_member_permissions: Vec<Permission> = [],
+    pub default_member_permissions: Option<Vec<Permission>> = .None,
     pub contexts: Vec<InteractionContextType> = [],
     pub integration_types: Vec<InstallType> = [],
     pub nsfw: bool = false,
@@ -45,8 +45,8 @@ priv fn localizations(pairs: Vec<(Locale, str)>) -> Map<str, str> {
     found
 }
 
-priv fn needed_permissions(permissions: Vec<Permission>) -> Option<Flags<Permission>> {
-    if permissions.len() == 0 { .None } else { .Some(Flags.of(permissions)) }
+priv fn needed_permissions(permissions: Option<Vec<Permission>>) -> Option<Flags<Permission>> {
+    if permissions is .Some(needed) { .Some(Flags.of(needed)) } else { .None }
 }
 
 pub fn Command.definition<C>(x: Command<C>) -> ApplicationCommandCreate {

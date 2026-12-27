@@ -38,6 +38,11 @@ pub fn Bot.send_command(bot: Bot, command: GatewayCommand) {
     std.sync.Shared.with_mutex(bot.commands) { mut queue => queue_command(mut queue, command) }
 }
 
+priv fn is_elsewhere(bot: Bot, guild_id: GuildId) -> bool {
+    let range = std.sync.Shared.with_mutex(bot.commands) { mut queue => queue.range }
+    range is .Some(known) && !runs_here(guild_id, known)
+}
+
 priv fn send_as(bot: Bot, request: Request) -> str needs { CallsDiscord } fails { ApiError } {
     provide { HttpExchange(bot) } { limited_send(bot.limits, request)? }
 }

@@ -93,6 +93,22 @@ test "a component without a handler is reported" {
     assert problem == .Some(.UnknownComponent { custom_id: "bandage" })
 }
 
+priv layer OwnInteractions(seen: std.sync.Channel<()>): Handler {
+    fn events(mut on: Events) fails { ApiError } {
+        on.interaction_create { _ => let _ = seen.try_send(()) }
+    }
+}
+
+test "a bot that handles interactions itself isn't told they're unknown" {
+    let seen = std.sync.Channel.new<()>(0)
+    defer std.sync.Channel.release(move seen)
+    provide { OwnInteractions(seen) } {
+        handle(received(3, r#"{"custom_id":"bandage","component_type":2}"#))?
+        handle(received(2, r#"{"id":"9","type":1,"name":"gone"}"#))?
+    }
+    assert seen.try_recv() is .Ok(_) && seen.try_recv() is .Ok(_) && seen.try_recv() is .Err(_)
+}
+
 test "handling an event asks Discord for that event and nothing else" {
     let sent = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move sent)

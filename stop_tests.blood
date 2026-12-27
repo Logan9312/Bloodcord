@@ -6,11 +6,13 @@ priv layer SteadyGateway: Gateway needs { std.tasks.Tasks } {
         scope { std.tasks.scope_token().wait() }
     }
     fn send_command(_command: GatewayCommand) { () }
+    fn runs_elsewhere(_guild_id: GuildId) -> bool { false }
 }
 
 priv layer RefusedGateway: Gateway {
     fn listen(_handled_events: Vec<str>, _sink: std.sync.Channel<Event>) fails { GatewayError } { fail .InvalidToken }
     fn send_command(_command: GatewayCommand) { () }
+    fn runs_elsewhere(_guild_id: GuildId) -> bool { false }
 }
 
 priv layer SlowBot(steps: std.sync.Channel<str>): Handler needs { std.tasks.Tasks } {

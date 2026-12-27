@@ -75,12 +75,12 @@ priv fn keep_packet(incoming: std.sync.Channel<VoicePacket>, move packet: VoiceP
 }
 
 priv fn hear(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket: std.os.Fd, transport: TransportKey)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } {
-    let poller = try { watch_socket(socket)? } catch { err => { std.Log.warn("can't receive voice: $err"); return } }
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } fails { std.sys.IoError } {
+    let poller = watch_socket(socket)?
     defer { let _ = try std.sys.Poll.close(mut poller) }
     let has_warned = false
     while !std.tasks.scope_cancelled() {
-        let packets = try { wait_for_packets(socket, mut poller, CANCEL_CHECK_MS)? } catch { err => { std.Log.warn("stopped receiving voice: $err"); return } }
+        let packets = wait_for_packets(socket, mut poller, CANCEL_CHECK_MS)?
         for packet in packets {
             let now = now_ms()
             let heard = std.sync.Shared.with_mutex(media) { mut media => hear_packet(mut media, transport, packet, now) }

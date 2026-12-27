@@ -392,6 +392,7 @@ priv layer Scripted(events: Vec<Event>, asked: std.sync.Channel<str>): Gateway {
         fail .InvalidToken
     }
     fn send_command(_command: GatewayCommand) { () }
+    fn runs_elsewhere(_guild_id: GuildId) -> bool { false }
 }
 
 test "a handler already finds what its event created, and errors still end the bot" {

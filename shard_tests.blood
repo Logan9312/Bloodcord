@@ -197,6 +197,14 @@ test "commands for servers in another process are dropped instead of waiting for
     assert queue.waiting.len() == 0
 }
 
+test "a bot knows which servers another process handles once it knows its shards" {
+    let bot = bot("test-token")
+    defer bot.close()
+    assert !is_elsewhere(bot, guild(FIRST_ON[0]))
+    std.sync.Shared.with_mutex(bot.commands) { mut queue => queue.range = .Some(ShardRange { first: 0, count: 1, total: 2 }) }
+    assert is_elsewhere(bot, guild(FIRST_ON[0])) && !is_elsewhere(bot, guild(FIRST_ON[1]))
+}
+
 priv fn answer_one_login_left(listener: std.os.Fd) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
     let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return "no request" }
     let sock = move accepted

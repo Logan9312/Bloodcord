@@ -194,6 +194,8 @@ pub layer Live: Voice, bloodcord.Gateway
     }
 
     fn send_command(command: bloodcord.GatewayCommand) { bloodcord.Gateway.send_command(command) }
+
+    fn runs_elsewhere(guild_id: bloodcord.GuildId) -> bool { bloodcord.Gateway.runs_elsewhere(guild_id) }
 }
 
 priv fn close_opened(move opened: std.sync.Channel<std.sync.Shared<Line>>) {
