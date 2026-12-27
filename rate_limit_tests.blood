@@ -17,7 +17,7 @@ priv struct LimitWorld {
 }
 
 @derive(Copy, Eq, Ord, Hash, std.Show)
-priv enum LimitAction { TrySend, Arrive { flight: u64 }, Lose { flight: u64 }, Tick }
+priv enum LimitAction { TrySend, Arrive { flight: u64 }, Lose { flight: u64 }, LoseLimits { flight: u64 }, Tick }
 
 @derive(Copy)
 priv struct LimitModel { last_tick: u64, most_in_flight: u64, most_lost_replies: u64 }
@@ -36,7 +36,7 @@ impl verify.Model<LimitWorld, LimitAction> for LimitModel {
     fn actions(m: Self, world: LimitWorld, mut out: Vec<LimitAction>) {
         if world.now < m.last_tick { out.push(.Tick) }
         if world.flights.len() < m.most_in_flight { out.push(.TrySend) }
-        for flight in 0..world.flights.len() { out.push(.Arrive { flight }); if world.lost_replies < m.most_lost_replies { out.push(.Lose { flight }) } }
+        for flight in 0..world.flights.len() { out.push(.Arrive { flight }); if world.lost_replies < m.most_lost_replies { out.push(.Lose { flight }); out.push(.LoseLimits { flight }) } }
     }
 
     fn step(_m: Self, before: LimitWorld, action: LimitAction) -> Option<LimitWorld> {
@@ -48,9 +48,9 @@ impl verify.Model<LimitWorld, LimitAction> for LimitModel {
                 .WaitUntil { ms } => world.stuck = ms <= world.now,
                 .WaitForReply => world.stuck = world.flights.len() == 0,
             },
-            .Lose { flight } => {
+            .Lose { flight } | .LoseLimits { flight } => {
                 let generation = match (world.flights.remove(flight) ?? return .None) { .ToDiscord { generation } | .ToBot { generation, .. } => generation }
-                bucket_replied(mut world.bucket, generation, .Unknown, world.now)
+                bucket_replied(mut world.bucket, generation, if action is .Lose { .. } { .Unknown } else { .Unlimited }, world.now)
                 world.lost_replies += 1
             },
             .Arrive { flight } => match (world.flights.remove(flight) ?? return .None) {
@@ -83,7 +83,7 @@ test "no order or delay of replies makes requests go over a limit or get stuck" 
     check_every_order(LimitModel { last_tick: 9, most_in_flight: 4, most_lost_replies: 0 })
 }
 
-test "lost replies never leave requests stuck" {
+test "lost replies, and replies without limits, never leave requests stuck" {
     check_every_order(LimitModel { last_tick: 5, most_in_flight: 2, most_lost_replies: 2 })
 }
 
@@ -227,6 +227,27 @@ test "a reply without limits doesn't replace the limit already known" {
     assert bucket_turn(mut bucket, 20) == .WaitUntil { ms: 2_000 }
     for _ in 0..2 { assert bucket_turn(mut bucket, 2_000) is .Go(_) }
     assert bucket_turn(mut bucket, 2_000) is .WaitForReply
+}
+
+test "a limit Discord starts to report applies at once" {
+    let bucket = Bucket {}
+    assert bucket_turn(mut bucket, 0) == .Go(0)
+    bucket_replied(mut bucket, 0, .Unlimited, 0)
+    assert bucket_turn(mut bucket, 0) == .Go(0) && bucket_turn(mut bucket, 0) == .Go(0)
+    bucket_replied(mut bucket, 0, .Limited { limit: 2, remaining: 1, reset_after_ms: 500 }, 10)
+    assert bucket_turn(mut bucket, 20) == .WaitUntil { ms: 510 }
+    bucket_replied(mut bucket, 0, .Unlimited, 30)
+    assert bucket_turn(mut bucket, 40) == .WaitUntil { ms: 510 }
+    assert bucket_turn(mut bucket, 510) is .Go(_)
+}
+
+test "a route that joins an unlimited bucket brings its limit" {
+    let shared = Bucket {}
+    assert bucket_turn(mut shared, 0) == .Go(0)
+    bucket_replied(mut shared, 0, .Unlimited, 0)
+    assert bucket_turn(mut shared, 0) is .Go(_)
+    route_joined(mut shared, .Limited { limit: 2, remaining: 1, reset_after_ms: 500 }, 0)
+    assert bucket_turn(mut shared, 0) == .WaitUntil { ms: 500 }
 }
 
 test "routes Discord puts in the same bucket share its limit" {
