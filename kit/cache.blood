@@ -225,17 +225,31 @@ priv fn update_cache(mut cache: Known, event: Event, options: CacheOptions) {
                 forget_voice_in(mut known.voice_states, channel.id)
             }
         },
-        .ThreadCreate(created) => put_thread(mut cache, created.channel),
+        .ThreadCreate(created) => {
+            put_thread(mut cache, created.channel)
+            if created.newly_created == .Some(true) { note_new_post(mut cache, created.channel) }
+        },
         .ThreadUpdate(thread) => put_thread(mut cache, thread),
         .ThreadDelete(gone) => change(mut cache, gone.guild_id) { mut known => forget_channel(mut known.threads, gone.id) },
         .ThreadListSync(sync) => change(mut cache, sync.guild_id) { mut known => replace_threads(mut known.threads, sync) },
         .ThreadMemberUpdate(update) => if update.thread_member.id is .Some(id) {
             change(mut cache, update.guild_id) { mut known => set_membership(mut known.threads, id, .Some(update.thread_member.clone())) }
         },
-        .ThreadMembersUpdate(update) => if me is .Some(my_id) {
-            change(mut cache, update.guild_id) { mut known =>
+        .ThreadMembersUpdate(update) => change(mut cache, update.guild_id) { mut known =>
+            known.change_channel(update.id) { mut thread => thread.member_count = .Some(update.member_count) }
+            if me is .Some(my_id) {
                 if (update.added_members.find { member => member.user_id == me }) is .Some(membership) { set_membership(mut known.threads, update.id, .Some(membership)) }
                 if update.removed_member_ids.contains(my_id) { removed_from_thread(mut known, my_id, update.id) }
+            }
+        },
+        .MessageCreate(created) => if created.guild_id is .Some(guild_id) {
+            change(mut cache, guild_id) { mut known =>
+                known.change_channel(created.message.channel_id) { mut channel => channel.last_message_id = .Some(created.message.id) }
+            }
+        },
+        .ChannelPinsUpdate(update) => if update.guild_id is .Some(guild_id) {
+            change(mut cache, guild_id) { mut known =>
+                known.change_channel(update.channel_id) { mut channel => channel.last_pin_timestamp = update.last_pin_timestamp }
             }
         },
         .GuildMemberAdd(added) => change(mut cache, added.guild_id) { mut known =>
@@ -356,6 +370,21 @@ priv fn KnownGuild.bot_cannot_see(known: KnownGuild, channel: Channel, me: Optio
 priv fn removed_from_thread(mut known: KnownGuild, my_id: UserId, thread_id: ChannelId) {
     let .Some(thread) = known.threads.find { other => other.id == thread_id } else { return }
     if thread.type is .PrivateThread && !known.bot_moderates(thread, my_id) { forget_channel(mut known.threads, thread_id) } else { set_membership(mut known.threads, thread_id, .None) }
+}
+
+priv fn KnownGuild.change_channel(mut known: KnownGuild, id: ChannelId, apply: |mut Channel| -> ()) {
+    for at in 0..known.channels.len() { if known.channels[at].id == id { apply(mut known.channels[at]) } }
+    for at in 0..known.threads.len() { if known.threads[at].id == id { apply(mut known.threads[at]) } }
+}
+
+priv fn note_new_post(mut cache: Known, post: Channel) {
+    let .Some(guild_id) = post.guild_id else { return }
+    let .Some(parent_id) = post.parent_id else { return }
+    change(mut cache, guild_id) { mut known =>
+        known.change_channel(parent_id) { mut parent =>
+            if parent.type is .GuildForum | .GuildMedia { parent.last_message_id = .Some(MessageId { value: post.id.value }) }
+        }
+    }
 }
 
 priv fn set_membership(mut threads: Vec<Channel>, thread_id: ChannelId, member: Option<ThreadMember>) {

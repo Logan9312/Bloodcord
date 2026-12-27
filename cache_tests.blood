@@ -496,3 +496,37 @@ test "private threads the bot only saw as a moderator are forgotten when it stop
     let removed = Event.from_dispatch("THREAD_MEMBERS_UPDATE", r#"{"id":"20","guild_id":"1","member_count":0,"removed_member_ids":["9"]}"#)
     assert threads_after_losing_moderator(joined_thread, [removed]) == []
 }
+
+priv fn cached_channel(known: KnownGuild, id: ChannelId) -> Option<Channel> {
+    let all = known.channels.clone()
+    all.append_cloned(known.threads)
+    all.find { channel => channel.id == id }
+}
+
+test "channels follow new messages, posts, pins and thread members" {
+    let message = "{\"type\":0,\"id\":\"50\",\"channel_id\":\"20\",\"guild_id\":\"1\",\"author\":{\"id\":\"3\",\"username\":\"ada\",\"discriminator\":\"0\"},\"content\":\"hi\",\"timestamp\":\"2026-12-24T00:00:00Z\",\"edited_timestamp\":null,\"mentions\":[],\"mention_roles\":[],\"attachments\":[],\"embeds\":[],\"pinned\":false,\"mention_everyone\":false,\"tts\":false}"
+    let posted = in_server(thread_json(22, 12)).replace("{\"guild_id\":\"1\",", "{\"newly_created\":true,")
+    let opened_again = thread_json(21, 12)
+    let talked = in_server(thread_json(23, 11)).replace("{\"guild_id\":\"1\",", "{\"newly_created\":true,")
+    let events: Vec<Event> = [
+        guild_created(
+            [role_json(1, "@everyone", [.ViewChannel])],
+            [channel_json(10, "general", ",\"last_pin_timestamp\":\"2026-01-01T00:00:00Z\""), channel_json(11, "chat"), channel_json(12, "forum").replace("\"type\":0", "\"type\":15")],
+            [thread_json(20, 11)],
+        ),
+        Event.from_dispatch("MESSAGE_CREATE", message),
+        Event.from_dispatch("THREAD_MEMBERS_UPDATE", r#"{"id":"20","guild_id":"1","member_count":2}"#),
+        Event.from_dispatch("THREAD_CREATE", posted),
+        Event.from_dispatch("THREAD_CREATE", opened_again),
+        Event.from_dispatch("THREAD_CREATE", talked),
+        Event.from_dispatch("CHANNEL_PINS_UPDATE", r#"{"guild_id":"1","channel_id":"11","last_pin_timestamp":"2026-02-01T00:00:00Z"}"#),
+        Event.from_dispatch("CHANNEL_PINS_UPDATE", r#"{"guild_id":"1","channel_id":"10","last_pin_timestamp":null}"#),
+    ]
+    let known = known_after(events).get_cloned(SERVER).get()?
+    let thread = cached_channel(known, ChannelId { value: 20 }).get()?
+    assert thread.last_message_id == .Some(MessageId { value: 50 }) && thread.member_count == .Some(2)
+    let chat = cached_channel(known, ChannelId { value: 11 }).get()?
+    assert chat.last_message_id is .None && chat.last_pin_timestamp is .Some(_)
+    assert cached_channel(known, ChannelId { value: 12 }).get()?.last_message_id == .Some(MessageId { value: 22 })
+    assert cached_channel(known, ChannelId { value: 10 }).get()?.last_pin_timestamp is .None
+}

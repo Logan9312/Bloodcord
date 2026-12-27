@@ -24,6 +24,8 @@ priv fn add_corrections(mut rules: Rules) {
 
     rules.add(.MissingField, [
         ("Channel.app_permissions", "{\"type\": \"string\"}"),
+        ("Channel.message", "{\"$$ref\": \"#/components/schemas/MessageResponse\"}"),
+        ("InviteGuild.welcome_screen", "{\"$$ref\": \"#/components/schemas/GuildWelcomeScreenResponse\"}"),
         ("ThreadMember.presence", "{\"type\": [\"object\", \"null\"]}"),
         ("GuildChannelCreate.flags", "{\"type\": \"integer\"}"),
         ("ApplicationCommandCreate.nsfw", "{\"type\": \"boolean\"}"),

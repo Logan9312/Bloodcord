@@ -344,3 +344,14 @@ test "calls that only work for a user send that user's token" {
     }
     assert seen.try_recv()?.access_token == "user token"
 }
+
+test "a new forum post comes with its first message" {
+    let message = r#"{"type":0,"id":"5","channel_id":"5","author":{"id":"3","username":"ada","discriminator":"0"},"content":"hi","timestamp":"2026-12-24T00:00:00Z","edited_timestamp":null,"mentions":[],"mention_roles":[],"attachments":[],"embeds":[],"pinned":false,"mention_everyone":false,"tts":false}"#
+    let post = std.json.decode<Channel>("{\"id\":\"5\",\"type\":11,\"flags\":0,\"message\":$message}")?
+    assert post.message is .Some(first) && first.content == "hi"
+}
+
+test "an invite shows the server's welcome screen" {
+    let guild = std.json.decode<InviteGuild>(r#"{"id":"1","name":"Home","splash":null,"banner":null,"description":null,"icon":null,"features":[],"verification_level":0,"vanity_url_code":null,"nsfw_level":0,"nsfw":false,"premium_subscription_count":0,"welcome_screen":{"description":"Hello","welcome_channels":[]}}"#)?
+    assert guild.welcome_screen is .Some(screen) && screen.description == .Some("Hello")
+}

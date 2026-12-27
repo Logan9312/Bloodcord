@@ -497,17 +497,18 @@ pub struct Channel {
     @std.Json(omit_empty) pub default_forum_layout: Option<ForumLayout> = .None,
     @std.Json(omit_empty) pub default_tag_setting: Option<ThreadSearchTagSetting> = .None,
     @std.Json(omit_empty) pub app_permissions: Option<Flags<Permission>> = .None,
-    @std.Json(omit_empty) pub recipients: Vec<User> = [],
-    @std.Json(omit_empty) pub icon: Option<str> = .None,
+    @std.Json(omit_empty) pub message: Option<Message> = .None,
     @std.Json(omit_empty) pub owner_id: Option<UserId> = .None,
-    @std.Json(omit_empty) pub managed: Option<bool> = .None,
-    @std.Json(omit_empty) pub application_id: Option<ApplicationId> = .None,
     @std.Json(omit_empty) pub thread_metadata: Option<ThreadMetadata> = .None,
     @std.Json(omit_empty) pub message_count: Option<i64> = .None,
     @std.Json(omit_empty) pub member_count: Option<i64> = .None,
     @std.Json(omit_empty) pub total_message_sent: Option<i64> = .None,
     @std.Json(omit_empty) pub applied_tags: Vec<ForumTagId> = [],
     @std.Json(omit_empty) pub member: Option<ThreadMember> = .None,
+    @std.Json(omit_empty) pub recipients: Vec<User> = [],
+    @std.Json(omit_empty) pub icon: Option<str> = .None,
+    @std.Json(omit_empty) pub managed: Option<bool> = .None,
+    @std.Json(omit_empty) pub application_id: Option<ApplicationId> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1679,6 +1680,7 @@ pub struct InviteGuild {
     pub nsfw_level: Option<GuildNSFWContentLevel>,
     pub nsfw: Option<bool>,
     pub premium_subscription_count: i64,
+    @std.Json(omit_empty) pub welcome_screen: Option<WelcomeScreen> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)

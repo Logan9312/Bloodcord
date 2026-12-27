@@ -4,6 +4,7 @@ priv const TEST_GUILD: u64 = 4000
 priv const ELSEWHERE_GUILD: u64 = 4001
 priv const TEST_ROOM: u64 = 5000
 priv const CLOSED_ROOM: u64 = 5001
+priv const SLOW_ROOM: u64 = 5_004
 priv const OTHER_ROOM: u64 = 5002
 priv const ROOM_ON_SAME_SERVER: u64 = 5003
 priv const TEST_BOT: u64 = 1000
@@ -58,13 +59,19 @@ priv layer FakeGateway(fake: Fake): bloodcord.Gateway, bloodcord.Rest {
         let was_in = std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel }
         if wanted.channel_id is .Some(channel) {
             fake_log(fake, "join ${channel.value}${if wanted.self_mute { " muted" } else { "" }}")
-            if channel.value != CLOSED_ROOM {
+            if channel.value == SLOW_ROOM {
+                std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel = .Some(SLOW_ROOM) }
+            } else if channel.value != CLOSED_ROOM {
                 fake_move_channel(fake, .Some(channel.value))
                 let keeps_server = was_in == .Some(channel.value) || was_in is .Some(_) && channel.value == ROOM_ON_SAME_SERVER
                 if !keeps_server { fake_give_server(fake) }
             }
         } else {
             fake_log(fake, "leave")
+            if was_in == .Some(SLOW_ROOM) {
+                fake_move_channel(fake, was_in)
+                fake_give_server(fake)
+            }
             if was_in is .Some(_) { fake_move_channel(fake, .None) }
         }
     }
@@ -228,7 +235,7 @@ priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.
 }
 
 @derive(Copy, Eq, std.Show)
-priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, SwitchesTo { room: u64 }, GivesUpJoining, JoinsElsewhere, MutesItself }
+priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, SwitchesTo { room: u64 }, GivesUpJoining, JoinsElsewhere, MutesItself, OvertakesItself }
 
 priv fn join_room(id: u64) -> Call needs { Voice } fails { VoiceError } { join(bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: id })? }
 
@@ -240,6 +247,15 @@ priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError }
         }
     }
     if guest is .JoinsElsewhere { return join(bloodcord.GuildId { value: ELSEWHERE_GUILD }, bloodcord.ChannelId { value: TEST_ROOM })?.leave() }
+    if guest is .OvertakesItself {
+        return scope {
+            let first = fork { match (try join_room(SLOW_ROOM)) { .Ok(call) => call.leave(), .Err(_) => () } }
+            let _ = try std.tasks.sleep(std.time.millis(100))
+            let second = try play(.TalksFor { frames: 20 })
+            std.tasks.Task.join_ok(move first)
+            second?
+        }
+    }
     let call = join_room(TEST_ROOM)?
     defer call.leave()
     match guest {
@@ -267,7 +283,7 @@ priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError }
             let _ = try std.tasks.sleep(std.time.millis(150))
             for _ in 0..40 { call.send([0xf8, 1])? }
         },
-        .GivesUpJoining | .JoinsElsewhere => (),
+        .GivesUpJoining | .JoinsElsewhere | .OvertakesItself => (),
     }
 }
 
@@ -457,6 +473,14 @@ test "a move that brings no voice server joins again to get one" {
         let (log, failed) = in_fake_call(.SwitchesTo { room: ROOM_ON_SAME_SERVER })?
         std.test.assert_eq("failed", failed, .None)
         std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5003", "leave", "join 5003", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "joining while another join is unanswered isn't taken for being removed" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.OvertakesItself)?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5004", "leave", "join 5000", "identify 1000 session token2", "leave"])
     }
 }
 
