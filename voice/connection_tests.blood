@@ -7,6 +7,7 @@ priv const CLOSED_ROOM: u64 = 5001
 priv const SLOW_ROOM: u64 = 5_004
 priv const OTHER_ROOM: u64 = 5002
 priv const ROOM_ON_SAME_SERVER: u64 = 5003
+priv const LATE_ROOM: u64 = 5005
 priv const TEST_BOT: u64 = 1000
 priv const TEST_SPEAKER: u64 = 7000
 priv const SPEAKER_SSRC: u32 = 77
@@ -24,6 +25,7 @@ priv struct FakeCall {
     udp_port: u16,
     udp_key: u8 = 0,
     can_resume: bool = true,
+    late_move: Option<u64> = .None,
 }
 
 priv struct Fake { state: std.sync.Shared<std.sync.Mutex<FakeCall>>, events: std.sync.Channel<bloodcord.Event> }
@@ -61,6 +63,8 @@ priv layer FakeGateway(fake: Fake): bloodcord.Gateway, bloodcord.Rest {
             fake_log(fake, "join ${channel.value}${if wanted.self_mute { " muted" } else { "" }}")
             if channel.value == SLOW_ROOM {
                 std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel = .Some(SLOW_ROOM) }
+            } else if channel.value == LATE_ROOM && was_in is .Some(_) {
+                std.sync.Shared.with_mutex(fake.state) { mut state => state.late_move = .Some(LATE_ROOM) }
             } else if channel.value != CLOSED_ROOM {
                 fake_move_channel(fake, .Some(channel.value))
                 let keeps_server = was_in == .Some(channel.value) || was_in is .Some(_) && channel.value == ROOM_ON_SAME_SERVER
@@ -224,7 +228,15 @@ priv fn fake_accept(listener: std.os.Fd) -> Option<http.Socket> needs { std.sys.
 }
 
 priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    let late_since: Option<u64> = .None
     while !std.tasks.scope_cancelled() {
+        let late_move = std.sync.Shared.with_mutex(fake.state) { mut state => state.late_move }
+        if late_move is .Some(_) && late_since is .None { late_since = .Some(now_ms()) }
+        if late_since is .Some(since) && now_ms() >= since + NEW_SERVER_WAIT_MS + 300 {
+            std.sync.Shared.with_mutex(fake.state) { mut state => state.late_move = .None }
+            late_since = .None
+            fake_move_channel(fake, late_move)
+        }
         if fake_accept(listener) is .Some(sock) {
             let ws = move sock
             try { fake_connection(fake, udp, mut ws)? } catch { _ => fake_log(fake, "the fake voice server failed") }
@@ -300,7 +312,7 @@ priv fn play_in_time(fake: Fake, guest: Guest) needs { Voice, std.tasks.Tasks } 
     race {
         { play(guest)? },
         {
-            if (try std.tasks.sleep(std.time.millis(8_000))).is_ok() {
+            if (try std.tasks.sleep(std.time.millis(20_000))).is_ok() {
                 let seen = std.sync.Shared.with_mutex(fake.state) { mut state => "${state.log} ${state.warnings}" }
                 fail VoiceError.Unreachable { detail: "took too long: $seen" }
             }
@@ -475,6 +487,14 @@ test "a move that brings no voice server joins again to get one" {
         let (log, failed) = in_fake_call(.SwitchesTo { room: ROOM_ON_SAME_SERVER })?
         std.test.assert_eq("failed", failed, .None)
         std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5003", "leave", "join 5003", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "a move that Discord confirms late still joins again to get a voice server" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.SwitchesTo { room: LATE_ROOM })?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5005", "leave", "join 5005", "identify 1000 session token2", "leave"])
     }
 }
 

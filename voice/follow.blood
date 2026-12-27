@@ -112,6 +112,10 @@ priv fn check_shard(line: Line) needs { bloodcord.Gateway } fails { VoiceError }
     if bloodcord.Gateway.runs_elsewhere(line.guild_id) { fail .Unreachable { detail: "this server's shard runs in another process" } }
 }
 
+priv fn waits_for_moved_server(trip: Trip) -> bool {
+    !trip.joined && trip.route.stage is .Joining && trip.route.session is .Some(_) && trip.deadline is .Some(_)
+}
+
 priv fn wait_for_server(line: Line, mut trip: Trip) -> Option<SessionEnd>
     needs { bloodcord.Gateway, std.sys.Clock, std.tasks.Tasks } fails { VoiceError } {
     loop {
@@ -123,7 +127,7 @@ priv fn wait_for_server(line: Line, mut trip: Trip) -> Option<SessionEnd>
                 .Join => ask_to_join(line, mut trip),
                 .Removed => return .Some(.Removed),
                 .Stop => trip.deadline = .None,
-                .Wait => (),
+                .Wait => if waits_for_moved_server(trip) { trip.deadline = .Some(now_ms() + NEW_SERVER_WAIT_MS) },
             },
             .Nothing => {
                 send_changed_options(line, trip.route)
@@ -133,7 +137,7 @@ priv fn wait_for_server(line: Line, mut trip: Trip) -> Option<SessionEnd>
                     match trip.route.stage {
                         .Joining if !trip.joined => {
                             let current = current_channel(line)
-                            if current == .Some(trip.route.channel) { start_joining(line, current, mut trip) } else { trip.deadline = .None }
+                            if current == .Some(trip.route.channel) { start_joining(line, current, mut trip) }
                         },
                         .Joining => return .Some(.Broken { why: "Discord didn't let the bot back in" }),
                         .Leaving => ask_to_join(line, mut trip),
