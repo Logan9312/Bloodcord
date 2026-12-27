@@ -73,11 +73,8 @@ priv fn current_channel(line: Line) -> Option<u64> {
     std.sync.Shared.with_mutex(line.desk) { mut desk => if desk.guilds.lookup(line.guild_id) is .Some(guild) { guild.channel } else { .None } }
 }
 
-priv fn has_unanswered_join(line: Line) -> bool needs { std.sys.Clock } {
-    let now = now_ms()
-    std.sync.Shared.with_mutex(line.desk) { mut desk =>
-        desk.guilds.lookup(line.guild_id) is .Some(guild) && guild.unanswered_join_at is .Some(at) && now < at + NEW_SERVER_WAIT_MS
-    }
+priv fn has_unanswered_join(line: Line) -> bool {
+    std.sync.Shared.with_mutex(line.desk) { mut desk => desk.guilds.lookup(line.guild_id) is .Some(guild) && guild.has_unanswered_join }
 }
 
 priv fn holds_guild(desk: Desk, line: Line) -> bool {
@@ -104,9 +101,8 @@ priv fn start_joining(line: Line, current: Option<u64>, mut trip: Trip) needs { 
 priv fn ask_to_join(line: Line, mut trip: Trip) needs { bloodcord.Gateway, std.sys.Clock } {
     trip.route.stage = .Joining
     if !trip.joined { trip.route.channel = line.channel_id.value }
-    let now = now_ms()
     std.sync.Shared.with_mutex(line.desk) { mut desk =>
-        if holds_guild(desk, line) { desk_guild(mut desk, line.guild_id) { mut guild => guild.unanswered_join_at = .Some(now) } }
+        if holds_guild(desk, line) { desk_guild(mut desk, line.guild_id) { mut guild => guild.has_unanswered_join = true } }
     }
     ask_to_be_in(line, .Some(trip.route.channel))
     trip.deadline = if trip.joined { .Some(now_ms() + REJOIN_WAIT_MS) } else { .None }
