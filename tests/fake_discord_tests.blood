@@ -71,10 +71,10 @@ fn wait_for_count(count: std.sync.Atomic<u64>, wanted: u64, deadline: u64) -> bo
     true
 }
 
-layer WarnsOn(warnings: std.sync.Channel<()>): std.Log {
+layer WarnsOn(warnings: std.sync.Channel<str>): std.Log {
     fn enabled(_level: std.log.Level, _target: str) -> bool { true }
-    fn emit(level: std.log.Level, _target: str, _ctx: Option<std.log.SpanContext>, _msg: str, _fields: [std.log.Field]) {
-        if level is .Warn { let _ = warnings.try_send(()) }
+    fn emit(level: std.log.Level, _target: str, _ctx: Option<std.log.SpanContext>, msg: str, _fields: [std.log.Field]) {
+        if level is .Warn { let _ = warnings.try_send(msg.clone()) }
     }
     fn begin_span(_level: std.log.Level, _target: str, _parent: Option<std.log.SpanContext>, _name: str, _fields: [std.log.Field]) -> Option<std.log.SpanOpen> { .None }
     fn end_span(move open: std.log.SpanOpen, _status: std.log.SpanStatus, _fields: [std.log.Field]) {

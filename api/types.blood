@@ -54,18 +54,19 @@ pub fn Timestamp.from_time(time: std.time.Timestamp) -> Timestamp {
     Timestamp { seconds: std.i64.div_floor(time.ns, NANOS_PER_SECOND), nanos: std.time.Nano(std.i64.rem_floor(time.ns, NANOS_PER_SECOND).to_u32()) }
 }
 
-pub fn Timestamp.time(x: Timestamp) -> std.time.Timestamp fails { std.Overflow } { std.time.Timestamp { ns: count_since_1970(x, NANOS_PER_SECOND)? } }
+pub fn Timestamp.time(x: Timestamp) -> std.time.Timestamp fails { std.Overflow } {
+    let borrowed: i64 = if x.seconds < 0 { 1 } else { 0 }
+    let rest = x.nanos.to_i64() - borrowed * NANOS_PER_SECOND
+    std.time.Timestamp { ns: (x.seconds + borrowed).checked_mul(NANOS_PER_SECOND)?.checked_add(rest)? }
+}
 
 pub fn Timestamp.from_unix_ms(ms: i64) -> Timestamp {
     Timestamp { seconds: std.i64.div_floor(ms, 1_000), nanos: std.time.Nano(std.i64.rem_floor(ms, 1_000).to_u32() * 1_000_000) }
 }
 
-pub fn Timestamp.unix_ms(x: Timestamp) -> i64 fails { std.Overflow } { count_since_1970(x, 1_000)? }
-
-priv fn count_since_1970(x: Timestamp, per_second: i64) -> i64 fails { std.Overflow } {
+pub fn Timestamp.unix_ms(x: Timestamp) -> i64 {
     let borrowed: i64 = if x.seconds < 0 { 1 } else { 0 }
-    let rest = x.nanos.to_i64() / (NANOS_PER_SECOND / per_second) - borrowed * per_second
-    (x.seconds + borrowed).checked_mul(per_second)?.checked_add(rest)?
+    (x.seconds + borrowed) * 1_000 + (x.nanos.to_i64() / 1_000_000 - borrowed * 1_000)
 }
 
 priv fn read_time(text: str) -> Timestamp fails { std.Malformed } {
