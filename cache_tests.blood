@@ -426,3 +426,28 @@ test "a handler already finds what its event created, and errors still end the b
     assert asked.try_recv()? == "GUILD_CREATE"
     assert asked.try_recv()? == "GUILD_UPDATE"
 }
+
+priv const MEMBERSHIP: str = r#"{"id":"20","user_id":"9","join_timestamp":"2026-01-01T00:00:00Z","flags":0}"#
+
+priv fn threads_after_losing_moderator(thread: str, more: Vec<Event> = []) -> Vec<u64> {
+    let events = joined([.ViewChannel], [thread.clone()])
+    events.push(Event.from_dispatch("GUILD_ROLE_UPDATE", "{\"guild_id\":\"1\",\"role\":${role_json(2, "bot", [.ManageThreads])}}"))
+    events.append_cloned(more)
+    events.push(Event.from_dispatch("GUILD_ROLE_UPDATE", "{\"guild_id\":\"1\",\"role\":${role_json(2, "bot", [])}}"))
+    thread_ids(home_of(cache_after(events)))
+}
+
+test "private threads the bot only saw as a moderator are forgotten when it stops being one" {
+    let joined_thread = "${thread_json(20, 10, 12).strip_suffix("}") ?? ""},\"member\":$MEMBERSHIP}"
+    assert threads_after_losing_moderator(thread_json(20, 10, 12)) == []
+    assert threads_after_losing_moderator(thread_json(20, 10, 11)) == [20]
+    assert threads_after_losing_moderator(joined_thread) == [20]
+    let renamed = Event.from_dispatch("THREAD_UPDATE", thread_json(20, 10, 12))
+    assert threads_after_losing_moderator(joined_thread, [renamed]) == [20]
+    let added = Event.from_dispatch("THREAD_MEMBERS_UPDATE", "{\"id\":\"20\",\"guild_id\":\"1\",\"member_count\":1,\"added_members\":[$MEMBERSHIP]}")
+    assert threads_after_losing_moderator(thread_json(20, 10, 12), [added]) == [20]
+    let synced = Event.from_dispatch("THREAD_LIST_SYNC", "{\"guild_id\":\"1\",\"threads\":[${thread_json(20, 10, 12)}],\"members\":[$MEMBERSHIP]}")
+    assert threads_after_losing_moderator(thread_json(20, 10, 12), [synced]) == [20]
+    let removed = Event.from_dispatch("THREAD_MEMBERS_UPDATE", r#"{"id":"20","guild_id":"1","member_count":0,"removed_member_ids":["9"]}"#)
+    assert threads_after_losing_moderator(joined_thread, [removed]) == []
+}

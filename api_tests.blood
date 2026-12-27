@@ -269,3 +269,22 @@ test "an interaction response can return the message it made" {
         assert made.resource == .Some(InteractionCallbackResource { type: .ChannelMessageWithSource })
     }
 }
+
+test "a sixth status within 20 seconds waits, without holding up other commands" {
+    let queue = CommandQueue {}
+    let sent = SentCommands {}
+    for i in 0..5u64 {
+        queue_command(mut queue, .UpdatePresence(PresenceEdit { activities: [PresenceActivity { name: "game $i" }] }))
+        assert (next_command(mut queue, Shard {}, mut sent, i * 1_000) ?? "").contains("game $i")
+    }
+    for name in ["skipped", "newest"] { queue_command(mut queue, .UpdatePresence(PresenceEdit { activities: [PresenceActivity { name: name.clone() }] })) }
+    queue_command(mut queue, members_of(1))
+    assert next_command(mut queue, Shard {}, mut sent, 5_000) == .Some(command_payload(members_of(1)))
+    assert next_command(mut queue, Shard {}, mut sent, 19_999) == .None
+    assert (next_command(mut queue, Shard {}, mut sent, 20_000) ?? "").contains("newest")
+}
+
+test "interactions without a command type or modal components are refused" {
+    assert (try std.json.decode<ApplicationCommandData>(r#"{"id":"6","name":"ping"}"#)).is_err()
+    assert (try std.json.decode<ModalSubmitData>(r#"{"custom_id":"form"}"#)).is_err()
+}

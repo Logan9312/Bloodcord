@@ -191,7 +191,7 @@ priv fn update_cache(mut cache: Known, event: Event, options: CacheOptions) {
     let me = if cache.me is .Some(user) { Option<UserId>.Some(user.id) } else { Option<UserId>.None }
     match event {
         .Ready(ready) => {
-            let shard = if ready.shard.len() == 2 { Shard { index: ready.shard[0].to_u64(), count: std.num.max(ready.shard[1], 1).to_u64() } } else { Shard {} }
+            let shard = shard_of(ready)
             cache.me = .Some(ready.user.clone())
             cache.guilds.retain { id, _ => !belongs_to(id, shard) || ready.guilds.any { guild => guild.id == id } }
             for guild in ready.guilds { change(mut cache.guilds, guild.id) { mut known => known.is_available = false } }
@@ -206,20 +206,14 @@ priv fn update_cache(mut cache: Known, event: Event, options: CacheOptions) {
         },
         .GuildEmojisUpdate(update) => change(mut cache.guilds, update.guild_id) { mut known => known.guild.emojis = update.emojis.clone() },
         .GuildStickersUpdate(update) => change(mut cache.guilds, update.guild_id) { mut known => known.guild.stickers = update.stickers.clone() },
-        .GuildRoleCreate(update) => put_role(mut cache.guilds, update.guild_id, update.role),
-        .GuildRoleUpdate(update) => {
-            put_role(mut cache.guilds, update.guild_id, update.role)
-            change(mut cache.guilds, update.guild_id) { mut known => forget_unseen_threads(mut known, me) }
-        },
-        .GuildRoleDelete(update) => change(mut cache.guilds, update.guild_id) { mut known =>
-            forget_role(mut known.guild.roles, update.role_id)
-            forget_unseen_threads(mut known, me)
-        },
+        .GuildRoleCreate(update) => change(mut cache.guilds, update.guild_id) { mut known => put_role(mut known.guild.roles, update.role) },
+        .GuildRoleUpdate(update) => change_access(mut cache.guilds, update.guild_id, me) { mut known => put_role(mut known.guild.roles, update.role) },
+        .GuildRoleDelete(update) => change_access(mut cache.guilds, update.guild_id, me) { mut known => forget_role(mut known.guild.roles, update.role_id) },
         .ChannelCreate(channel) | .ChannelUpdate(channel) => if channel.guild_id is .Some(guild_id) {
-            change(mut cache.guilds, guild_id) { mut known =>
+            change_access(mut cache.guilds, guild_id, me) { mut known =>
                 forget_channel(mut known.channels, channel.id)
                 known.channels.push(channel.clone())
-                if is_hidden_from_the_bot(channel) || known.bot_cannot_see(channel, me) { forget_threads_in(mut known.threads, channel.id) }
+                if is_hidden_from_the_bot(channel) { forget_threads_in(mut known.threads, channel.id) }
             }
         },
         .ChannelDelete(channel) => if channel.guild_id is .Some(guild_id) {
@@ -233,17 +227,20 @@ priv fn update_cache(mut cache: Known, event: Event, options: CacheOptions) {
         .ThreadUpdate(thread) => put_thread(mut cache.guilds, thread),
         .ThreadDelete(gone) => change(mut cache.guilds, gone.guild_id) { mut known => forget_channel(mut known.threads, gone.id) },
         .ThreadListSync(sync) => change(mut cache.guilds, sync.guild_id) { mut known => replace_threads(mut known.threads, sync) },
-        .ThreadMembersUpdate(update) => if me is .Some(my_id) && update.removed_member_ids.contains(my_id) {
-            change(mut cache.guilds, update.guild_id) { mut known => leave_private_thread(mut known, my_id, update.id) }
+        .ThreadMembersUpdate(update) => if me is .Some(my_id) {
+            change(mut cache.guilds, update.guild_id) { mut known =>
+                if (update.added_members.find { member => member.user_id == me }) is .Some(membership) { set_membership(mut known.threads, update.id, .Some(membership)) }
+                if update.removed_member_ids.contains(my_id) { removed_from_thread(mut known, my_id, update.id) }
+            }
         },
         .GuildMemberAdd(added) => change(mut cache.guilds, added.guild_id) { mut known =>
             if !(added.guild_member.user is .Some(user)) || !known.members.contains(user.id) { known.member_count += 1 }
             put_member(mut known.members, added.guild_member, me, options.members)
         },
-        .GuildMemberUpdate(update) => change(mut cache.guilds, update.guild_id) { mut known =>
-            let member = known.members.get_cloned(update.user.id) ?? unseen_member(update)
-            put_member(mut known.members, updated_member(member, update), me, options.members)
-            if me == .Some(update.user.id) { forget_unseen_threads(mut known, me) }
+        .GuildMemberUpdate(update) => if me == .Some(update.user.id) {
+            change_access(mut cache.guilds, update.guild_id, me) { mut known => update_member(mut known.members, update, me, options) }
+        } else {
+            change(mut cache.guilds, update.guild_id) { mut known => update_member(mut known.members, update, me, options) }
         },
         .GuildMemberRemove(gone) => change(mut cache.guilds, gone.guild_id) { mut known =>
             known.member_count -= 1
@@ -278,6 +275,11 @@ priv fn known_guild(created: GuildCreateEvent, me: Option<UserId>, options: Cach
 priv fn put_member(mut members: Map<UserId, GuildMember>, member: GuildMember, me: Option<UserId>, keeps_everyone: bool) {
     let .Some(user) = member.user else { return }
     if keeps_everyone || me == .Some(user.id) { let _ = members.put(user.id, member.clone()) }
+}
+
+priv fn update_member(mut members: Map<UserId, GuildMember>, update: GuildMemberUpdateEvent, me: Option<UserId>, options: CacheOptions) {
+    let member = members.get_cloned(update.user.id) ?? unseen_member(update)
+    put_member(mut members, updated_member(member, update), me, options.members)
 }
 
 priv fn unseen_member(update: GuildMemberUpdateEvent) -> GuildMember {
@@ -319,10 +321,26 @@ priv fn KnownGuild.bot_permissions_ignoring_timeouts(known: KnownGuild, channel:
     known.permissions_in(channel, my_id, without_timeout, Timestamp.from_unix_ms(0))
 }
 
-priv fn forget_unseen_threads(mut known: KnownGuild, me: Option<UserId>) {
-    if known.threads.is_empty() { return }
-    let unseen: Vec<ChannelId> = [channel.id for channel in known.channels if known.bot_cannot_see(channel, me)]
-    known.threads.retain { thread => !unseen.any { id => thread.parent_id == .Some(id) } }
+priv fn change_access(mut guilds: Map<GuildId, KnownGuild>, id: GuildId, me: Option<UserId>, apply: |mut KnownGuild| -> ()) {
+    change(mut guilds, id) { mut known =>
+        let seen_as_moderator = known.threads_seen_as_moderator(me)
+        apply(mut known)
+        let still_seen_as_moderator = known.threads_seen_as_moderator(me)
+        let unseen: Vec<ChannelId> = [thread.id for thread in known.threads if known.bot_cannot_see(thread, me)]
+        known.threads.retain { thread =>
+            let lost_moderator = seen_as_moderator.contains(thread.id) && !still_seen_as_moderator.contains(thread.id)
+            !unseen.contains(thread.id) && !lost_moderator
+        }
+    }
+}
+
+priv fn KnownGuild.bot_moderates(known: KnownGuild, thread: Channel, my_id: UserId) -> bool {
+    known.bot_permissions_ignoring_timeouts(thread, my_id) is .Some(found) && found.has(.ManageThreads)
+}
+
+priv fn KnownGuild.threads_seen_as_moderator(known: KnownGuild, me: Option<UserId>) -> Vec<ChannelId> {
+    let .Some(my_id) = me else { return [] }
+    [thread.id for thread in known.threads if thread.type is .PrivateThread && thread.member is .None && known.bot_moderates(thread, my_id)]
 }
 
 priv fn KnownGuild.bot_cannot_see(known: KnownGuild, channel: Channel, me: Option<UserId>) -> bool {
@@ -330,11 +348,13 @@ priv fn KnownGuild.bot_cannot_see(known: KnownGuild, channel: Channel, me: Optio
     known.bot_permissions_ignoring_timeouts(channel, my_id) is .Some(found) && !found.has(.ViewChannel)
 }
 
-priv fn leave_private_thread(mut known: KnownGuild, my_id: UserId, thread_id: ChannelId) {
+priv fn removed_from_thread(mut known: KnownGuild, my_id: UserId, thread_id: ChannelId) {
     let .Some(thread) = known.threads.find { other => other.id == thread_id } else { return }
-    if !(thread.type is .PrivateThread) { return }
-    let still_sees_it = known.bot_permissions_ignoring_timeouts(thread, my_id) is .Some(found) && found.has(.ManageThreads)
-    if !still_sees_it { forget_channel(mut known.threads, thread_id) }
+    if thread.type is .PrivateThread && !known.bot_moderates(thread, my_id) { forget_channel(mut known.threads, thread_id) } else { set_membership(mut known.threads, thread_id, .None) }
+}
+
+priv fn set_membership(mut threads: Vec<Channel>, thread_id: ChannelId, member: Option<ThreadMember>) {
+    for at in 0..threads.len() { if threads[at].id == thread_id { threads[at] = Channel { member: member.clone(), ..threads[at].clone() } } }
 }
 
 priv fn in_guild(channels: Vec<Channel>, guild_id: GuildId) -> Vec<Channel> {
@@ -345,22 +365,23 @@ priv fn replace_threads(mut threads: Vec<Channel>, sync: ThreadListSyncEvent) {
     let covers_every_channel = sync.channel_ids.is_empty()
     threads.retain { thread => !covers_every_channel && !sync.channel_ids.any { id => thread.parent_id == .Some(id) } }
     threads.append_cloned(in_guild(sync.threads, sync.guild_id))
+    for membership in sync.members { if membership.id is .Some(id) { set_membership(mut threads, id, .Some(membership.clone())) } }
 }
 
 priv fn put_thread(mut guilds: Map<GuildId, KnownGuild>, thread: Channel) {
     let .Some(guild_id) = thread.guild_id else { return }
     let is_archived = thread.thread_metadata is .Some(metadata) && metadata.archived
     change(mut guilds, guild_id) { mut known =>
+        let before = known.threads.find { other => other.id == thread.id }
+        let membership = if thread.member is .None && before is .Some(old) { old.member.clone() } else { thread.member.clone() }
         forget_channel(mut known.threads, thread.id)
-        if !is_archived { known.threads.push(thread.clone()) }
+        if !is_archived { known.threads.push(Channel { member: membership, ..thread.clone() }) }
     }
 }
 
-priv fn put_role(mut guilds: Map<GuildId, KnownGuild>, guild_id: GuildId, role: Role) {
-    change(mut guilds, guild_id) { mut known =>
-        forget_role(mut known.guild.roles, role.id)
-        known.guild.roles.push(role.clone())
-    }
+priv fn put_role(mut roles: Vec<Role>, role: Role) {
+    forget_role(mut roles, role.id)
+    roles.push(role.clone())
 }
 
 priv fn change(mut guilds: Map<GuildId, KnownGuild>, id: GuildId, apply: |mut KnownGuild| -> ()) {

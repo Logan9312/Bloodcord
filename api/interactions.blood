@@ -4,7 +4,7 @@ namespace bloodcord
 pub struct ApplicationCommandData {
     pub id: ApplicationCommandId,
     pub name: str,
-    pub type: ApplicationCommandType = .Chat,
+    pub type: ApplicationCommandType,
     @std.Json(omit_empty) pub options: Vec<CommandOptionValue> = [],
     pub resolved: Resolved = Resolved {},
     @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
@@ -42,7 +42,7 @@ pub struct MessageComponentData {
 @derive(std.Json, Eq, std.Show)
 pub struct ModalSubmitData {
     pub custom_id: str,
-    pub components: Vec<SubmittedComponent> = [],
+    pub components: Vec<SubmittedComponent>,
     pub resolved: Resolved = Resolved {},
 }
 

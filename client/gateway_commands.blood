@@ -72,7 +72,10 @@ priv const MESSAGES_PER_MINUTE: u64 = 120
 priv const KEPT_FOR_HEARTBEATS: u64 = 3
 priv const COMMANDS_PER_MINUTE: u64 = MESSAGES_PER_MINUTE - KEPT_FOR_HEARTBEATS
 
-priv struct SentCommands { times_ms: Vec<u64> = [], presence: Option<PresenceEdit> = .None }
+priv const PRESENCES_PER_WINDOW: u64 = 5
+priv const PRESENCE_WINDOW_MS: u64 = 20_000
+
+priv struct SentCommands { times_ms: Vec<u64> = [], presence_times_ms: Vec<u64> = [], presence: Option<PresenceEdit> = .None }
 
 priv struct CommandQueue { presence: Option<PresenceEdit> = .None, waiting: Vec<GatewayCommand> = [], range: Option<ShardRange> = .None }
 
@@ -83,8 +86,10 @@ priv fn queue_command(mut queue: CommandQueue, command: GatewayCommand) {
 priv fn next_command(mut queue: CommandQueue, shard: Shard, mut sent: SentCommands, now_ms: u64) -> Option<str> {
     sent.times_ms = [at for at in sent.times_ms if at + 60_000 > now_ms]
     if sent.times_ms.len() >= COMMANDS_PER_MINUTE { return .None }
-    let payload = if queue.presence != sent.presence {
+    sent.presence_times_ms = [at for at in sent.presence_times_ms if at + PRESENCE_WINDOW_MS > now_ms]
+    let payload = if queue.presence != sent.presence && sent.presence_times_ms.len() < PRESENCES_PER_WINDOW {
         sent.presence = queue.presence.clone()
+        sent.presence_times_ms.push(now_ms)
         if queue.presence is .Some(presence) { Option<str>.Some(command_payload(.UpdatePresence(presence.clone()))) } else { .None }
     } else {
         take_command(mut queue.waiting, shard)

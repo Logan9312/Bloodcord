@@ -518,3 +518,79 @@ test "audio waits until the people in the call can hear it" {
         }
     }
 }
+
+priv layer JoinsWhileStopping(ended: std.sync.Channel<VoiceError>): bloodcord.Handler needs { Voice, std.tasks.Tasks } {
+    fn events(mut on: bloodcord.Events) {
+        on.voice_state_update { _state =>
+            let _ = try std.tasks.sleep(std.time.millis(100))
+            match (try join_room(TEST_ROOM)) {
+                .Ok(call) => call.leave(),
+                .Err(why) => { let _ = ended.try_send(why.clone()) },
+            }
+        }
+    }
+}
+
+priv fn silent_fake() -> Fake {
+    Fake { state: std.sync.Shared.new_mutex<FakeCall>(FakeCall { port: 0, udp_port: 0 }), events: std.sync.Channel.new<bloodcord.Event>(0) }
+}
+
+priv fn drop_fake(move fake: Fake) -> Vec<str> {
+    let Fake { state, events } = move fake
+    let log = std.sync.Shared.with_mutex(state) { mut state => state.log.clone() }
+    std.sync.Shared.release_mutex(move state)
+    std.sync.Channel.release(move events)
+    log
+}
+
+test "joining while the bot stops fails instead of keeping it from stopping" {
+    provide { std.sys.Host, std.tasks.PoolTasks } { provide { LocalNames } {
+        let fake = silent_fake()
+        let ended = std.sync.Channel.new<VoiceError>(0)
+        defer std.sync.Channel.release(move ended)
+        let _ = fake.events.try_send(fake_state_event(.None))
+        std.sync.Channel.close(fake.events)
+        provide { FakeGateway(fake), FakeLog(fake) } { provide { Live } { provide { JoinsWhileStopping(ended) } {
+            race { { let _ = try bloodcord.run() }, { let _ = try std.tasks.sleep(std.time.millis(5_000)) } }
+        } } }
+        let why = ended.try_recv()
+        let _ = drop_fake(move fake)
+        assert why == .Ok(.Unreachable { detail: "the bot has stopped" })
+    } }
+}
+
+priv fn take_over(line: std.sync.Shared<Line>) {
+    std.sync.Shared.with(line) { on => let _ = std.sync.Shared.with_mutex(on.desk) { mut desk => take_guild(mut desk, on) } }
+}
+
+priv fn ask_to_move_and_leave(line: std.sync.Shared<Line>) needs { bloodcord.Gateway } {
+    std.sync.Shared.with(line) { on =>
+        ask_to_be_in(on, .Some(on.channel_id.value))
+        ask_to_be_in(on, .None)
+    }
+}
+
+test "a call that was replaced can't move or disconnect the bot" {
+    let fake = silent_fake()
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
+    let old = new_line(desk, .{ value: TEST_GUILD }, .{ value: TEST_ROOM }, .{})
+    let new = new_line(desk, .{ value: TEST_GUILD }, .{ value: OTHER_ROOM }, .{})
+    provide { FakeGateway(fake) } {
+        take_over(old)
+        take_over(new)
+        ask_to_move_and_leave(old)
+        ask_to_move_and_leave(new)
+    }
+    drop_line(move old)
+    drop_line(move new)
+    std.sync.Shared.release_mutex(move desk)
+    assert drop_fake(move fake) == ["join 5002", "leave"]
+}
+
+test "a new session on one shard keeps the channels of servers on others" {
+    let desk = Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() }
+    for id in [0u64, 1] { desk_guild(mut desk, .{ value: id << 22 }) { mut guild => guild.channel = .Some(TEST_ROOM) } }
+    desk_event(mut desk, bloodcord.Event.from_dispatch("READY", r#"{"v":10,"user":{"id":"1000","username":"bot","discriminator":"0"},"guilds":[],"session_id":"s","resume_gateway_url":"","shard":[1,2],"application":{"id":"9","flags":0}}"#))
+    let channels: Vec<Option<u64>> = [(desk.guilds.lookup(.{ value: id << 22 }) ?? GuildVoice {}).channel for id in [0u64, 1]]
+    assert channels == [.Some(TEST_ROOM), .None]
+}

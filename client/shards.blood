@@ -27,6 +27,10 @@ priv fn runs_here(guild_id: GuildId, range: ShardRange) -> bool {
 
 priv fn belongs_to(guild_id: GuildId, shard: Shard) -> bool { (guild_id.value >> 22) % shard.count == shard.index }
 
+priv fn shard_of(ready: ReadyEvent) -> Shard {
+    if ready.shard.len() == 2 { Shard { index: ready.shard[0].to_u64(), count: std.num.max(ready.shard[1], 1).to_u64() } } else { Shard {} }
+}
+
 priv fn logins_needed(range: ShardRange, resume: Vec<GatewaySession>) -> u64 {
     let needed: u64 = 0
     for index in range.first..range.first + range.count {

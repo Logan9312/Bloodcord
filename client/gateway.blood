@@ -295,19 +295,40 @@ priv fn wait_to_login(login: Login, logins: std.sync.Shared<std.sync.Mutex<Login
     }
 }
 
+priv fn wait_for_another_login(bot: Bot, login: Login, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>) -> bool
+    needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { GatewayError } {
+    while wait_to_login(login, logins) {
+        let gateway = wait_for_gateway(bot)?
+        if gateway is .Some(found) {
+            let limit = found.session_start_limit
+            let shards_at_once = std.num.min(std.num.max(limit.max_concurrency, 1).to_u64(), login.range.count)
+            let .Some(wait_ms) = login_reset_wait_ms(limit, shards_at_once) else { return true }
+            std.sync.Shared.with_mutex(logins) { mut state => login_unused(mut state, login.shard) }
+            std.Log.warn("Discord allows ${limit.remaining} more logins, waiting ${wait_ms / 1_000}s for more")
+            if !pause(wait_ms) { return false }
+        } else { return false }
+    }
+    false
+}
+
 priv fn run_shard(
     bot: Bot, login: Login, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>,
     move link: Link, sink: std.sync.Channel<Event>,
 )
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log }
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange }
     fails { GatewayError } {
     errdefer note_no_session(bot, login.shard)
     let name = if login.shard.count == 1 { "" } else { "shard ${login.shard.index}: " }
+    let login_is_allowed = next_opening(link) is .Identify
     loop {
         let opening = next_opening(link)
         let longest_wait_ms = longest_wait_ms(link)
         if longest_wait_ms > 0 && !pause(longest_wait_ms / 2 + random_below(longest_wait_ms / 2)) { return }
-        if opening is .Identify && !wait_to_login(login, logins) { return }
+        if opening is .Identify {
+            let may_login = if login_is_allowed { wait_to_login(login, logins) } else { wait_for_another_login(bot, login, logins)? }
+            if !may_login { return }
+            login_is_allowed = false
+        }
 
         let progress = Progress {}
         let ended = try gateway_connection(bot, login, sink, logins, opening, mut link, mut progress)
@@ -331,7 +352,7 @@ priv fn run_shard(
 priv fn run_shards(
     bot: Bot, config: GatewayConfig, intents: u64, range: ShardRange, max_concurrency: i64, sink: std.sync.Channel<Event>,
 ) -> Option<GatewayError>
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange } {
     let logins = std.sync.Shared.new_mutex<LoginSlots>(login_slots(max_concurrency))
     defer std.sync.Shared.release_mutex(move logins)
     let url = compressed_url(config.gateway_url, config.compression)

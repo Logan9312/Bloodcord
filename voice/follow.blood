@@ -45,12 +45,15 @@ priv fn send_changed_options(line: Line, route: Route) needs { bloodcord.Gateway
 priv fn ask_to_be_in(line: Line, channel: Option<u64>) needs { bloodcord.Gateway } {
     if channel is .Some(_) { line.options_changed.store(false, .Release) }
     let options = std.sync.Mutex.with(line.options) { mut options => options.clone() }
-    bloodcord.Gateway.send_command(.UpdateVoiceState(bloodcord.GatewayVoiceState {
+    let wanted = bloodcord.GatewayVoiceState {
         guild_id: line.guild_id,
         channel_id: if channel is .Some(value) { .Some(bloodcord.ChannelId { value }) } else { .None },
         self_mute: options.self_mute,
         self_deaf: options.self_deaf,
-    }))
+    }
+    std.sync.Shared.with_mutex(line.desk) { mut desk =>
+        if holds_guild(desk, line) { bloodcord.Gateway.send_command(.UpdateVoiceState(wanted)) }
+    }
 }
 
 priv fn take_guild(mut desk: Desk, line: Line) -> Option<u64> {
@@ -66,13 +69,16 @@ priv fn current_channel(line: Line) -> Option<u64> {
     std.sync.Shared.with_mutex(line.desk) { mut desk => if desk.guilds.lookup(line.guild_id) is .Some(guild) { guild.channel } else { .None } }
 }
 
-priv fn give_up_guild(mut desk: Desk, line: Line) -> bool {
-    let guild = desk.guilds.lookup(line.guild_id) ?? GuildVoice {}
-    if guild.line != line.id { return false }
-    guild.line = 0
-    guild.news = []
-    let _ = desk.guilds.put(line.guild_id, guild)
-    true
+priv fn holds_guild(desk: Desk, line: Line) -> bool {
+    desk.guilds.lookup(line.guild_id) is .Some(guild) && guild.line == line.id
+}
+
+priv fn give_up_guild(mut desk: Desk, line: Line) {
+    if !holds_guild(desk, line) { return }
+    desk_guild(mut desk, line.guild_id) { mut guild =>
+        guild.line = 0
+        guild.news = []
+    }
 }
 
 priv fn start_joining(line: Line, current: Option<u64>, mut trip: Trip) needs { bloodcord.Gateway, std.sys.Clock } {
@@ -174,6 +180,6 @@ priv fn follow_call(line: Line) -> VoiceError needs { CallNeeds } fails { VoiceE
 
 priv fn run_call(line: Line) needs { CallNeeds } {
     end_line(line, match (try follow_call(line)) { .Ok(why) => why.clone(), .Err(why) => why.clone() })
-    let was_ours = std.sync.Shared.with_mutex(line.desk) { mut desk => give_up_guild(mut desk, line) }
-    if was_ours { ask_to_be_in(line, .None) }
+    ask_to_be_in(line, .None)
+    std.sync.Shared.with_mutex(line.desk) { mut desk => give_up_guild(mut desk, line) }
 }
