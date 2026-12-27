@@ -323,3 +323,36 @@ test "calls to Discord share one connection" {
         }
     }
 }
+
+test "large uploads get the time they need" {
+    assert time_allowed(.Empty).headers_ms == 30_000
+    let allowed = time_allowed(.Bytes([0 for _ in 0..1_600_000u64]))
+    assert allowed.headers_ms == 130_000 && allowed.total_ms == 0
+}
+
+priv fn answer_with(listener: std.os.Fd, body: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return }
+    let sock = move accepted
+    try {
+        let _ = read_request(mut sock)?
+        respond(mut sock, 200, body)?
+    } catch { _ => () }
+    sock.close_before(deadline_in(1_000))
+}
+
+test "a reply can be larger than 8 MiB" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let bot = local_bot(listener)?
+        defer bot.close()
+        let line = "x".repeat(1_000)
+        let long = std.text.join([line.clone() for _ in 0..9_000u64], "")
+        scope {
+            let discord = fork { answer_with(listener, long) }
+            let reply = try { send_as(bot, Request { method: .Get, path: "/users/@me" })? } catch { err => "$err" }
+            std.tasks.Task.join_ok(move discord)
+            assert reply.len() == 9_000_000
+        }
+    }
+}

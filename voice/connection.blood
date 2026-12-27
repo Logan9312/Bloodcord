@@ -332,7 +332,6 @@ priv fn connect_and_talk(line: Line, session: Session, mut trip: Trip, mut talk:
         .Ok(opened) => {
             let Opened { socket, transport, ssrc } = move opened
             trip.joined = true
-            let _ = line.joined.try_send(())
             let end = talk_and_listen(line, session, socket, PacketSender { transport, ssrc }, mut trip, move conn, mut talk)
             std.sys.Net.close_quiet(move socket)
             end

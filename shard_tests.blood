@@ -20,7 +20,7 @@ test "each shard takes the commands for its own servers" {
     let sent = SentCommands {}
     assert next_command(mut queue, zero, mut sent, 0) == .Some(r#"{"op":31,"d":{"guild_ids":["8388608"]}}"#)
     assert next_command(mut queue, zero, mut sent, 0) == .None
-    assert next_command(mut queue, one, mut sent, 0) == .Some(r#"{"op":8,"d":{"guild_id":"4194304","limit":0}}"#)
+    assert next_command(mut queue, one, mut sent, 0) == .Some(r#"{"op":8,"d":{"guild_id":"4194304","query":"","limit":0}}"#)
     assert next_command(mut queue, one, mut sent, 0) == .Some(r#"{"op":31,"d":{"guild_ids":["4194304","12582912"]}}"#)
     assert queue.waiting.len() == 0
 }

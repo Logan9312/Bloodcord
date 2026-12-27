@@ -25,6 +25,7 @@ priv struct Line {
     incoming: std.sync.Channel<VoicePacket>,
     joined: std.sync.Channel<()>,
     left: std.sync.Atomic<bool>,
+    is_listening: std.sync.Atomic<bool>,
     ended: std.sync.Mutex<Option<VoiceError>>,
 }
 
@@ -48,6 +49,7 @@ priv fn new_line(desk: std.sync.Shared<std.sync.Mutex<Desk>>, guild_id: bloodcor
         incoming: std.sync.Channel.new<VoicePacket>(PACKETS_KEPT),
         joined: std.sync.Channel.new<()>(1),
         left: std.sync.Atomic.new(false),
+        is_listening: std.sync.Atomic.new(false),
         ended: std.sync.Mutex.new<Option<VoiceError>>(.None),
     })
 }
@@ -86,7 +88,10 @@ pub fn Call.send(call: Call, opus: [u8]) fails { VoiceError } {
 }
 
 pub fn Call.receive(call: Call) -> VoicePacket fails { VoiceError } {
-    let packet = std.sync.Shared.with(call.line) { line => (try line.incoming.recv()).ok() }
+    let packet = std.sync.Shared.with(call.line) { line =>
+        line.is_listening.store(true, .Release)
+        (try line.incoming.recv()).ok()
+    }
     let .Some(received) = packet else { fail std.sync.Shared.with(call.line) { line => why_ended(line) } }
     received
 }

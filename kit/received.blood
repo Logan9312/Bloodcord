@@ -36,16 +36,16 @@ pub fn MessageCommand.reply(x: MessageCommand, content: str) needs { Rest } fail
 pub fn ComponentUse.reply(x: ComponentUse, content: str) needs { Rest } fails { ApiError } { x.interaction.reply(content)? }
 pub fn ModalSubmit.reply(x: ModalSubmit, content: str) needs { Rest } fails { ApiError } { x.interaction.reply(content)? }
 
-pub fn ModalSubmit.text(x: ModalSubmit, custom_id: str) -> str {
+pub fn ModalSubmit.text(x: ModalSubmit, custom_id: str) -> Option<str> {
     for field in x.fields {
-        if field.custom_id == custom_id && field.value is .Some(.Text(text)) { return text.clone() }
+        if field.custom_id == custom_id && field.value is .Some(.Text(text)) { return .Some(text.clone()) }
     }
-    ""
+    .None
 }
 
-pub fn ModalSubmit.values(x: ModalSubmit, custom_id: str) -> Vec<str> {
-    for field in x.fields { if field.custom_id == custom_id { return field.values.clone() } }
-    []
+pub fn ModalSubmit.values(x: ModalSubmit, custom_id: str) -> Option<Vec<str>> {
+    for field in x.fields { if field.custom_id == custom_id { return .Some(field.values.clone()) } }
+    .None
 }
 
 priv fn submitted_fields(components: Vec<SubmittedComponent>) -> Vec<SubmittedField> {

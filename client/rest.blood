@@ -79,9 +79,25 @@ priv fn http_exchange(bot: Bot, request: Request) -> Answer needs { http.Client,
     }
 }
 
+priv const REPLY_WAIT_MS: u64 = 30_000
+priv const SLOWEST_UPLOAD_BYTES_PER_MS: u64 = 16
+
+priv fn time_allowed(body: http.ClientBody) -> http.ClientTimeout {
+    http.ClientTimeout { headers_ms: REPLY_WAIT_MS + body_length(body) / SLOWEST_UPLOAD_BYTES_PER_MS, total_ms: 0 }
+}
+
+priv fn body_length(body: http.ClientBody) -> u64 {
+    match body {
+        .Empty => 0,
+        .Bytes(data) => data.len(),
+        .Text(data) | .Json(data) => data.len(),
+    }
+}
+
 priv fn answer_to(move call: http.ClientRequest) -> Answer needs { http.Client } fails { ApiError } {
     try {
-        let reply = http.Client.execute(call)?
+        let allowed = time_allowed(call.body)
+        let reply = http.Client.execute((move call).with_timeout(allowed).with_max_response_bytes(std.u64.MAX))?
         Answer {
             status: reply.status,
             body: reply.text()?,
