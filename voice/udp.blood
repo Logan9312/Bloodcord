@@ -105,8 +105,17 @@ priv fn hear(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket: 
     }
 }
 
-priv fn next_frame(outgoing: std.sync.Channel<Frame>, silent_frames_left: u64) -> std.Result<Frame, std.sync.RecvTimeoutError> {
-    outgoing.recv_timeout(if silent_frames_left > 0 { 0 } else { KEEP_ALIVE_MS * 1_000_000 })
+priv const FRAME_CHECK_MS: u64 = 10
+
+priv fn next_frame(line: Line, session: Session, silent_frames_left: u64) -> std.Result<Frame, std.sync.RecvTimeoutError>
+    needs { std.sys.Clock, std.tasks.Tasks } {
+    let keep_alive_at = now_ms() + (if silent_frames_left > 0 { 0 } else { KEEP_ALIVE_MS })
+    while !session.is_over.load(.Acquire) && !std.tasks.scope_cancelled() {
+        let next = line.outgoing.recv_timeout(0)
+        if !(next is .Err(.Timeout)) || now_ms() >= keep_alive_at { return next }
+        if !pause(FRAME_CHECK_MS) { break }
+    }
+    .Err(.Timeout)
 }
 
 priv fn skip_time(mut sender: PacketSender, last_ended_at: u64, resumes_at: u64) {
@@ -132,15 +141,15 @@ priv fn speak(line: Line, session: Session, socket: std.os.Fd, move sender: Pack
     let silent_frames_left: u64 = 0
     let next_at: u64 = 0
     let failed_sends: u64 = 0
-    while !session.is_over.load(.Acquire) {
+    loop {
         let was_silent = silent_frames_left == 0
-        let Frame { opus, samples } = match next_frame(line.outgoing, silent_frames_left) {
+        let Frame { opus, samples } = match next_frame(line, session, silent_frames_left) {
             .Ok(frame) => {
                 silent_frames_left = SILENT_FRAMES
                 frame.clone()
             },
             .Err(why) => {
-                if std.tasks.scope_cancelled() { return }
+                if session.is_over.load(.Acquire) || std.tasks.scope_cancelled() { return }
                 if was_silent {
                     if why is .Closed { return }
                     let _ = try std.sys.Net.send(socket, [0, 0, 0, 0, 0, 0, 0, 0])

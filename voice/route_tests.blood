@@ -8,6 +8,7 @@ priv struct World {
     route: Route,
     in_channel: Option<u64> = .None,
     last_server: u64 = 0,
+    needs_server: bool = false,
     asked: Vec<Option<u64>> = [],
     events: Vec<RouteNews> = [],
     connected_to: Option<VoiceServer> = .None,
@@ -22,7 +23,7 @@ priv struct World {
 }
 
 @derive(Copy, Eq, std.Show)
-priv enum Happening { DiscordReads, BotReads, Kick, MoveToOtherRoom, ChangeServer, SessionLost, Rejoin }
+priv enum Happening { DiscordReads, GiveServer, BotReads, Kick, MoveToOtherRoom, ChangeServer, SessionLost, Rejoin }
 
 @derive(Copy)
 priv struct Joining { mistake: Mistake }
@@ -30,6 +31,7 @@ priv struct Joining { mistake: Mistake }
 priv fn given_server(number: u64) -> VoiceServer { VoiceServer { token: "token$number", endpoint: "voice" } }
 
 priv fn world_give_server(mut world: World) {
+    world.needs_server = false
     world.last_server += 1
     world.events.push(.Server(given_server(world.last_server)))
 }
@@ -37,7 +39,7 @@ priv fn world_give_server(mut world: World) {
 priv fn world_enter(mut world: World, channel: u64) {
     world.in_channel = .Some(channel)
     world.events.push(.InChannel { channel, session: "session" })
-    world_give_server(mut world)
+    world.needs_server = true
 }
 
 priv fn world_begin(mut world: World, mistake: Mistake) {
@@ -67,6 +69,7 @@ impl verify.Model<World, Happening> for Joining {
         if s.removed { return }
         if !s.asked.is_empty() { out.push(.DiscordReads) }
         if !s.events.is_empty() { out.push(.BotReads) }
+        if s.needs_server { out.push(.GiveServer) }
         if s.in_channel is .Some(_) {
             if s.kicks > 0 { out.push(.Kick) }
             if s.moves > 0 { out.push(.MoveToOtherRoom) }
@@ -86,9 +89,11 @@ impl verify.Model<World, Happening> for Joining {
                     if world.in_channel != asked { world_enter(mut world, channel) }
                 } else if world.in_channel is .Some(_) {
                     world.in_channel = .None
+                    world.needs_server = false
                     world.events.push(.OutOfChannel)
                 }
             },
+            .GiveServer => world_give_server(mut world),
             .BotReads => {
                 let news = world.events[0].clone()
                 let _ = try world.events.remove(0)
@@ -108,6 +113,7 @@ impl verify.Model<World, Happening> for Joining {
             .Kick => {
                 world.kicks -= 1
                 world.was_kicked = true
+                world.needs_server = false
                 world.in_channel = .None
                 world.events.push(.OutOfChannel)
             },
@@ -118,7 +124,7 @@ impl verify.Model<World, Happening> for Joining {
             .ChangeServer => {
                 world.server_changes -= 1
                 world.events.push(.NoServer)
-                world_give_server(mut world)
+                world.needs_server = true
             },
             .SessionLost => {
                 world.losses -= 1
@@ -133,12 +139,13 @@ impl verify.Model<World, Happening> for Joining {
 
     fn check(_m: Self, s: World, mut broken: Vec<verify.FailureId>) {
         if s.removed && !s.was_kicked { broken.push(verify.FailureId.invariant("joining", .Custom("left without being removed"))) }
-        if s.removed || !s.asked.is_empty() || !s.events.is_empty() || s.waits_to_rejoin { return }
+        if s.removed || !s.asked.is_empty() || !s.events.is_empty() || s.needs_server || s.waits_to_rejoin { return }
         if s.in_channel is .Some(channel) {
             if s.connected_to != .Some(given_server(s.last_server)) { broken.push(verify.FailureId.invariant("joining", .Custom("not on the newest server"))) }
             if s.route.channel != channel { broken.push(verify.FailureId.invariant("joining", .Custom("wrong room"))) }
         } else {
             if !s.was_kicked { broken.push(verify.FailureId.invariant("joining", .Custom("never joined"))) }
+            if s.was_kicked { broken.push(verify.FailureId.invariant("joining", .Custom("waits forever after being removed"))) }
             if s.connected_to is .Some(_) { broken.push(verify.FailureId.invariant("joining", .Custom("connected after being removed"))) }
         }
     }

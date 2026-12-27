@@ -47,7 +47,7 @@ priv fn route_news(mut route: Route, news: RouteNews) -> RouteStep {
         },
         .Joining => match news {
             .OutOfChannel => {
-                route.session = .None
+                if route.session is .Some(_) { return .Removed }
                 route.server = .None
                 .Wait
             },

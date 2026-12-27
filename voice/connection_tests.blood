@@ -383,6 +383,39 @@ test "a bot stops talking to the old server while that is slow to hang up" {
     }
 }
 
+test "a stopped sender leaves later audio for the next voice server" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let listener = std.sys.bind_udp(std.sys.SocketAddr.localhost(0))?
+        defer std.sys.Net.close_quiet(move listener)
+        std.sys.Net.set_nonblocking(listener, true)?
+        let socket = open_udp("127.0.0.1", std.sys.Net.local_port(listener)?)?
+        defer std.sys.Net.close_quiet(move socket)
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
+        defer std.sync.Shared.release_mutex(move desk)
+        let line = new_line(desk, bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: TEST_ROOM }, .{})
+        defer drop_line(move line)
+        let talking = dave(TEST_BOT, TEST_ROOM)?
+        talking.sending = .Plain
+        let session = new_session(talking)
+        defer drop_session(move session)
+        let packet = std.bytes.Bytes.new()
+        std.sync.Shared.with(line) { on =>
+            scope {
+                let speaking = fork { let _ = try speak(on, session, socket, PacketSender { transport: fake_transport(1), ssrc: 1 }) }
+                assert (try on.joined.recv()) is .Ok(_)
+                let _ = try std.tasks.sleep(std.time.millis(50))
+                let stopped_at = now_ms()
+                session.is_over.store(true, .Release)
+                std.tasks.Task.join_ok(move speaking)
+                assert now_ms() - stopped_at < 1_000
+                assert on.outgoing.try_send(Frame { opus: [0xf8, 1], samples: 960 }).is_ok()
+                assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Err(_)
+                assert on.outgoing.try_recv() is .Ok(kept) && kept.opus == [0xf8, 1]
+            }
+        }
+    }
+}
+
 test "a bot that is removed stays out" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         for trouble in [Trouble.Kick, .KickAndClose] {
