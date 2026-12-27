@@ -17,7 +17,7 @@ priv struct LimitWorld {
 }
 
 @derive(Copy, Eq, Ord, Hash, std.Show)
-priv enum LimitAction { TrySend, Arrive { flight: u64 }, Lose { flight: u64 }, Tick }
+priv enum LimitAction { TrySend, Arrive { flight: u64 }, Lose { flight: u64 }, LoseLimits { flight: u64 }, Tick }
 
 @derive(Copy)
 priv struct LimitModel { last_tick: u64, most_in_flight: u64, most_lost_replies: u64 }
@@ -36,7 +36,7 @@ impl verify.Model<LimitWorld, LimitAction> for LimitModel {
     fn actions(m: Self, world: LimitWorld, mut out: Vec<LimitAction>) {
         if world.now < m.last_tick { out.push(.Tick) }
         if world.flights.len() < m.most_in_flight { out.push(.TrySend) }
-        for flight in 0..world.flights.len() { out.push(.Arrive { flight }); if world.lost_replies < m.most_lost_replies { out.push(.Lose { flight }) } }
+        for flight in 0..world.flights.len() { out.push(.Arrive { flight }); if world.lost_replies < m.most_lost_replies { out.push(.Lose { flight }); out.push(.LoseLimits { flight }) } }
     }
 
     fn step(_m: Self, before: LimitWorld, action: LimitAction) -> Option<LimitWorld> {
@@ -48,9 +48,9 @@ impl verify.Model<LimitWorld, LimitAction> for LimitModel {
                 .WaitUntil { ms } => world.stuck = ms <= world.now,
                 .WaitForReply => world.stuck = world.flights.len() == 0,
             },
-            .Lose { flight } => {
+            .Lose { flight } | .LoseLimits { flight } => {
                 let generation = match (world.flights.remove(flight) ?? return .None) { .ToDiscord { generation } | .ToBot { generation, .. } => generation }
-                bucket_replied(mut world.bucket, generation, .Unknown, world.now)
+                bucket_replied(mut world.bucket, generation, if action is .Lose { .. } { .Unknown } else { .Unlimited }, world.now)
                 world.lost_replies += 1
             },
             .Arrive { flight } => match (world.flights.remove(flight) ?? return .None) {
@@ -83,7 +83,7 @@ test "no order or delay of replies makes requests go over a limit or get stuck" 
     check_every_order(LimitModel { last_tick: 9, most_in_flight: 4, most_lost_replies: 0 })
 }
 
-test "lost replies never leave requests stuck" {
+test "lost replies, and replies without limits, never leave requests stuck" {
     check_every_order(LimitModel { last_tick: 5, most_in_flight: 2, most_lost_replies: 2 })
 }
 
@@ -218,6 +218,66 @@ test "routes share a limit per channel, server or webhook, not per message or us
     assert !route_of(.Post, "/interactions/1/token/callback").has_limits
 }
 
+test "a reply without limits doesn't replace the limit already known" {
+    let bucket = Bucket {}
+    assert bucket_turn(mut bucket, 0) == .Go(0)
+    bucket_replied(mut bucket, 0, .Limited { limit: 2, remaining: 1, reset_after_ms: 2_000 }, 0)
+    assert bucket_turn(mut bucket, 10) == .Go(0)
+    bucket_replied(mut bucket, 0, .Unlimited, 10)
+    assert bucket_turn(mut bucket, 20) == .WaitUntil { ms: 2_000 }
+    for _ in 0..2 { assert bucket_turn(mut bucket, 2_000) is .Go(_) }
+    assert bucket_turn(mut bucket, 2_000) is .WaitForReply
+}
+
+test "a limit Discord starts to report applies at once" {
+    let bucket = Bucket {}
+    assert bucket_turn(mut bucket, 0) == .Go(0)
+    bucket_replied(mut bucket, 0, .Unlimited, 0)
+    assert bucket_turn(mut bucket, 0) == .Go(0) && bucket_turn(mut bucket, 0) == .Go(0)
+    bucket_replied(mut bucket, 0, .Limited { limit: 2, remaining: 1, reset_after_ms: 500 }, 10)
+    assert bucket_turn(mut bucket, 20) == .WaitUntil { ms: 510 }
+    bucket_replied(mut bucket, 0, .Unlimited, 30)
+    assert bucket_turn(mut bucket, 40) == .WaitUntil { ms: 510 }
+    assert bucket_turn(mut bucket, 510) is .Go(_)
+}
+
+test "a route that joins an unlimited bucket brings its limit" {
+    let shared = Bucket {}
+    assert bucket_turn(mut shared, 0) == .Go(0)
+    bucket_replied(mut shared, 0, .Unlimited, 0)
+    assert bucket_turn(mut shared, 0) is .Go(_)
+    route_joined(mut shared, .Limited { limit: 2, remaining: 1, reset_after_ms: 500 }, 0)
+    assert bucket_turn(mut shared, 0) == .WaitUntil { ms: 500 }
+}
+
+test "requests already sent count towards the bucket Discord names" {
+    let limits = rate_limits_new()
+    let route = route_of(.Get, "/channels/1/messages")
+    let .Go(first) = take_turn(mut limits, route, 0) else { assert false; return }
+    turn_finished(mut limits, route, first, .None, .Unlimited, .Nothing, 0)
+    let .Go(second) = take_turn(mut limits, route, 0) else { assert false; return }
+    let .Go(third) = take_turn(mut limits, route, 0) else { assert false; return }
+    turn_finished(mut limits, route, second, .Some("named"), .Limited { limit: 2, remaining: 1, reset_after_ms: 500 }, .Nothing, 10)
+    assert take_turn(mut limits, route, 20) == .WaitUntil { ms: 510 }
+    turn_finished(mut limits, route, third, .Some("named"), .Limited { limit: 2, remaining: 0, reset_after_ms: 480 }, .Nothing, 30)
+    for _ in 0..2 { assert take_turn(mut limits, route, 510) is .Go(_) }
+    assert take_turn(mut limits, route, 510) == .WaitForReply
+}
+
+test "requests in one channel are still counted when another channel's reply names the bucket" {
+    let limits = rate_limits_new()
+    let here = route_of(.Get, "/channels/1/messages")
+    let there = route_of(.Get, "/channels/2/messages")
+    let .Go(first) = take_turn(mut limits, here, 0) else { assert false; return }
+    let .Go(second) = take_turn(mut limits, there, 0) else { assert false; return }
+    turn_finished(mut limits, here, first, .Some("named"), .Limited { limit: 1, remaining: 0, reset_after_ms: 500 }, .Nothing, 10)
+    assert take_turn(mut limits, there, 20) == .WaitForReply
+    turn_finished(mut limits, there, second, .Some("renamed"), .Limited { limit: 1, remaining: 0, reset_after_ms: 500 }, .Nothing, 30)
+    assert take_turn(mut limits, there, 40) == .WaitUntil { ms: 530 }
+    assert take_turn(mut limits, there, 530) is .Go(_)
+    for bucket in limits.buckets.values() { assert bucket.in_flight <= 1 }
+}
+
 test "routes Discord puts in the same bucket share its limit" {
     let limits = rate_limits_new()
     let read = route_of(.Get, "/channels/1/messages")
@@ -242,6 +302,9 @@ test "a global refusal doesn't hold up other follow-ups, but a refused one waits
     assert message == .WaitUntil { ms: 3_010 }
     let follow_up = take_turn(mut limits, route_of(.Post, "/webhooks/2000/other"), 20)
     assert follow_up is .Go(_)
+    let of_unknown_bot = Route { is_for_interaction: true, ..route_of(.Post, "/webhooks/3000/token") }
+    let turn = take_turn(mut limits, of_unknown_bot, 20)
+    assert turn is .Go(_)
 }
 
 test "the bot learns its application ID when a session starts" {
@@ -290,6 +353,14 @@ test "a search waits until Discord has built its index" {
         let sent = send_together(FakeRules { refuse_first: 2, retry_after: 3.0, refusal_status: 202 }, [search])
         assert sent.served == 1 && sent.failures.len() == 0
         assert sent.took_ms >= 6_000 && sent.took_ms < 7_000
+    }
+}
+
+test "a write Discord accepted isn't sent again" {
+    provide { SimulatedTime } {
+        let write = Request { method: .Post, path: "/channels/1/messages" }
+        let sent = send_together(FakeRules { refuse_first: 1, retry_after: 3.0, refusal_status: 202 }, [write])
+        assert sent.served == 0 && sent.failures.len() == 0
     }
 }
 

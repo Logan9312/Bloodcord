@@ -37,9 +37,14 @@ priv fn remember_limits(mut world: SharedWorld, limits: RateLimits) {
     world.names = []
     world.buckets = []
     limits.discord_names.for_each { template, name => world.names.push((template.clone(), name.clone())) }
-    limits.buckets.for_each { key, bucket => world.buckets.push((key.clone(), bucket)) }
+    limits.buckets.for_each { key, bucket => world.buckets.push((key.clone(), bucket.clone())) }
     world.names.sort()
     world.buckets.sort()
+}
+
+priv fn is_counted_in(buckets: Vec<(str, Bucket)>, sent: Sent, key: str) -> bool {
+    if sent.ticket.bucket == key { return true }
+    buckets.any({ held => held.0 == sent.ticket.bucket && held.1.moved_to is .Some(moved) && moved.bucket == key })
 }
 
 impl verify.Named<SharedAction> for SharedModel {
@@ -71,7 +76,9 @@ impl verify.Model<SharedWorld, SharedAction> for SharedModel {
                 clean_up(mut limits, world.now)
             },
             .TrySend { route } => {
-                match take_turn(mut limits, shared_route(route), world.now) {
+                let turn = take_turn(mut limits, shared_route(route), world.now)
+                remember_limits(mut world, limits)
+                match turn {
                     .Go(ticket) => {
                         world.sent.push(Sent { route, ticket, foreseeable: true })
                         if world.sent.any({ sent => sent.ticket.bucket != SHARED_KEY }) {
@@ -84,7 +91,7 @@ impl verify.Model<SharedWorld, SharedAction> for SharedModel {
                     },
                     .WaitForReply => {
                         let waiting_on = bucket_key(limits, shared_route(route))
-                        if !world.sent.any({ other => other.ticket.bucket == waiting_on }) { world.broken.push("only waits for a reply that is coming") }
+                        if !world.sent.any({ other => is_counted_in(world.buckets, other, waiting_on) }) { world.broken.push("only waits for a reply that is coming") }
                     },
                 }
             },
@@ -113,7 +120,7 @@ impl verify.Model<SharedWorld, SharedAction> for SharedModel {
             if !world.buckets.any({ held => held.0 == sent.ticket.bucket }) { broken.push(broken_rule("keeps a bucket while a reply is coming")) }
         }
         for (key, bucket) in world.buckets {
-            let waiting = world.sent.filter { sent => sent.ticket.bucket == key }
+            let waiting = world.sent.filter { sent => is_counted_in(world.buckets, sent, key) }
             if bucket.in_flight != waiting.len() { broken.push(broken_rule("counts every request in flight")) }
         }
     }

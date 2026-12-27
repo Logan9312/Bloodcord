@@ -76,7 +76,7 @@ priv fn indexing_wait_ms(answer: Answer) -> u64 needs { std.Log } {
 
 priv fn limited_send(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, request: Request) -> str
     needs { Exchange, std.sys.Clock, std.tasks.Tasks, std.Log } fails { ApiError } {
-    let route = route_of(request.method, request.path)
+    let route = Route { is_for_interaction: request.is_for_interaction, ..route_of(request.method, request.path) }
     loop {
         let ticket: Option<Ticket> = if route.has_limits { .Some(wait_for_turn(shared, route)?) } else { .None }
         let answer = try { Exchange.exchange(request)? } catch {
@@ -87,7 +87,7 @@ priv fn limited_send(shared: std.sync.Shared<std.sync.Mutex<RateLimits>>, reques
         }
         let block = block_from(answer)
         if ticket is .Some(ticket) { finish(shared, route, ticket, answer.limit_name, quota_from(answer), block) }
-        let still_indexing = answer.status == 202
+        let still_indexing = answer.status == 202 && request.method is .Get
         if answer.status >= 200 && answer.status <= 299 && !still_indexing { return answer.body.clone() }
         if answer.status != 429 && !still_indexing { fail api_error_from(answer.status, answer.body) }
 

@@ -144,9 +144,10 @@ test "a bot that outgrows its shards starts again with more, unless you chose th
             provide { bloodcord.Live(bot, gateway) } {
                 scope {
                     let discord = fork { serve_twice(listener, chosen is .Recommended, first, second) }
+                    let started = now_ms()
                     let ended: Option<GatewayError> = try { run_with([]) { _ => Result<(), ApiError>.Ok(()) }?; .None } catch { err => .Some(err) }
                     assert std.tasks.Task.join_ok(move discord) == ""
-                    if chosen is .Recommended { assert ended == .Some(.DisallowedIntents) } else { assert ended is .Some(.Refused { code: 4011, .. }) }
+                    if chosen is .Recommended { assert ended == .Some(.DisallowedIntents) && now_ms() - started >= LOGIN_GAP_MS } else { assert ended is .Some(.Refused { code: 4011, .. }) }
                 }
             }
         }
@@ -241,10 +242,73 @@ test "a bot without enough logins left waits for the reset, then asks Discord ag
 test "only this process's shards that can't resume need a login" {
     let range = ShardRange { first: 2, count: 2, total: 5 }
     let saved = GatewaySession { shard: 2, total: 5, id: "s", sequence: 1 }
-    assert logins_needed(range, []) == 2
-    assert logins_needed(range, [saved.clone()]) == 1
-    assert logins_needed(range, [GatewaySession { total: 4, ..saved.clone() }, GatewaySession { shard: 0, ..saved }]) == 2
+    let bot = bot("test-token")
+    defer bot.close()
+    assert shards_to_login(bot, [], range) == [2, 3]
+    assert shards_to_login(bot, [saved.clone()], range) == [3]
+    assert shards_to_login(bot, [GatewaySession { total: 4, ..saved.clone() }, GatewaySession { shard: 0, ..saved }], range) == [2, 3]
     let limit = SessionStartLimit { total: 1_000, remaining: 2, reset_after: 60_000, max_concurrency: 1 }
     assert login_reset_wait_ms(limit, 2) is .None
     assert login_reset_wait_ms(limit, 3) == .Some(60_000)
+}
+
+test "logging in again needs one login for each shard doing so" {
+    let logins = login_slots(2, [2])
+    assert take_login_slot(mut logins, Shard { index: 1, count: 3 }, 0) is .None
+    assert logins_promised(logins) == 2
+    assert take_login_slot(mut logins, Shard { index: 2, count: 3 }, 0) is .None
+    assert logins_promised(logins) == 2
+    login_unused(mut logins, Shard { index: 1, count: 3 })
+    login_sent(mut logins, Shard { index: 2, count: 3 }, 0)
+    assert logins_promised(logins) == 0
+}
+
+test "logging in again leaves enough logins for shards that haven't started" {
+    provide { SimulatedTime } {
+        let bot = bot("test-token")
+        defer bot.close()
+        let left = std.sync.Channel.new<u64>(0)
+        defer std.sync.Channel.release(move left)
+        for remaining in [1u64, 2] { let _ = left.try_send(remaining) }
+        let logins = std.sync.Shared.new_mutex<LoginSlots>(login_slots(1, [2]))
+        let login = Login { url: "", intents: 0, large_threshold: .None, shard: Shard { index: 0, count: 3 }, range: ShardRange { first: 0, count: 3, total: 3 }, keep_session: false }
+        defer std.sync.Shared.release_mutex(move logins)
+        provide { LoginsLeft(left) } { assert wait_to_login(bot, login, logins)? }
+        assert left.try_recv() is .Err(_)
+    }
+}
+
+test "a login sent while asking how many are left is counted once" {
+    for first_answer in [Option<u64>.Some(2), .None] {
+        provide { SimulatedTime } {
+            let bot = bot("test-token")
+            defer bot.close()
+            let left = std.sync.Channel.new<Option<u64>>(0)
+            defer std.sync.Channel.release(move left)
+            for answer in [first_answer, .Some(1), .Some(1)] { let _ = left.try_send(answer) }
+            let logins = std.sync.Shared.new_mutex<LoginSlots>(login_slots(2, [1]))
+            defer std.sync.Shared.release_mutex(move logins)
+            let counted = provide { LoginWhileAsking(logins, left) } { count_logins(bot, logins)? }
+            let .Some((limit, promised)) = counted else { assert false; return }
+            assert limit.remaining == 1 && promised == 0
+        }
+    }
+}
+
+priv layer LoginWhileAsking(logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>, left: std.sync.Channel<Option<u64>>): Exchange {
+    fn exchange(_request: Request) -> Answer fails { ApiError } {
+        std.sync.Shared.with_mutex(logins) { mut state => if state.starting.contains(1) { login_sent(mut state, Shard { index: 1, count: 2 }, 0) } }
+        let .Some(remaining) = left.try_recv().ok() ?? .None else { fail .Transport { detail: "offline" } }
+        logins_left_answer(remaining)
+    }
+}
+
+priv layer LoginsLeft(left: std.sync.Channel<u64>): Exchange {
+    fn exchange(_request: Request) -> Answer fails { ApiError } {
+        logins_left_answer(left.try_recv().ok() ?? 0)
+    }
+}
+
+priv fn logins_left_answer(remaining: u64) -> Answer {
+    Answer { status: 200, body: "{\"url\":\"\",\"shards\":3,\"session_start_limit\":{\"total\":1000,\"remaining\":$remaining,\"reset_after\":1000,\"max_concurrency\":1}}" }
 }

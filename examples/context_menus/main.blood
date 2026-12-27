@@ -8,7 +8,8 @@ pub fn show_avatar(command: bloodcord.UserCommand) needs { bloodcord.Rest } fail
 }
 
 pub fn count_words(command: bloodcord.MessageCommand) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
-    command.reply("${command.message.content.split(" ").len()} words")?
+    let words: Vec<str> = [word.clone() for word in command.message.content.replace("\n", " ").split(" ") if word.len() > 0]
+    command.reply("${words.len()} words")?
 }
 
 pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {

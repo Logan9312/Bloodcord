@@ -319,7 +319,7 @@ pub struct AutoModerationAction {
 
 @derive(std.Json, Eq, std.Show)
 pub struct AutoModerationActionMetadata {
-    @std.Json(omit_empty) pub custom_message: str = "",
+    @std.Json(omit_empty) pub custom_message: Option<str> = .None,
     @std.Json(omit_empty) pub channel_id: Option<ChannelId> = .None,
     @std.Json(omit_empty) pub duration_seconds: Option<i64> = .None,
 }
@@ -422,11 +422,15 @@ pub struct BulkAddInviteTargetUsers {
 }
 
 @derive(std.Json, Eq, std.Show)
+pub struct BulkBanResult {
+    pub banned_users: Vec<UserId>,
+    pub failed_users: Vec<UserId>,
+}
+
+@derive(std.Json, Eq, std.Show)
 pub struct BulkBanUsers {
-    @std.Json(omit_empty) pub user_ids: Vec<UserId> = [],
+    pub user_ids: Vec<UserId>,
     @std.Json(omit_empty) pub delete_message_seconds: Option<i64> = .None,
-    @std.Json(omit_empty) pub banned_users: Vec<UserId> = [],
-    @std.Json(omit_empty) pub failed_users: Vec<UserId> = [],
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -497,17 +501,18 @@ pub struct Channel {
     @std.Json(omit_empty) pub default_forum_layout: Option<ForumLayout> = .None,
     @std.Json(omit_empty) pub default_tag_setting: Option<ThreadSearchTagSetting> = .None,
     @std.Json(omit_empty) pub app_permissions: Option<Flags<Permission>> = .None,
-    @std.Json(omit_empty) pub recipients: Vec<User> = [],
-    @std.Json(omit_empty) pub icon: Option<str> = .None,
+    @std.Json(omit_empty) pub message: Option<Message> = .None,
     @std.Json(omit_empty) pub owner_id: Option<UserId> = .None,
-    @std.Json(omit_empty) pub managed: Option<bool> = .None,
-    @std.Json(omit_empty) pub application_id: Option<ApplicationId> = .None,
     @std.Json(omit_empty) pub thread_metadata: Option<ThreadMetadata> = .None,
     @std.Json(omit_empty) pub message_count: Option<i64> = .None,
     @std.Json(omit_empty) pub member_count: Option<i64> = .None,
     @std.Json(omit_empty) pub total_message_sent: Option<i64> = .None,
     @std.Json(omit_empty) pub applied_tags: Vec<ForumTagId> = [],
     @std.Json(omit_empty) pub member: Option<ThreadMember> = .None,
+    @std.Json(omit_empty) pub recipients: Vec<User> = [],
+    @std.Json(omit_empty) pub icon: Option<str> = .None,
+    @std.Json(omit_empty) pub managed: Option<bool> = .None,
+    @std.Json(omit_empty) pub application_id: Option<ApplicationId> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1141,7 +1146,7 @@ pub struct Guild {
     pub public_updates_channel_id: Option<ChannelId>,
     pub premium_progress_bar_enabled: bool,
     @std.Json(omit_empty) pub premium_progress_bar_enabled_user_updated_at: Option<Timestamp> = .None,
-    pub nsfw: bool,
+    @std.Json(omit_empty) pub nsfw: Option<bool> = .None,
     pub nsfw_level: GuildNSFWContentLevel,
     pub emojis: Vec<Emoji>,
     @std.Json(omit_empty) pub stickers: Vec<Sticker> = [],
@@ -1195,6 +1200,7 @@ pub struct GuildChannelCreate {
     @std.Json(omit_empty) pub default_forum_layout: Option<ForumLayout> = .None,
     @std.Json(omit_empty) pub default_tag_setting: Option<ThreadSearchTagSetting> = .None,
     @std.Json(omit_empty) pub available_tags: Vec<ForumTag> = [],
+    @std.Json(omit_empty) pub flags: Option<Flags<ChannelFlag>> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1345,7 +1351,7 @@ pub struct GuildScheduledEvent {
     @std.Json(omit_empty) pub user_count: Option<i64> = .None,
     pub privacy_level: GuildScheduledEventPrivacyLevel,
     @std.Json(omit_empty) pub user_rsvp: Option<ScheduledEventUser> = .None,
-    pub guild_scheduled_event_exceptions: Vec<GuildScheduledEventException>,
+    @std.Json(omit_empty) pub guild_scheduled_event_exceptions: Vec<GuildScheduledEventException> = [],
     @std.Json(omit_empty) pub entity_metadata: Option<GuildScheduledEventEntityMetadata> = .None,
 }
 
@@ -1533,7 +1539,7 @@ pub struct GuildWithCounts {
     pub public_updates_channel_id: Option<ChannelId>,
     pub premium_progress_bar_enabled: bool,
     @std.Json(omit_empty) pub premium_progress_bar_enabled_user_updated_at: Option<Timestamp> = .None,
-    pub nsfw: bool,
+    @std.Json(omit_empty) pub nsfw: Option<bool> = .None,
     pub nsfw_level: GuildNSFWContentLevel,
     pub emojis: Vec<Emoji>,
     @std.Json(omit_empty) pub stickers: Vec<Sticker> = [],
@@ -1571,8 +1577,8 @@ pub struct IntegrationApplication {
     pub type: Option<ApplicationType>,
     @std.Json(omit_empty) pub cover_image: Option<str> = .None,
     @std.Json(omit_empty) pub primary_sku_id: Option<SkuId> = .None,
-    pub flags: Flags<ApplicationFlag>,
-    pub flags_new: Flags<ApplicationFlag>,
+    pub flags: Flags<ApplicationFlag> = Flags<ApplicationFlag> {},
+    @std.Json(omit_empty) pub flags_new: Option<Flags<ApplicationFlag>> = .None,
     @std.Json(omit_empty) pub conjure_project_id: Option<Snowflake> = .None,
     @std.Json(omit_empty) pub bot: Option<User> = .None,
 }
@@ -1678,6 +1684,7 @@ pub struct InviteGuild {
     pub nsfw_level: Option<GuildNSFWContentLevel>,
     pub nsfw: Option<bool>,
     pub premium_subscription_count: i64,
+    @std.Json(omit_empty) pub welcome_screen: Option<WelcomeScreen> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1744,8 +1751,8 @@ pub struct LobbyMessage {
     pub channel_id: ChannelId,
     pub author: User,
     @std.Json(omit_empty) pub lobby_member: Option<MessageLobbyMember> = .None,
-    @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
-    @std.Json(omit_empty) pub moderation_metadata: Map<str, str> = Map.new<str, str>(),
+    @std.Json(omit_empty) pub metadata: Option<Map<str, str>> = .None,
+    @std.Json(omit_empty) pub moderation_metadata: Option<Map<str, str>> = .None,
     pub flags: Flags<MessageFlag>,
     @std.Json(omit_empty) pub application_id: Option<ApplicationId> = .None,
 }
@@ -1811,7 +1818,7 @@ pub struct MenuActionItem {
 pub struct Message {
     pub type: MessageType,
     pub content: str,
-    pub mentions: Vec<User>,
+    pub mentions: Vec<MentionedUser>,
     pub mention_roles: Vec<RoleId>,
     pub attachments: Vec<Attachment>,
     pub embeds: Vec<Embed>,
@@ -1848,7 +1855,7 @@ pub struct Message {
     @std.Json(omit_empty) pub lobby_member: Option<MessageLobbyMember> = .None,
     @std.Json(omit_empty) pub actor: Option<User> = .None,
     @std.Json(omit_empty) pub reactions: Vec<MessageReaction> = [],
-    @std.Json(omit_empty) pub referenced_message: Option<Message> = .None,
+    @std.Json(omit_empty) pub referenced_message: std.FieldPatch<Message> = .Unchanged,
     @std.Json(omit_empty) pub hit: Option<bool> = .None,
     @std.Json(omit_empty) pub restriction_count: Option<i64> = .None,
     @std.Json(omit_empty) pub author_restriction_count: Option<i64> = .None,
@@ -2076,8 +2083,8 @@ pub struct OnboardingPromptEdit {
 pub struct OnboardingPromptOption {
     pub id: OnboardingPromptOptionId,
     pub title: str,
-    pub description: str,
-    pub emoji: PartialEmoji,
+    pub description: Option<str>,
+    @std.Json(omit_empty) pub emoji: Option<PartialEmoji> = .None,
     pub role_ids: Vec<RoleId>,
     pub channel_ids: Vec<ChannelId>,
 }
@@ -2116,8 +2123,8 @@ pub struct PartialApplication {
     pub type: Option<ApplicationType>,
     @std.Json(omit_empty) pub cover_image: Option<str> = .None,
     @std.Json(omit_empty) pub primary_sku_id: Option<SkuId> = .None,
-    pub flags: Flags<ApplicationFlag>,
-    pub flags_new: Flags<ApplicationFlag>,
+    pub flags: Flags<ApplicationFlag> = Flags<ApplicationFlag> {},
+    @std.Json(omit_empty) pub flags_new: Option<Flags<ApplicationFlag>> = .None,
     @std.Json(omit_empty) pub conjure_project_id: Option<Snowflake> = .None,
     @std.Json(omit_empty) pub bot: Option<User> = .None,
 }
@@ -2428,10 +2435,10 @@ pub struct RoleTags {
 pub struct ScheduledEventUser {
     pub guild_scheduled_event_id: GuildScheduledEventId,
     @std.Json(omit_empty) pub guild_scheduled_event_exception_id: Option<GuildScheduledEventExceptionId> = .None,
-    pub user_id: UserId,
+    @std.Json(omit_empty) pub user_id: Option<UserId> = .None,
     @std.Json(omit_empty) pub user: Option<User> = .None,
     @std.Json(omit_empty) pub member: Option<GuildMember> = .None,
-    pub response: GuildScheduledEventUserResponse,
+    @std.Json(omit_empty) pub response: Option<GuildScheduledEventUserResponse> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2727,7 +2734,7 @@ pub struct ThreadSearchResult {
 pub struct Threads {
     pub threads: Vec<Channel>,
     pub members: Vec<ThreadMember>,
-    pub has_more: bool,
+    @std.Json(omit_empty) pub has_more: Option<bool> = .None,
     @std.Json(omit_empty) pub first_messages: Vec<Message> = [],
 }
 

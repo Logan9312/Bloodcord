@@ -166,7 +166,7 @@ test "every order of disconnects keeps the resume rules and always gets back onl
 }
 
 test "shards log in at once, except for the gap Discord wants between those that share a slot" {
-    let logins = login_slots(2)
+    let logins = login_slots(2, [])
     let shards = [Shard { index, count: 4 } for index in 0..4u64]
     assert take_login_slot(mut logins, shards[0], 0) == .None
     assert take_login_slot(mut logins, shards[1], 0) == .None
@@ -176,6 +176,21 @@ test "shards log in at once, except for the gap Discord wants between those that
     assert take_login_slot(mut logins, shards[2], 100 + LOGIN_GAP_MS) == .None
     login_unused(mut logins, shards[1])
     assert take_login_slot(mut logins, shards[3], 100) == .None
+}
+
+test "shards start in order, one bucket after another, but log in again in any order" {
+    let logins = login_slots(2, [0, 1, 2, 3])
+    let shards = [Shard { index, count: 4 } for index in 0..4u64]
+    assert take_login_slot(mut logins, shards[3], 0) == .Some(SLOT_CHECK_MS)
+    assert take_login_slot(mut logins, shards[1], 0) == .None
+    login_sent(mut logins, shards[1], 0)
+    assert take_login_slot(mut logins, shards[3], LOGIN_GAP_MS) == .Some(SLOT_CHECK_MS)
+    assert take_login_slot(mut logins, shards[0], LOGIN_GAP_MS) == .None
+    login_sent(mut logins, shards[0], LOGIN_GAP_MS)
+    assert logins.starting == [2, 3]
+    assert take_login_slot(mut logins, shards[3], LOGIN_GAP_MS) == .None
+    login_sent(mut logins, shards[3], LOGIN_GAP_MS)
+    assert take_login_slot(mut logins, shards[3], 2 * LOGIN_GAP_MS) == .None
 }
 
 test "waits grow to a minute and start over after a connection that lasted" {

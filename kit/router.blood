@@ -160,6 +160,7 @@ priv fn Commands.leave(mut x: Commands, group: Group, inner: Commands) {
     }
     if inner.problem is .Some(problem) { x.problem = .Some(problem.clone()) }
     for definition in inner.definitions {
+        if definition.type is .Some(type) && type != .Chat { x.problem = .Some(.NotASlashCommand { name: definition.name.clone() }) }
         if definition.has_top_level_settings() { x.problem = .Some(.SettingsOnSubcommand { name: definition.name.clone() }) }
     }
     x.define(group_definition(group, inner.definitions))

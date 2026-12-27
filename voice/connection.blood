@@ -24,7 +24,21 @@ priv struct Talk {
 
 priv struct Opened { socket: std.os.Fd, transport: TransportKey, ssrc: u32 }
 
-priv struct Session { media: std.sync.Shared<std.sync.Mutex<Media>>, ended: std.sync.Channel<SessionEnd> }
+priv struct Session { media: std.sync.Shared<std.sync.Mutex<Media>>, ended: std.sync.Channel<SessionEnd>, is_over: std.sync.Atomic<bool> }
+
+priv fn new_session(dave: Dave) -> Session {
+    Session {
+        media: std.sync.Shared.new_mutex<Media>(Media { dave: dave.clone(), speakers: Map.new<u32, u64>() }),
+        ended: std.sync.Channel.new<SessionEnd>(1),
+        is_over: std.sync.Atomic.new(false),
+    }
+}
+
+priv fn drop_session(move session: Session) {
+    let Session { media, ended, .. } = move session
+    std.sync.Shared.release_mutex(move media)
+    std.sync.Channel.release(move ended)
+}
 
 priv bundle SocketNeeds = { bloodcord.Gateway, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log }
 
@@ -194,6 +208,7 @@ priv fn say_hello(line: Line, session: Session, mut trip: Trip, mut conn: http.W
 
 priv fn open_session(line: Line, session: Session, mut trip: Trip, mut conn: http.WsConn, mut talk: Talk) -> Opened needs { SocketNeeds } fails { SocketEnd } {
     say_hello(line, session, mut trip, mut conn, mut talk)?
+    if trip.route.session is .Some(newest) { talk.session = newest.clone() }
     send_json(mut conn, OP_IDENTIFY, IdentifyBody {
         server_id: talk.guild.clone(), user_id: "${talk.me}", session_id: talk.session.clone(), token: talk.server.token.clone(),
         max_dave_protocol_version: DAVE_VERSION,
@@ -240,8 +255,10 @@ priv fn connect(talk: Talk) -> http.WsConn needs { CallNeeds } fails { SocketEnd
     try { http.WsConn.connect("$scheme://${talk.server.endpoint}/?v=8", [], .None, dial)? } catch { err => fail socket_error(err) }
 }
 
-priv fn hang_up_socket(move conn: http.WsConn, end: SocketEnd) needs { CallNeeds } {
-    if end is .Finished(_) { conn.close(http.WsClose.normal(), 1_000) } else { conn.abort() }
+priv fn hang_up_socket(move conn: http.WsConn, session: Session, end: SocketEnd) needs { CallNeeds } {
+    if !(end is .Finished(_)) { conn.abort(); return }
+    session.is_over.store(true, .Release)
+    conn.close(http.WsClose.normal(), 1_000)
 }
 
 priv fn resume_session(
@@ -250,7 +267,7 @@ priv fn resume_session(
     let conn = connect(talk)?
     let ended = try resume_with(line, session, mut trip, mut conn, mut talk, mut resumed)
     let .Err(end) = ended else { conn.abort(); return .Finished(.Left) }
-    hang_up_socket(move conn, end)
+    hang_up_socket(move conn, session, end)
     end
 }
 
@@ -291,7 +308,7 @@ priv fn keep_session(
     let resumed = false
     let ended = try stay_connected(line, session, mut trip, mut conn, mut talk, mut resumed)
     let .Err(end) = ended else { conn.abort(); return .Left }
-    hang_up_socket(move conn, end)
+    hang_up_socket(move conn, session, end)
     let tries: u64 = 0
     while can_resume(end) && tries < RESUME_TRIES {
         if line.left.load(.Acquire) { return .Left }
@@ -307,15 +324,10 @@ priv fn keep_session(
 priv fn voice_session(line: Line, me: bloodcord.UserId, mut trip: Trip) -> SessionEnd needs { CallNeeds } {
     let .Some(server) = trip.route.server.clone() else { return .Broken { why: "there is no voice server" } }
     let fresh = try { dave(me.value, trip.route.channel)? } catch { MlsError { why } => return .Broken { why } }
-    let session = Session {
-        media: std.sync.Shared.new_mutex<Media>(Media { dave: fresh, speakers: Map.new<u32, u64>() }),
-        ended: std.sync.Channel.new<SessionEnd>(1),
-    }
+    let session = new_session(fresh)
     let talk = Talk { server, session: trip.route.session.clone() ?? "", guild: "${line.guild_id}", me }
     let end = connect_and_talk(line, session, mut trip, mut talk)
-    let Session { media, ended } = move session
-    std.sync.Shared.release_mutex(move media)
-    std.sync.Channel.release(move ended)
+    drop_session(move session)
     end
 }
 
@@ -323,7 +335,7 @@ priv fn connect_and_talk(line: Line, session: Session, mut trip: Trip, mut talk:
     let conn = try { connect(talk)? } catch { end => return session_end(end) }
     match (try open_session(line, session, mut trip, mut conn, mut talk)) {
         .Err(end) => {
-            hang_up_socket(move conn, end)
+            hang_up_socket(move conn, session, end)
             session_end(end)
         },
         .Ok(opened) => {
@@ -346,7 +358,7 @@ priv fn talk_and_listen(
             }
         }
         let speaking = fork {
-            let spoken = try speak(line, session.media, socket, sender.clone())
+            let spoken = try speak(line, session, socket, sender.clone())
             let _ = session.ended.try_send(if spoken is .Err(end) { end.clone() } else { .Left })
         }
         let end = keep_session(line, session, mut trip, move conn, mut talk)

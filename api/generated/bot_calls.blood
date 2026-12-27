@@ -120,8 +120,8 @@ pub fn Bot.get_guild_application_command_permissions(bot: Bot, application_id: A
     provide { CallsFrom(bot) } { get_guild_application_command_permissions(application_id, guild_id, command_id)? }
 }
 
-pub fn Bot.set_guild_application_command_permissions(bot: Bot, application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: SetGuildApplicationCommandPermissions = SetGuildApplicationCommandPermissions {}) -> GuildApplicationCommandPermissions needs { CallsDiscord } fails { ApiError } {
-    provide { CallsFrom(bot) } { set_guild_application_command_permissions(application_id, guild_id, command_id, body)? }
+pub fn Bot.set_guild_application_command_permissions(bot: Bot, access_token: str, application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: SetGuildApplicationCommandPermissions = SetGuildApplicationCommandPermissions {}) -> GuildApplicationCommandPermissions needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { set_guild_application_command_permissions(access_token, application_id, guild_id, command_id, body)? }
 }
 
 pub fn Bot.get_application_role_connections_metadata(bot: Bot, application_id: ApplicationId) -> Vec<ApplicationRoleConnectionsMetadataItem> needs { CallsDiscord } fails { ApiError } {
@@ -380,7 +380,7 @@ pub fn Bot.unban_user_from_guild(bot: Bot, guild_id: GuildId, user_id: UserId, b
     provide { CallsFrom(bot) } { unban_user_from_guild(guild_id, user_id, body)? }
 }
 
-pub fn Bot.bulk_ban_users_from_guild(bot: Bot, guild_id: GuildId, body: BulkBanUsers = BulkBanUsers {}) -> BulkBanUsers needs { CallsDiscord } fails { ApiError } {
+pub fn Bot.bulk_ban_users_from_guild(bot: Bot, guild_id: GuildId, body: BulkBanUsers) -> BulkBanResult needs { CallsDiscord } fails { ApiError } {
     provide { CallsFrom(bot) } { bulk_ban_users_from_guild(guild_id, body)? }
 }
 
@@ -736,8 +736,8 @@ pub fn Bot.create_lobby(bot: Bot, body: CreateLobby = CreateLobby {}) -> Lobby n
     provide { CallsFrom(bot) } { create_lobby(body)? }
 }
 
-pub fn Bot.create_or_join_lobby(bot: Bot, body: CreateOrJoinLobby) -> Lobby needs { CallsDiscord } fails { ApiError } {
-    provide { CallsFrom(bot) } { create_or_join_lobby(body)? }
+pub fn Bot.create_or_join_lobby(bot: Bot, access_token: str, body: CreateOrJoinLobby) -> Lobby needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_or_join_lobby(access_token, body)? }
 }
 
 pub fn Bot.get_lobby(bot: Bot, lobby_id: LobbyId) -> Lobby needs { CallsDiscord } fails { ApiError } {
@@ -752,16 +752,16 @@ pub fn Bot.delete_lobby(bot: Bot, lobby_id: LobbyId) needs { CallsDiscord } fail
     provide { CallsFrom(bot) } { delete_lobby(lobby_id)? }
 }
 
-pub fn Bot.edit_lobby_channel_link(bot: Bot, lobby_id: LobbyId, body: EditLobbyChannelLink = EditLobbyChannelLink {}) -> Lobby needs { CallsDiscord } fails { ApiError } {
-    provide { CallsFrom(bot) } { edit_lobby_channel_link(lobby_id, body)? }
+pub fn Bot.edit_lobby_channel_link(bot: Bot, access_token: str, lobby_id: LobbyId, body: EditLobbyChannelLink = EditLobbyChannelLink {}) -> Lobby needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { edit_lobby_channel_link(access_token, lobby_id, body)? }
 }
 
-pub fn Bot.leave_lobby(bot: Bot, lobby_id: LobbyId) needs { CallsDiscord } fails { ApiError } {
-    provide { CallsFrom(bot) } { leave_lobby(lobby_id)? }
+pub fn Bot.leave_lobby(bot: Bot, access_token: str, lobby_id: LobbyId) needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { leave_lobby(access_token, lobby_id)? }
 }
 
-pub fn Bot.create_linked_lobby_guild_invite_for_self(bot: Bot, lobby_id: LobbyId) -> LobbyGuildInvite needs { CallsDiscord } fails { ApiError } {
-    provide { CallsFrom(bot) } { create_linked_lobby_guild_invite_for_self(lobby_id)? }
+pub fn Bot.create_linked_lobby_guild_invite_for_self(bot: Bot, access_token: str, lobby_id: LobbyId) -> LobbyGuildInvite needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_linked_lobby_guild_invite_for_self(access_token, lobby_id)? }
 }
 
 pub fn Bot.bulk_update_lobby_members(bot: Bot, lobby_id: LobbyId, body: Vec<BulkLobbyMember>) -> Vec<LobbyMember> needs { CallsDiscord } fails { ApiError } {
@@ -780,20 +780,20 @@ pub fn Bot.create_linked_lobby_guild_invite_for_user(bot: Bot, lobby_id: LobbyId
     provide { CallsFrom(bot) } { create_linked_lobby_guild_invite_for_user(lobby_id, user_id)? }
 }
 
-pub fn Bot.get_lobby_messages(bot: Bot, lobby_id: LobbyId, query: GetLobbyMessagesQuery = GetLobbyMessagesQuery {}) -> Vec<LobbyMessage> needs { CallsDiscord } fails { ApiError } {
-    provide { CallsFrom(bot) } { get_lobby_messages(lobby_id, query)? }
+pub fn Bot.get_lobby_messages(bot: Bot, access_token: str, lobby_id: LobbyId, query: GetLobbyMessagesQuery = GetLobbyMessagesQuery {}) -> Vec<LobbyMessage> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_lobby_messages(access_token, lobby_id, query)? }
 }
 
-pub fn Bot.create_lobby_message(bot: Bot, lobby_id: LobbyId, body: LobbyMessageCreate = LobbyMessageCreate {}) -> LobbyMessage needs { CallsDiscord } fails { ApiError } {
-    provide { CallsFrom(bot) } { create_lobby_message(lobby_id, body)? }
+pub fn Bot.create_lobby_message(bot: Bot, access_token: str, lobby_id: LobbyId, body: LobbyMessageCreate = LobbyMessageCreate {}) -> LobbyMessage needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { create_lobby_message(access_token, lobby_id, body)? }
 }
 
 pub fn Bot.update_lobby_message_external_moderation_metadata(bot: Bot, lobby_id: LobbyId, message_id: MessageId, body: Map<str, str>) needs { CallsDiscord } fails { ApiError } {
     provide { CallsFrom(bot) } { update_lobby_message_external_moderation_metadata(lobby_id, message_id, body)? }
 }
 
-pub fn Bot.get_my_oauth2_authorization(bot: Bot) -> OAuth2GetAuthorization needs { CallsDiscord } fails { ApiError } {
-    provide { CallsFrom(bot) } { get_my_oauth2_authorization()? }
+pub fn Bot.get_my_oauth2_authorization(bot: Bot, access_token: str) -> OAuth2GetAuthorization needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_my_oauth2_authorization(access_token)? }
 }
 
 pub fn Bot.get_my_oauth2_application(bot: Bot) -> Application needs { CallsDiscord } fails { ApiError } {
@@ -804,8 +804,8 @@ pub fn Bot.get_public_keys(bot: Bot) -> OAuth2GetKeys needs { CallsDiscord } fai
     provide { CallsFrom(bot) } { get_public_keys()? }
 }
 
-pub fn Bot.get_openid_connect_userinfo(bot: Bot) -> OAuth2GetOpenIDConnectUserInfo needs { CallsDiscord } fails { ApiError } {
-    provide { CallsFrom(bot) } { get_openid_connect_userinfo()? }
+pub fn Bot.get_openid_connect_userinfo(bot: Bot, access_token: str) -> OAuth2GetOpenIDConnectUserInfo needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { get_openid_connect_userinfo(access_token)? }
 }
 
 pub fn Bot.update_user_message_external_moderation_metadata(bot: Bot, user_id_1: UserId, user_id_2: UserId, message_id: MessageId, body: Map<str, str>) needs { CallsDiscord } fails { ApiError } {
@@ -896,8 +896,8 @@ pub fn Bot.create_dm(bot: Bot, body: PrivateChannelCreate = PrivateChannelCreate
     provide { CallsFrom(bot) } { create_dm(body)? }
 }
 
-pub fn Bot.list_my_connections(bot: Bot) -> Vec<ConnectedAccount> needs { CallsDiscord } fails { ApiError } {
-    provide { CallsFrom(bot) } { list_my_connections()? }
+pub fn Bot.list_my_connections(bot: Bot, access_token: str) -> Vec<ConnectedAccount> needs { CallsDiscord } fails { ApiError } {
+    provide { CallsFrom(bot) } { list_my_connections(access_token)? }
 }
 
 pub fn Bot.list_my_guilds(bot: Bot, query: ListMyGuildsQuery = ListMyGuildsQuery {}) -> Vec<MyGuild> needs { CallsDiscord } fails { ApiError } {

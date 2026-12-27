@@ -26,6 +26,7 @@ pub fn Generator.declared(mut g: Generator, name: str, is_input: bool, row: Row)
     let kind = row.kind.clone()
     let is_list = kind.starts_with("Vec<")
     if kind == "NullFlag" { return Declared { kind, default: "NullFlag { is_set: false }" } }
+    if g.rules.has(.NullMatters, "$name.${row.field}") { return Declared { kind: "std.FieldPatch<$kind>", default: ".Unchanged", omits_empty: true } }
     if g.rules.has(.SentWhenEmpty, "$name.${row.field}") { return Declared { kind, default: if is_list { "[]" } else { "${row.kind} {}" } } }
     if row.always {
         if row.nullable { return Declared { kind: "Option<$kind>" } }

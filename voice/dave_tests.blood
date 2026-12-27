@@ -250,6 +250,20 @@ test "revoked proposals are forgotten" {
     }
 }
 
+test "a call where nobody talks forgets old keys" {
+    provide { std.sys.Host, std.Log.Null } {
+        let call = test_call()?
+        test_join(mut call, [1, 2], 0)?
+        test_execute(mut call)
+        for user in 3..7u64 {
+            call.time += 2 * OLD_KEYS_KEPT_MS
+            test_join(mut call, [user], 0)?
+            test_execute(mut call)
+        }
+        assert call.people[0].receiving.len() == 2
+    }
+}
+
 test "the last person in a call stops sending until someone joins" {
     provide { std.sys.Host, std.Log.Null } {
         let call = test_call()?

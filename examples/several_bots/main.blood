@@ -14,6 +14,10 @@ pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {
 pub fn main() fails { bloodcord.GatewayError } {
     provide { bloodcord.Host } {
         let tokens = std.os.args()
+        if tokens.len() != 2 {
+            std.sys.Stdio.eprintln("usage: blood run -- MAIN_TOKEN CUSTOM_TOKEN")
+            return
+        }
         let main_bot = bloodcord.bot(tokens[0])
         defer main_bot.close()
         let custom_bot = bloodcord.bot(tokens[1])

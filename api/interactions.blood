@@ -4,7 +4,7 @@ namespace bloodcord
 pub struct ApplicationCommandData {
     pub id: ApplicationCommandId,
     pub name: str,
-    pub type: ApplicationCommandType = .Chat,
+    pub type: ApplicationCommandType,
     @std.Json(omit_empty) pub options: Vec<CommandOptionValue> = [],
     pub resolved: Resolved = Resolved {},
     @std.Json(omit_empty) pub guild_id: Option<GuildId> = .None,
@@ -42,7 +42,7 @@ pub struct MessageComponentData {
 @derive(std.Json, Eq, std.Show)
 pub struct ModalSubmitData {
     pub custom_id: str,
-    pub components: Vec<SubmittedComponent> = [],
+    pub components: Vec<SubmittedComponent>,
     pub resolved: Resolved = Resolved {},
 }
 
@@ -134,10 +134,18 @@ pub fn Interaction.from_json_str(json: str) -> Interaction fails { std.json.Bad 
         .ApplicationCommand => .ApplicationCommand(std.json.decode<ApplicationCommandData>(data)?),
         .ApplicationCommandAutocomplete => .ApplicationCommandAutocomplete(std.json.decode<ApplicationCommandData>(data)?),
         .MessageComponent => .MessageComponent(std.json.decode<MessageComponentData>(data)?),
-        .ModalSubmit => .ModalSubmit(std.json.decode<ModalSubmitData>(data)?),
+        .ModalSubmit => .ModalSubmit(modal_submit_data(data)?),
         _ => .Unknown(data),
     }
     interaction
+}
+
+priv fn modal_submit_data(json: str) -> ModalSubmitData fails { std.json.Bad } {
+    let data = std.json.decode<ModalSubmitData>(json)?
+    if data.components.any({ part => part.type is .Label && part.component is .None }) {
+        fail std.json.Bad { at: 0, field: .Some("component"), expected: "the label's component", found: .Missing }
+    }
+    data
 }
 
 pub fn Interaction.sender(x: Interaction) -> Option<User> {

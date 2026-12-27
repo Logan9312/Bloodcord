@@ -49,7 +49,7 @@ test "stopping normally ends the session" {
     }
 }
 
-test "a session Discord refuses is replaced by a new login" {
+test "a session Discord refuses is replaced by a new login, once Discord allows one" {
     provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
@@ -58,11 +58,12 @@ test "a session Discord refuses is replaced by a new login" {
         let bot = local_bot(listener)?
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
-            let (seen, _) = play(listener, FakeDiscordScript { interruptions: [.EndSession], ..ping_script() }) { event =>
+            let (seen, _) = play(listener, FakeDiscordScript { interruptions: [.EndSession], logins_left: [0, 0, 1], ..ping_script() }) { event =>
                 match event { .InteractionCreate(interaction) => try interaction.reply("Pong!"), _ => .Ok(()) }
             }
             assert seen.problem == ""
             assert [opening.op for opening in seen.openings] == [OP_RESUME, OP_IDENTIFY]
+            assert seen.logins_asked == 3
         }
     }
 }

@@ -17,6 +17,8 @@ priv fn add_overrides(mut rules: Rules) {
         ("INVALID_SESSION", "handled by the gateway client"),
     ])
 
+    rules.mark_fields(.EventMissingListMatters, [("THREAD_LIST_SYNC", "channel_ids")])
+
     rules.add_groups(.OneType, [
         ("Channel", "GuildChannelResponse PrivateChannelResponse PrivateGroupChannelResponse ThreadResponse CreatedThreadResponse"),
         ("ChannelEdit", "UpdateDMRequestPartial UpdateGroupDMRequestPartial UpdateGuildChannelRequestPartial UpdateThreadRequestPartial"),
@@ -73,6 +75,7 @@ priv fn add_overrides(mut rules: Rules) {
         ("GuildScheduledEventEntityMetadata", "EntityMetadataExternal EntityMetadataStageInstance EntityMetadataVoice EntityMetadataExternalResponse EntityMetadataStageInstanceResponse EntityMetadataVoiceResponse"),
         ("GuildScheduledEventExceptionEdit", "GuildScheduledEventExceptionPatchRequestPartial"),
         ("RecurrenceRuleNWeekday", "ByNWeekday ByNWeekdayResponse"),
+        ("BulkBanResult", "BulkBanUsersResponse"),
         ("GuildEdit", "GuildPatchRequestPartial"),
         ("WelcomeScreenEdit", "WelcomeScreenPatchRequestPartial"),
         ("WelcomeScreen", "GuildWelcomeScreenResponse"),
@@ -169,6 +172,7 @@ priv fn add_overrides(mut rules: Rules) {
         ("RoleTags.premium_subscriber", "NullFlag"),
         ("RoleTags.available_for_purchase", "NullFlag"),
         ("RoleTags.guild_connections", "NullFlag"),
+        ("Message.mentions", "Vec<MentionedUser>"),
         ("ThreadMember.presence", "PresenceUpdateEvent"),
         ("GetEntitlementsQuery.sku_ids", "Vec<SkuId>"),
         ("GetCurrentUserApplicationEntitlementsQuery.sku_ids", "Vec<SkuId>"),
@@ -241,6 +245,7 @@ priv fn add_overrides(mut rules: Rules) {
         ("Embed", "EmbedFlag"),
         ("EmbedImage", "EmbedMediaFlag"),
         ("EmbedVideo", "EmbedMediaFlag"),
+        ("GuildChannelCreate", "ChannelFlag"),
         ("GuildMember", "GuildMemberFlag"),
         ("IntegrationApplication", "ApplicationFlag"),
         ("Invite", "GuildInviteFlag"),
@@ -355,6 +360,8 @@ priv fn add_overrides(mut rules: Rules) {
     ])
 
     rules.mark(.SentWhenEmpty, ["AllowedMentions.parse", "PermissionOverwrite.allow", "PermissionOverwrite.deny"])
+
+    rules.mark(.NullMatters, ["Message.referenced_message"])
 
     rules.mark(.EditBodyForPut, ["put_guilds_onboarding", "set_guild_application_command_permissions", "update_guild_incident_actions", "update_voice_channel_status"])
 

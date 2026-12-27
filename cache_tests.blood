@@ -13,7 +13,7 @@ priv fn role_json(id: u64, name: str, permissions: Vec<Permission>) -> str {
 priv fn channel_json(id: u64, name: str, more: str = "") -> str { "{\"id\":\"$id\",\"type\":0,\"name\":\"$name\"$more}" }
 
 priv fn guild_json(name: str, roles: Vec<str>) -> str {
-    "\"id\":\"1\",\"name\":\"$name\",\"owner_id\":\"100\",\"features\":[],\"afk_timeout\":300,\"system_channel_flags\":0,\"verification_level\":0,\"roles\":[${std.text.join(roles, ",")}],\"default_message_notifications\":0,\"mfa_level\":0,\"explicit_content_filter\":0,\"premium_tier\":0,\"preferred_locale\":\"en-US\",\"premium_progress_bar_enabled\":false,\"nsfw\":false,\"nsfw_level\":0,\"emojis\":[]"
+    "\"id\":\"1\",\"name\":\"$name\",\"owner_id\":\"100\",\"features\":[],\"afk_timeout\":300,\"system_channel_flags\":0,\"verification_level\":0,\"roles\":[${std.text.join(roles, ",")}],\"default_message_notifications\":0,\"mfa_level\":0,\"explicit_content_filter\":0,\"premium_tier\":0,\"preferred_locale\":\"en-US\",\"premium_progress_bar_enabled\":false,\"nsfw_level\":0,\"emojis\":[]"
 }
 
 priv fn guild_created(roles: Vec<str>, channels: Vec<str>, threads: Vec<str> = [], members: Vec<str> = [], voice_states: Vec<str> = []) -> Event {
@@ -180,8 +180,8 @@ test "permissions are unknown for a channel the bot can't see" {
 
 priv const TOPIC: ChannelId = ChannelId { value: 20 }
 
-priv fn thread_json(id: u64, parent: u64, type: u64 = 11, archived: bool = false) -> str {
-    "{\"id\":\"$id\",\"type\":$type,\"name\":\"thread $id\",\"guild_id\":\"1\",\"parent_id\":\"$parent\",\"thread_metadata\":{\"archived\":$archived,\"auto_archive_duration\":60,\"archive_timestamp\":\"2026-01-01T00:00:00Z\",\"locked\":false}}"
+priv fn thread_json(id: u64, parent: u64, type: u64 = 11, archived: bool = false, locked: bool = false) -> str {
+    "{\"id\":\"$id\",\"type\":$type,\"name\":\"thread $id\",\"guild_id\":\"1\",\"parent_id\":\"$parent\",\"thread_metadata\":{\"archived\":$archived,\"auto_archive_duration\":60,\"archive_timestamp\":\"2026-01-01T00:00:00Z\",\"locked\":$locked}}"
 }
 
 priv fn home_with_threads() -> Event {
@@ -217,10 +217,11 @@ test "a thread sync replaces the threads of the channels it covers" {
     let one_channel = "{\"guild_id\":\"1\",\"channel_ids\":[\"10\"],\"threads\":[${thread_json(30, 10)}],\"members\":[]}"
     assert threads_after([Event.from_dispatch("THREAD_LIST_SYNC", whole_server)]) == [30]
     assert threads_after([Event.from_dispatch("THREAD_LIST_SYNC", one_channel)]) == [21, 30]
+    assert threads_after([Event.from_dispatch("THREAD_LIST_SYNC", r#"{"guild_id":"1","channel_ids":[],"threads":[],"members":[]}"#)]) == [20, 21]
 }
 
-priv fn allowed_in_thread(type: u64, everyone: Vec<Permission>, more: str = "") -> Option<Flags<Permission>> fails { std.json.Bad } {
-    let guilds = known_after([guild_created([role_json(1, "@everyone", everyone)], [channel_json(10, "general", more)], [thread_json(20, 10, type)])])
+priv fn allowed_in_thread(type: u64, everyone: Vec<Permission>, more: str = "", locked: bool = false) -> Option<Flags<Permission>> fails { std.json.Bad } {
+    let guilds = known_after([guild_created([role_json(1, "@everyone", everyone)], [channel_json(10, "general", more)], [thread_json(20, 10, type, false, locked)])])
     known_permissions(guilds, SERVER, TOPIC, VISITOR, member("")?, Timestamp.from_unix_ms(1_800_000_000_000))
 }
 
@@ -229,6 +230,12 @@ test "a thread follows its channel, with its own permission for sending" {
     assert allowed_in_thread(11, [.ViewChannel, .SendMessagesInThreads])? == .Some(Flags.of([.ViewChannel, .SendMessages, .SendMessagesInThreads]))
     assert allowed_in_thread(11, [.SendMessagesInThreads])? == .Some(Flags<Permission> {})
     assert allowed_in_thread(11, [.ViewChannel], ",\"flags\":131072")? is .None
+}
+
+test "only moderators can send in a locked thread" {
+    assert allowed_in_thread(11, [.ViewChannel, .SendMessagesInThreads], "", true)? == .Some(Flags.of([.ViewChannel]))
+    let moderator: Vec<Permission> = [.ViewChannel, .SendMessages, .SendMessagesInThreads, .ManageThreads]
+    assert allowed_in_thread(11, moderator, "", true)? == .Some(Flags.of(moderator))
 }
 
 test "who can see a private thread is unknown, except for moderators and people who can't see its channel" {
@@ -293,6 +300,15 @@ test "members and their number follow joins, changes, leaves and requested lists
     assert member_ids(listed).len() == 3
     assert listed.members.get_cloned(VISITOR) is .None
     assert listed.member_count == 2
+}
+
+test "a member's join time is filled in once Discord sends it" {
+    let guest = "\"user\":{\"id\":\"8\",\"username\":\"guest\",\"discriminator\":\"0\"},\"roles\":[],\"flags\":0"
+    let events = joined([])
+    events.push(Event.from_dispatch("GUILD_MEMBER_ADD", in_server("{$guest,\"joined_at\":null}")))
+    let update = in_server("{$guest,\"joined_at\":\"2025-01-01T00:00:00Z\"}")
+    let changed = home_of(cache_with(events, "GUILD_MEMBER_UPDATE", update, .{ members: true })).members.get_cloned(UserId { value: 8 }).get()?
+    assert changed.joined_at.map { move at => "$at" } == .Some("2025-01-01T00:00:00Z")
 }
 
 test "a changed member keeps what the event leaves out" {
@@ -363,6 +379,42 @@ test "threads are forgotten when a role change hides their channel from the bot"
     assert thread_ids(home_of(cache_with(joined([], threads), "CHANNEL_UPDATE", hides_general))) == [21]
 }
 
+test "deleting a role takes it from its members" {
+    let events = joined([])
+    let through_role = ",\"guild_id\":\"1\",\"permission_overwrites\":[${overwrite(2, 0, [.ViewChannel], [])}]"
+    events.push(Event.from_dispatch("CHANNEL_UPDATE", channel_json(10, "general", through_role)))
+    assert my_permissions_after(events, GENERAL).get()?.has(.ViewChannel)
+    events.push(Event.from_dispatch("GUILD_ROLE_DELETE", r#"{"guild_id":"1","role_id":"2"}"#))
+    assert my_permissions_after(events, GENERAL) == .Some(Flags<Permission> {})
+}
+
+test "a cache that resumes without its servers says so" {
+    let asked = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move asked)
+    let renamed = Event.from_dispatch("GUILD_UPDATE", "{${guild_json("Renamed", [])}}")
+    let myself = Event.from_dispatch("USER_UPDATE", r#"{"id":"9","username":"bot","discriminator":"0"}"#)
+    let other_shard = Event.from_dispatch("READY", r#"{"v":10,"user":{"id":"9","username":"bot","discriminator":"0"},"guilds":[],"session_id":"s","resume_gateway_url":"","shard":[1,2],"application":{"id":"9","flags":0}}"#)
+    let cases: Vec<(Vec<Event>, u64)> = [
+        ([Event.Resumed], 1),
+        ([myself, Event.Resumed], 1),
+        ([other_shard.clone(), renamed.clone(), renamed.clone(), Event.Resumed], 1),
+        ([other_shard, Event.Resumed], 0),
+        ([ready(""), renamed, Event.Resumed], 0),
+    ]
+    for (events, expected) in cases {
+        let warnings = std.sync.Channel.new<str>(0)
+        defer std.sync.Channel.release(move warnings)
+        provide { std.sys.Clock.Live, std.tasks.PoolTasks, WarnsOn(warnings) } {
+            provide { Scripted(events, asked) } { provide { bloodcord.Cached(.{}) } {
+                let _ = try run_with([]) { _event => Result<(), ApiError>.Ok(()) }
+            } }
+        }
+        let seen: u64 = 0
+        while warnings.try_recv() is .Ok(_) { seen += 1 }
+        assert seen == expected
+    }
+}
+
 test "regaining one channel keeps threads already synced for another" {
     let events = joined([.ViewChannel])
     for id in [10u64, 11] { events.push(Event.from_dispatch("CHANNEL_UPDATE", channel_json(id, "hidden", ",\"guild_id\":\"1\",\"flags\":131072"))) }
@@ -425,4 +477,65 @@ test "a handler already finds what its event created, and errors still end the b
     assert asked.try_recv()? == "MESSAGE_CREATE"
     assert asked.try_recv()? == "GUILD_CREATE"
     assert asked.try_recv()? == "GUILD_UPDATE"
+}
+
+priv const MEMBERSHIP: str = r#"{"id":"20","user_id":"9","join_timestamp":"2026-01-01T00:00:00Z","flags":0}"#
+
+priv fn threads_after_losing_moderator(thread: str, more: Vec<Event> = []) -> Vec<u64> {
+    let events = joined([.ViewChannel], [thread.clone()])
+    events.push(Event.from_dispatch("GUILD_ROLE_UPDATE", "{\"guild_id\":\"1\",\"role\":${role_json(2, "bot", [.ManageThreads])}}"))
+    events.append_cloned(more)
+    events.push(Event.from_dispatch("GUILD_ROLE_UPDATE", "{\"guild_id\":\"1\",\"role\":${role_json(2, "bot", [])}}"))
+    thread_ids(home_of(cache_after(events)))
+}
+
+test "private threads the bot only saw as a moderator are forgotten when it stops being one" {
+    let joined_thread = "${thread_json(20, 10, 12).strip_suffix("}") ?? ""},\"member\":$MEMBERSHIP}"
+    assert threads_after_losing_moderator(thread_json(20, 10, 12)) == []
+    assert threads_after_losing_moderator(thread_json(20, 10, 11)) == [20]
+    assert threads_after_losing_moderator(joined_thread) == [20]
+    let renamed = Event.from_dispatch("THREAD_UPDATE", thread_json(20, 10, 12))
+    assert threads_after_losing_moderator(joined_thread, [renamed.clone()]) == [20]
+    let added = Event.from_dispatch("THREAD_MEMBERS_UPDATE", "{\"id\":\"20\",\"guild_id\":\"1\",\"member_count\":1,\"added_members\":[$MEMBERSHIP]}")
+    assert threads_after_losing_moderator(thread_json(20, 10, 12), [added]) == [20]
+    let unarchived = Event.from_dispatch("THREAD_MEMBER_UPDATE", in_server(MEMBERSHIP))
+    assert threads_after_losing_moderator(thread_json(20, 10, 12), [renamed, unarchived]) == [20]
+    let synced = Event.from_dispatch("THREAD_LIST_SYNC", "{\"guild_id\":\"1\",\"threads\":[${thread_json(20, 10, 12)}],\"members\":[$MEMBERSHIP]}")
+    assert threads_after_losing_moderator(thread_json(20, 10, 12), [synced]) == [20]
+    let removed = Event.from_dispatch("THREAD_MEMBERS_UPDATE", r#"{"id":"20","guild_id":"1","member_count":0,"removed_member_ids":["9"]}"#)
+    assert threads_after_losing_moderator(joined_thread, [removed]) == []
+}
+
+priv fn cached_channel(known: KnownGuild, id: ChannelId) -> Option<Channel> {
+    let all = known.channels.clone()
+    all.append_cloned(known.threads)
+    all.find { channel => channel.id == id }
+}
+
+test "channels follow new messages, posts, pins and thread members" {
+    let message = "{\"type\":0,\"id\":\"50\",\"channel_id\":\"20\",\"guild_id\":\"1\",\"author\":{\"id\":\"3\",\"username\":\"ada\",\"discriminator\":\"0\"},\"content\":\"hi\",\"timestamp\":\"2026-12-24T00:00:00Z\",\"edited_timestamp\":null,\"mentions\":[],\"mention_roles\":[],\"attachments\":[],\"embeds\":[],\"pinned\":false,\"mention_everyone\":false,\"tts\":false}"
+    let posted = in_server(thread_json(22, 12)).replace("{\"guild_id\":\"1\",", "{\"newly_created\":true,")
+    let opened_again = thread_json(21, 12)
+    let talked = in_server(thread_json(23, 11)).replace("{\"guild_id\":\"1\",", "{\"newly_created\":true,")
+    let events: Vec<Event> = [
+        guild_created(
+            [role_json(1, "@everyone", [.ViewChannel])],
+            [channel_json(10, "general", ",\"last_pin_timestamp\":\"2026-01-01T00:00:00Z\""), channel_json(11, "chat"), channel_json(12, "forum").replace("\"type\":0", "\"type\":15")],
+            [thread_json(20, 11)],
+        ),
+        Event.from_dispatch("MESSAGE_CREATE", message),
+        Event.from_dispatch("THREAD_MEMBERS_UPDATE", r#"{"id":"20","guild_id":"1","member_count":2}"#),
+        Event.from_dispatch("THREAD_CREATE", posted),
+        Event.from_dispatch("THREAD_CREATE", opened_again),
+        Event.from_dispatch("THREAD_CREATE", talked),
+        Event.from_dispatch("CHANNEL_PINS_UPDATE", r#"{"guild_id":"1","channel_id":"11","last_pin_timestamp":"2026-02-01T00:00:00Z"}"#),
+        Event.from_dispatch("CHANNEL_PINS_UPDATE", r#"{"guild_id":"1","channel_id":"10","last_pin_timestamp":null}"#),
+    ]
+    let known = known_after(events).get_cloned(SERVER).get()?
+    let thread = cached_channel(known, ChannelId { value: 20 }).get()?
+    assert thread.last_message_id == .Some(MessageId { value: 50 }) && thread.member_count == .Some(2)
+    let chat = cached_channel(known, ChannelId { value: 11 }).get()?
+    assert chat.last_message_id is .None && chat.last_pin_timestamp is .Some(_)
+    assert cached_channel(known, ChannelId { value: 12 }).get()?.last_message_id == .Some(MessageId { value: 22 })
+    assert cached_channel(known, ChannelId { value: 10 }).get()?.last_pin_timestamp is .None
 }

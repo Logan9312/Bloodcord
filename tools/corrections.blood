@@ -24,7 +24,10 @@ priv fn add_corrections(mut rules: Rules) {
 
     rules.add(.MissingField, [
         ("Channel.app_permissions", "{\"type\": \"string\"}"),
+        ("Channel.message", "{\"$$ref\": \"#/components/schemas/MessageResponse\"}"),
+        ("InviteGuild.welcome_screen", "{\"$$ref\": \"#/components/schemas/GuildWelcomeScreenResponse\"}"),
         ("ThreadMember.presence", "{\"type\": [\"object\", \"null\"]}"),
+        ("GuildChannelCreate.flags", "{\"type\": \"integer\"}"),
         ("ApplicationCommandCreate.nsfw", "{\"type\": \"boolean\"}"),
         ("ApplicationCommandEdit.nsfw", "{\"type\": \"boolean\"}"),
     ])
@@ -33,7 +36,12 @@ priv fn add_corrections(mut rules: Rules) {
 
     rules.mark(.AlwaysNull, ["WidgetMember.avatar"])
 
-    rules.mark(.UndocumentedNull, ["EmbedImage.description", "EmbedVideo.description"])
+    rules.mark(.UndocumentedNull, ["AutoModerationActionMetadata.custom_message", "EmbedImage.description", "EmbedVideo.description", "LobbyMessage.metadata", "LobbyMessage.moderation_metadata", "OnboardingPromptOption.description"])
+
+    rules.mark(.NeedsAccessToken, [
+        "create_linked_lobby_guild_invite_for_self", "create_lobby_message", "create_or_join_lobby", "edit_lobby_channel_link", "get_lobby_messages",
+        "get_my_oauth2_authorization", "get_openid_connect_userinfo", "leave_lobby", "list_my_connections", "set_guild_application_command_permissions",
+    ])
 
     rules.add(.RetiredCall, [
         ("PATCH /guilds/{}/members/@me/nick", "deprecated for update_my_guild_member"),
@@ -46,15 +54,21 @@ priv fn add_corrections(mut rules: Rules) {
         ("CustomClientTheme", "base_theme"),
         ("Emoji", "animated available managed require_colons roles"),
         ("Entitlement", "user_id"),
-        ("Guild", "max_members max_stage_video_channel_users max_video_channel_users premium_subscription_count region stickers widget_enabled"),
+        ("Guild", "max_members max_stage_video_channel_users max_video_channel_users nsfw premium_subscription_count region stickers widget_enabled"),
         ("GuildMember", "deaf flags joined_at mute pending user"),
-        ("GuildWithCounts", "max_members max_stage_video_channel_users max_video_channel_users premium_subscription_count region stickers widget_enabled"),
+        ("GuildScheduledEvent", "guild_scheduled_event_exceptions"),
+        ("GuildWithCounts", "max_members max_stage_video_channel_users max_video_channel_users nsfw premium_subscription_count region stickers widget_enabled"),
+        ("IntegrationApplication", "flags flags_new"),
         ("InviteApplication", "description flags flags_new verify_key"),
         ("Lobby", "flags"),
         ("Message", "components flags"),
         ("MinimalContentMessage", "mention_roles"),
+        ("OnboardingPromptOption", "emoji"),
+        ("PartialApplication", "flags flags_new"),
         ("Poll", "expiry results"),
+        ("ScheduledEventUser", "response user_id"),
         ("ThreadMember", "id user_id"),
+        ("Threads", "has_more"),
         ("User", "flags public_flags"),
         ("Webhook", "name"),
     ])

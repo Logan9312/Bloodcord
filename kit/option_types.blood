@@ -5,6 +5,7 @@ pub enum BadCommand {
     UnknownCommand { name: str },
     DuplicateCommand { name: str },
     SettingsOnSubcommand { name: str },
+    NotASlashCommand { name: str },
     MissingOption { name: str },
     WrongOptionType { name: str },
     UnknownComponent { custom_id: str },

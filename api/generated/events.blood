@@ -419,7 +419,7 @@ pub struct ThreadDeleteEvent {
 @derive(std.Json, Eq, std.Show)
 pub struct ThreadListSyncEvent {
     pub guild_id: GuildId,
-    @std.Json(omit_empty) pub channel_ids: Vec<ChannelId> = [],
+    @std.Json(omit_empty) pub channel_ids: Option<Vec<ChannelId>> = .None,
     pub threads: Vec<Channel>,
     pub members: Vec<ThreadMember>,
 }

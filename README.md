@@ -84,7 +84,7 @@ Then try `/ping` in your server.
 
 - **Commands:** [options](examples/options/main.blood), [subcommands](examples/subcommands/main.blood), [autocomplete](examples/autocomplete/main.blood), [right-click menus](examples/context_menus/main.blood)
 - **Messages:** [replies](examples/replies/main.blood), [follow-ups](examples/followups/main.blood), [embeds and files](examples/embeds/main.blood), [the server widget image](examples/widget/main.blood), [buttons, menus and modals](examples/components/main.blood)
-- **Events and cache:** [events and status](examples/events/main.blood), [checking permissions](examples/permissions/main.blood), [who is in voice](examples/voice/main.blood)
+- **Events and cache:** [events and status](examples/events/main.blood), [checking permissions](examples/permissions/main.blood), [how many are in voice](examples/voice/main.blood)
 - **Voice calls:** [playing a file](examples/play/main.blood), [hearing and talking](examples/echo/main.blood)
 - **Running bots:** [several bots in one program](examples/several_bots/main.blood), [sharding over several processes](examples/sharding/main.blood), [resuming after a restart](examples/resuming/main.blood)
 - **Without the gateway:** [commands over HTTP](examples/http_interactions/main.blood), [logging in with Discord](examples/oauth2/main.blood)
@@ -121,12 +121,14 @@ Run `blood pkg lock` to save the current commit, and `blood pkg update bloodcord
 ## Good to know
 
 - Rate-limited calls wait as long as Discord asks, then go through.
-- `Cache.member_count` goes out of date as people join and leave unless `CacheOptions.members` is on.
+- `Cache.member_count` goes out of date as people join and leave unless `CacheOptions.members` is on. Even then it can end up too high, because Discord sometimes announces a member who had already joined.
+- `Channel.last_message_id` in the cache only follows new messages if the bot handles `message_create`.
+- `Cached` starts empty after a restart with `GatewayConfig.resume`, because Discord only lists servers in a new session. Leave `resume` out if the bot needs its cache.
 - `bloodcord.run_until_stopped()` lets handlers finish after Ctrl+C. On Linux, call it before you `fork` any tasks.
 - Only warnings and errors are logged. To also see reconnects, put `provide { bloodcord.StderrLogFrom(.Info) } { .. }` inside `provide { bloodcord.Host }`, around the rest of the bot.
 - Voice plays `.opus` files. Convert others with `ffmpeg -i song.mp3 -c:a libopus song.opus`.
 - `voice.join` waits forever if the bot can't get into the channel, because Discord doesn't answer. `race` it against a sleep.
-- Bloodcord shards by itself. If you split a bot over several processes, direct messages only reach the one with shard 0.
+- Bloodcord shards by itself. If you split a bot over several processes, direct messages only reach the one with shard 0. Each process only spaces out its own logins, so wait until one's shards are ready before starting the next.
 
 ## Not supported
 

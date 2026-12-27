@@ -7,7 +7,7 @@ priv struct VoiceServer { token: str, endpoint: str }
 priv enum Stage { Leaving, Joining, Connected, Moving }
 
 @derive(Eq, Ord, Hash, std.Show)
-priv struct Route { stage: Stage, channel: u64, session: Option<str> = .None, server: Option<VoiceServer> = .None }
+priv struct Route { stage: Stage, channel: u64, session: Option<str> = .None, server: Option<VoiceServer> = .None, moving_from: Option<u64> = .None }
 
 @derive(Eq, Ord, Hash, std.Show)
 priv enum RouteNews {
@@ -24,6 +24,12 @@ priv fn route_begin(mut route: Route, leaves_first: bool) {
     route.stage = if leaves_first { .Leaving } else { .Joining }
     route.session = .None
     route.server = .None
+    route.moving_from = .None
+}
+
+priv fn route_ask(mut route: Route, current: Option<u64>) {
+    route.stage = .Joining
+    route.moving_from = if current == .Some(route.channel) { .None } else { current }
 }
 
 priv fn route_connect(mut route: Route) -> RouteStep {
@@ -47,11 +53,13 @@ priv fn route_news(mut route: Route, news: RouteNews) -> RouteStep {
         },
         .Joining => match news {
             .OutOfChannel => {
-                route.session = .None
+                if route.session is .Some(_) { return .Removed }
                 route.server = .None
                 .Wait
             },
             .InChannel { channel, session } => {
+                if route.moving_from == .Some(channel) { return .Wait }
+                route.moving_from = .None
                 route.channel = channel
                 route.session = .Some(session.clone())
                 route_connect(mut route)
@@ -62,7 +70,7 @@ priv fn route_news(mut route: Route, news: RouteNews) -> RouteStep {
             },
             .NoServer => {
                 route.server = .None
-                .Wait
+                .Stop
             },
         },
         .Connected | .Moving => match news {

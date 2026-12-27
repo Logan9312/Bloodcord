@@ -17,7 +17,7 @@ priv enum SessionEnd {
     Refused(VoiceError),
 }
 
-priv struct Trip { route: Route, joined: bool = false, failures: u64 = 0, deadline: Option<u64> = .None, lost: Option<VoiceError> = .None }
+priv struct Trip { route: Route, was_let_in: bool = false, joined: bool = false, failures: u64 = 0, deadline: Option<u64> = .None, lost: Option<VoiceError> = .None }
 
 priv fn now_ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
 
@@ -43,12 +43,21 @@ priv fn send_changed_options(line: Line, route: Route) needs { bloodcord.Gateway
 priv fn ask_to_be_in(line: Line, channel: Option<u64>) needs { bloodcord.Gateway } {
     if channel is .Some(_) { line.options_changed.store(false, .Release) }
     let options = std.sync.Mutex.with(line.options) { mut options => options.clone() }
-    bloodcord.Gateway.send_command(.UpdateVoiceState(bloodcord.GatewayVoiceState {
+    let wanted = bloodcord.GatewayVoiceState {
         guild_id: line.guild_id,
         channel_id: if channel is .Some(value) { .Some(bloodcord.ChannelId { value }) } else { .None },
         self_mute: options.self_mute,
         self_deaf: options.self_deaf,
-    }))
+    }
+    std.sync.Shared.with_mutex(line.desk) { mut desk =>
+        if holds_guild(desk, line) { bloodcord.Gateway.send_command(.UpdateVoiceState(wanted)) }
+    }
+}
+
+priv enum Entry { AlreadyLeft, Entered { current: Option<u64> } }
+
+priv fn enter_guild(mut desk: Desk, line: Line) -> Entry {
+    if line.left.load(.Acquire) { .AlreadyLeft } else { .Entered { current: take_guild(mut desk, line) } }
 }
 
 priv fn take_guild(mut desk: Desk, line: Line) -> Option<u64> {
@@ -64,26 +73,39 @@ priv fn current_channel(line: Line) -> Option<u64> {
     std.sync.Shared.with_mutex(line.desk) { mut desk => if desk.guilds.lookup(line.guild_id) is .Some(guild) { guild.channel } else { .None } }
 }
 
-priv fn give_up_guild(mut desk: Desk, line: Line) -> bool {
-    let guild = desk.guilds.lookup(line.guild_id) ?? GuildVoice {}
-    if guild.line != .Some(line.id) { return false }
-    guild.line = .None
-    guild.news = []
-    let _ = desk.guilds.put(line.guild_id, guild)
-    true
+priv fn unanswered_join(line: Line) -> Option<u64> {
+    std.sync.Shared.with_mutex(line.desk) { mut desk => if desk.guilds.lookup(line.guild_id) is .Some(guild) { guild.unanswered_join } else { .None } }
+}
+
+priv fn holds_guild(desk: Desk, line: Line) -> bool {
+    desk.guilds.lookup(line.guild_id) is .Some(guild) && guild.line == .Some(line.id)
+}
+
+priv fn give_up_guild(mut desk: Desk, line: Line) {
+    if !holds_guild(desk, line) { return }
+    desk_guild(mut desk, line.guild_id) { mut guild =>
+        guild.line = .None
+        guild.news = []
+    }
 }
 
 priv fn start_joining(line: Line, current: Option<u64>, mut trip: Trip) needs { bloodcord.Gateway, std.sys.Clock } {
-    let already_there = current == .Some(trip.route.channel)
-    let moves = current is .Some(_) && !already_there
-    route_begin(mut trip.route, already_there)
+    let leaves_first = current == .Some(trip.route.channel) || unanswered_join(line) is .Some(_)
+    let moves = current is .Some(_) && !leaves_first
+    if trip.route.session is .Some(_) { trip.was_let_in = true }
+    route_begin(mut trip.route, leaves_first)
     if !moves { ask_to_be_in(line, .None) }
-    if already_there { trip.deadline = .Some(now_ms() + NEW_SERVER_WAIT_MS) } else { ask_to_join(line, mut trip) }
+    if leaves_first { trip.deadline = .Some(now_ms() + NEW_SERVER_WAIT_MS) } else { ask_to_join(line, mut trip) }
     if moves && !trip.joined { trip.deadline = .Some(now_ms() + NEW_SERVER_WAIT_MS) }
 }
 
 priv fn ask_to_join(line: Line, mut trip: Trip) needs { bloodcord.Gateway, std.sys.Clock } {
-    trip.route.stage = .Joining
+    if !trip.was_let_in { trip.route.channel = line.channel_id.value }
+    let earlier = unanswered_join(line)
+    route_ask(mut trip.route, if earlier is .Some(_) { earlier } else { current_channel(line) })
+    std.sync.Shared.with_mutex(line.desk) { mut desk =>
+        if holds_guild(desk, line) { desk_guild(mut desk, line.guild_id) { mut guild => guild.unanswered_join = .Some(trip.route.channel) } }
+    }
     ask_to_be_in(line, .Some(trip.route.channel))
     trip.deadline = if trip.joined { .Some(now_ms() + REJOIN_WAIT_MS) } else { .None }
 }
@@ -92,18 +114,25 @@ priv fn check_shard(line: Line) needs { bloodcord.Gateway } fails { VoiceError }
     if bloodcord.Gateway.runs_elsewhere(line.guild_id) { fail .Unreachable { detail: "this server's shard runs in another process" } }
 }
 
+priv fn was_just_moved(trip: Trip, before: Route) -> bool {
+    trip.route != before && !trip.joined && trip.route.stage is .Joining && trip.route.session is .Some(_) && trip.deadline is .Some(_)
+}
+
 priv fn wait_for_server(line: Line, mut trip: Trip) -> Option<SessionEnd>
     needs { bloodcord.Gateway, std.sys.Clock, std.tasks.Tasks } fails { VoiceError } {
     loop {
         match next_news(line) {
             .Left => return .Some(.Left),
             .Replaced => return .Some(.Replaced),
-            .Route(news) => match route_news(mut trip.route, news) {
-                .Connect => return .None,
-                .Join => ask_to_join(line, mut trip),
-                .Removed => return .Some(.Removed),
-                .Stop => trip.deadline = .None,
-                .Wait => (),
+            .Route(news) => {
+                let before = trip.route.clone()
+                match route_news(mut trip.route, news) {
+                    .Connect => return .None,
+                    .Join => ask_to_join(line, mut trip),
+                    .Removed => return .Some(.Removed),
+                    .Stop => trip.deadline = .None,
+                    .Wait => if was_just_moved(trip, before) { trip.deadline = .Some(now_ms() + NEW_SERVER_WAIT_MS) },
+                }
             },
             .Nothing => {
                 send_changed_options(line, trip.route)
@@ -113,7 +142,7 @@ priv fn wait_for_server(line: Line, mut trip: Trip) -> Option<SessionEnd>
                     match trip.route.stage {
                         .Joining if !trip.joined => {
                             let current = current_channel(line)
-                            if current == .Some(trip.route.channel) { start_joining(line, current, mut trip) } else { trip.deadline = .None }
+                            if current == .Some(trip.route.channel) { start_joining(line, current, mut trip) }
                         },
                         .Joining => return .Some(.Broken { why: "Discord didn't let the bot back in" }),
                         .Leaving => ask_to_join(line, mut trip),
@@ -138,7 +167,9 @@ priv fn follow_call(line: Line) -> VoiceError needs { CallNeeds } fails { VoiceE
     check_shard(line)?
     let me = find_me(line)?
     let trip = Trip { route: Route { stage: .Joining, channel: line.channel_id.value } }
-    start_joining(line, std.sync.Shared.with_mutex(line.desk) { mut desk => take_guild(mut desk, line) }, mut trip)
+    let entry = std.sync.Shared.with_mutex(line.desk) { mut desk => enter_guild(mut desk, line) }
+    let .Entered { current } = entry else { return .Unreachable { detail: "the call was left" } }
+    start_joining(line, current, mut trip)
     let has_server = false
     loop {
         let waited = if has_server { Option<SessionEnd>.None } else { wait_for_server(line, mut trip)? }
@@ -172,6 +203,6 @@ priv fn follow_call(line: Line) -> VoiceError needs { CallNeeds } fails { VoiceE
 
 priv fn run_call(line: Line) needs { CallNeeds } {
     end_line(line, match (try follow_call(line)) { .Ok(why) => why.clone(), .Err(why) => why.clone() })
-    let was_ours = std.sync.Shared.with_mutex(line.desk) { mut desk => give_up_guild(mut desk, line) }
-    if was_ours { ask_to_be_in(line, .None) }
+    ask_to_be_in(line, .None)
+    std.sync.Shared.with_mutex(line.desk) { mut desk => give_up_guild(mut desk, line) }
 }

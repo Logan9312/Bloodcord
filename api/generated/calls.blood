@@ -184,9 +184,9 @@ pub fn get_guild_application_command_permissions(application_id: ApplicationId, 
     call<GuildApplicationCommandPermissions>(Request { method: .Get, path })?
 }
 
-pub fn set_guild_application_command_permissions(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: SetGuildApplicationCommandPermissions = SetGuildApplicationCommandPermissions {}) -> GuildApplicationCommandPermissions needs { Rest } fails { ApiError } {
+pub fn set_guild_application_command_permissions(access_token: str, application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: SetGuildApplicationCommandPermissions = SetGuildApplicationCommandPermissions {}) -> GuildApplicationCommandPermissions needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands/${command_id}/permissions"
-    call<GuildApplicationCommandPermissions>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
+    call<GuildApplicationCommandPermissions>(Request { method: .Put, path, body: .Some(std.json.encode(body)), access_token: access_token.clone() })?
 }
 
 pub fn get_application_role_connections_metadata(application_id: ApplicationId) -> Vec<ApplicationRoleConnectionsMetadataItem> needs { Rest } fails { ApiError } {
@@ -657,9 +657,9 @@ pub fn unban_user_from_guild(guild_id: GuildId, user_id: UserId, body: UnbanUser
     call_empty(Request { method: .Delete, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn bulk_ban_users_from_guild(guild_id: GuildId, body: BulkBanUsers = BulkBanUsers {}) -> BulkBanUsers needs { Rest } fails { ApiError } {
+pub fn bulk_ban_users_from_guild(guild_id: GuildId, body: BulkBanUsers) -> BulkBanResult needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/bulk-ban"
-    call<BulkBanUsers>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
+    call<BulkBanResult>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn list_guild_channels(guild_id: GuildId) -> Vec<Channel> needs { Rest } fails { ApiError } {
@@ -1244,9 +1244,9 @@ pub fn create_lobby(body: CreateLobby = CreateLobby {}) -> Lobby needs { Rest } 
     call<Lobby>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn create_or_join_lobby(body: CreateOrJoinLobby) -> Lobby needs { Rest } fails { ApiError } {
+pub fn create_or_join_lobby(access_token: str, body: CreateOrJoinLobby) -> Lobby needs { Rest } fails { ApiError } {
     let path = "/lobbies"
-    call<Lobby>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
+    call<Lobby>(Request { method: .Put, path, body: .Some(std.json.encode(body)), access_token: access_token.clone() })?
 }
 
 pub fn get_lobby(lobby_id: LobbyId) -> Lobby needs { Rest } fails { ApiError } {
@@ -1264,19 +1264,19 @@ pub fn delete_lobby(lobby_id: LobbyId) needs { Rest } fails { ApiError } {
     call_empty(Request { method: .Delete, path })?
 }
 
-pub fn edit_lobby_channel_link(lobby_id: LobbyId, body: EditLobbyChannelLink = EditLobbyChannelLink {}) -> Lobby needs { Rest } fails { ApiError } {
+pub fn edit_lobby_channel_link(access_token: str, lobby_id: LobbyId, body: EditLobbyChannelLink = EditLobbyChannelLink {}) -> Lobby needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/channel-linking"
-    call<Lobby>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
+    call<Lobby>(Request { method: .Patch, path, body: .Some(std.json.encode(body)), access_token: access_token.clone() })?
 }
 
-pub fn leave_lobby(lobby_id: LobbyId) needs { Rest } fails { ApiError } {
+pub fn leave_lobby(access_token: str, lobby_id: LobbyId) needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/members/@me"
-    call_empty(Request { method: .Delete, path })?
+    call_empty(Request { method: .Delete, path, access_token: access_token.clone() })?
 }
 
-pub fn create_linked_lobby_guild_invite_for_self(lobby_id: LobbyId) -> LobbyGuildInvite needs { Rest } fails { ApiError } {
+pub fn create_linked_lobby_guild_invite_for_self(access_token: str, lobby_id: LobbyId) -> LobbyGuildInvite needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/members/@me/invites"
-    call<LobbyGuildInvite>(Request { method: .Post, path })?
+    call<LobbyGuildInvite>(Request { method: .Post, path, access_token: access_token.clone() })?
 }
 
 pub fn bulk_update_lobby_members(lobby_id: LobbyId, body: Vec<BulkLobbyMember>) -> Vec<LobbyMember> needs { Rest } fails { ApiError } {
@@ -1304,15 +1304,15 @@ pub struct GetLobbyMessagesQuery {
     pub limit: Option<i64> = .None,
 }
 
-pub fn get_lobby_messages(lobby_id: LobbyId, query: GetLobbyMessagesQuery = GetLobbyMessagesQuery {}) -> Vec<LobbyMessage> needs { Rest } fails { ApiError } {
+pub fn get_lobby_messages(access_token: str, lobby_id: LobbyId, query: GetLobbyMessagesQuery = GetLobbyMessagesQuery {}) -> Vec<LobbyMessage> needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/messages"
     if query.limit is .Some(value) { push_query(mut path, "limit", "${value}") }
-    call<Vec<LobbyMessage>>(Request { method: .Get, path })?
+    call<Vec<LobbyMessage>>(Request { method: .Get, path, access_token: access_token.clone() })?
 }
 
-pub fn create_lobby_message(lobby_id: LobbyId, body: LobbyMessageCreate = LobbyMessageCreate {}) -> LobbyMessage needs { Rest } fails { ApiError } {
+pub fn create_lobby_message(access_token: str, lobby_id: LobbyId, body: LobbyMessageCreate = LobbyMessageCreate {}) -> LobbyMessage needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/messages"
-    call<LobbyMessage>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
+    call<LobbyMessage>(Request { method: .Post, path, body: .Some(std.json.encode(body)), access_token: access_token.clone() })?
 }
 
 pub fn update_lobby_message_external_moderation_metadata(lobby_id: LobbyId, message_id: MessageId, body: Map<str, str>) needs { Rest } fails { ApiError } {
@@ -1320,9 +1320,9 @@ pub fn update_lobby_message_external_moderation_metadata(lobby_id: LobbyId, mess
     call_empty(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn get_my_oauth2_authorization() -> OAuth2GetAuthorization needs { Rest } fails { ApiError } {
+pub fn get_my_oauth2_authorization(access_token: str) -> OAuth2GetAuthorization needs { Rest } fails { ApiError } {
     let path = "/oauth2/@me"
-    call<OAuth2GetAuthorization>(Request { method: .Get, path })?
+    call<OAuth2GetAuthorization>(Request { method: .Get, path, access_token: access_token.clone() })?
 }
 
 pub fn get_my_oauth2_application() -> Application needs { Rest } fails { ApiError } {
@@ -1335,9 +1335,9 @@ pub fn get_public_keys() -> OAuth2GetKeys needs { Rest } fails { ApiError } {
     call<OAuth2GetKeys>(Request { method: .Get, path })?
 }
 
-pub fn get_openid_connect_userinfo() -> OAuth2GetOpenIDConnectUserInfo needs { Rest } fails { ApiError } {
+pub fn get_openid_connect_userinfo(access_token: str) -> OAuth2GetOpenIDConnectUserInfo needs { Rest } fails { ApiError } {
     let path = "/oauth2/userinfo"
-    call<OAuth2GetOpenIDConnectUserInfo>(Request { method: .Get, path })?
+    call<OAuth2GetOpenIDConnectUserInfo>(Request { method: .Get, path, access_token: access_token.clone() })?
 }
 
 pub fn update_user_message_external_moderation_metadata(user_id_1: UserId, user_id_2: UserId, message_id: MessageId, body: Map<str, str>) needs { Rest } fails { ApiError } {
@@ -1476,9 +1476,9 @@ pub fn create_dm(body: PrivateChannelCreate = PrivateChannelCreate {}) -> Channe
     call<Channel>(Request { method: .Post, path, body: .Some(std.json.encode(body)) })?
 }
 
-pub fn list_my_connections() -> Vec<ConnectedAccount> needs { Rest } fails { ApiError } {
+pub fn list_my_connections(access_token: str) -> Vec<ConnectedAccount> needs { Rest } fails { ApiError } {
     let path = "/users/@me/connections"
-    call<Vec<ConnectedAccount>>(Request { method: .Get, path })?
+    call<Vec<ConnectedAccount>>(Request { method: .Get, path, access_token: access_token.clone() })?
 }
 
 @derive(Eq, std.Show)

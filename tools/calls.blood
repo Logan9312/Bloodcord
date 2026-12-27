@@ -39,7 +39,7 @@ pub fn Generator.read_call(mut g: Generator, path: str, method: str, call: Node,
     let name = g.document.text(g.document.need(call, "operationId")?)
     let type_name = pascal(name)
     let arguments: Vec<Argument> = []
-    if g.needs_access_token(call)? { arguments.push(Argument { name: "access_token", kind: "str" }) }
+    if g.needs_access_token(name, call)? { arguments.push(Argument { name: "access_token", kind: "str" }) }
     let query: Vec<QueryField> = []
     for parameter in parameters {
         let field = g.document.text_of(parameter, "name")
@@ -59,9 +59,12 @@ pub fn Generator.read_call(mut g: Generator, path: str, method: str, call: Node,
     Call { name, type_name, path: path.clone(), method: method.clone(), arguments, query, body, form, files, reply }
 }
 
-pub fn Generator.needs_access_token(g: Generator, call: Node) -> bool fails { Unhandled } {
+pub fn Generator.needs_access_token(mut g: Generator, name: str, call: Node) -> bool fails { Unhandled } {
     let options = g.document.items(g.document.need(call, "security")?)
-    !options.is_empty() && options.all { option => !g.document.has(option, "BotToken") && !g.document.fields(option).is_empty() }
+    let is_listed = !options.is_empty() && options.all { option => !g.document.has(option, "BotToken") && !g.document.fields(option).is_empty() }
+    let is_corrected = g.rules.has(.NeedsAccessToken, name)
+    if is_listed && is_corrected { fail Unhandled { problem: "Discord now says $name needs an access token; remove it from NeedsAccessToken" } }
+    is_listed || is_corrected
 }
 
 pub fn Generator.read_body(mut g: Generator, call: Node, name: str, method: str) -> (str, str, Map<str, bool>) fails { Unhandled } {

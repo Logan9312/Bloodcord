@@ -140,7 +140,41 @@ priv fn opus_samples(frame: [u8]) -> Option<u32> {
         _ => if frame.len() < 2 { return .None } else { (frame[1] & 0x3f).to_u32() },
     }
     let samples = per_part * parts
-    if samples == 0 || samples > 5760 { .None } else { .Some(samples) }
+    if samples == 0 || samples > 5760 || !opus_parts_fit(frame, parts.to_u64()) { .None } else { .Some(samples) }
+}
+
+priv const LARGEST_OPUS_PART: u64 = 1_275
+
+priv fn opus_parts_fit(frame: [u8], parts: u64) -> bool {
+    let packing = frame[0] & 3
+    let from = std.bytes.Reader.new(frame[(if packing == 3 { 2u64 } else { 1u64 })..])
+    let has_own_sizes = packing == 2 || (packing == 3 && frame[1] & 0x80 != 0)
+    let padding: u64 = 0
+    if packing == 3 && frame[1] & 0x40 != 0 {
+        loop {
+            let .Some(more) = from.u8() else { return false }
+            padding += std.num.min(more.to_u64(), 254)
+            if more != 255 { break }
+        }
+    }
+    if !has_own_sizes {
+        if padding > from.remaining() { return false }
+        let left = from.remaining() - padding
+        return left % parts == 0 && left / parts <= LARGEST_OPUS_PART
+    }
+    let sized: u64 = 0
+    for _ in 1..parts {
+        let .Some(size) = opus_part_size(mut from) else { return false }
+        sized += size
+    }
+    sized + padding <= from.remaining() && from.remaining() - sized - padding <= LARGEST_OPUS_PART
+}
+
+priv fn opus_part_size(mut from: std.bytes.Reader) -> Option<u64> {
+    let .Some(first) = from.u8() else { return .None }
+    if first < 252 { return .Some(first.to_u64()) }
+    let .Some(second) = from.u8() else { return .None }
+    .Some(first.to_u64() + 4 * second.to_u64())
 }
 
 priv fn discovery_request(ssrc: u32) -> Vec<u8> {

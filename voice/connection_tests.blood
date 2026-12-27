@@ -4,14 +4,20 @@ priv const TEST_GUILD: u64 = 4000
 priv const ELSEWHERE_GUILD: u64 = 4001
 priv const TEST_ROOM: u64 = 5000
 priv const CLOSED_ROOM: u64 = 5001
+priv const SLOW_ROOM: u64 = 5_004
 priv const OTHER_ROOM: u64 = 5002
 priv const ROOM_ON_SAME_SERVER: u64 = 5003
+priv const LATE_ROOM: u64 = 5005
+priv const BUSY_ROOM: u64 = 5006
+priv const BUSIER_ROOM: u64 = 5007
+priv const LAST_ROOM: u64 = 5008
+priv const LAGGING_ROOM: u64 = 5009
 priv const TEST_BOT: u64 = 1000
 priv const TEST_SPEAKER: u64 = 7000
 priv const SPEAKER_SSRC: u32 = 77
 
 @derive(Eq, std.Show)
-priv enum Trouble { DropConnection, Close { code: u16 }, StopAnswering, MoveServer, MoveServerQuietly, Kick, KickAndClose, TakeServerAway }
+priv enum Trouble { DropConnection, Close { code: u16 }, StopAnswering, MoveServer, MoveServerQuietly, MoveServerThenSession, MoveServerWithoutHangingUp, Kick, KickAndClose, TakeServerAway }
 
 priv struct FakeCall {
     troubles: Vec<Trouble> = [],
@@ -23,17 +29,20 @@ priv struct FakeCall {
     udp_port: u16,
     udp_key: u8 = 0,
     can_resume: bool = true,
+    late_move: Option<u64> = .None,
+    moves_before_leaving: bool = false,
+    lags: bool = false,
 }
 
 priv struct Fake { state: std.sync.Shared<std.sync.Mutex<FakeCall>>, events: std.sync.Channel<bloodcord.Event> }
 
 priv fn fake_log(fake: Fake, line: str) { std.sync.Shared.with_mutex(fake.state) { mut state => state.log.push(line.clone()) } }
 
-priv fn fake_state_event(channel: Option<u64>) -> bloodcord.Event {
+priv fn fake_state_event(channel: Option<u64>, session: str = "session") -> bloodcord.Event {
     .VoiceStateUpdate(bloodcord.VoiceState {
         channel_id: if channel is .Some(value) { .Some(bloodcord.ChannelId { value }) } else { .None },
         deaf: false, guild_id: .Some(bloodcord.GuildId { value: TEST_GUILD }), mute: false, request_to_speak_timestamp: .None, suppress: false,
-        self_stream: .None, self_deaf: false, self_mute: false, self_video: false, session_id: "session", user_id: bloodcord.UserId { value: TEST_BOT },
+        self_stream: .None, self_deaf: false, self_mute: false, self_video: false, session_id: session.clone(), user_id: bloodcord.UserId { value: TEST_BOT },
     })
 }
 
@@ -58,13 +67,44 @@ priv layer FakeGateway(fake: Fake): bloodcord.Gateway, bloodcord.Rest {
         let was_in = std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel }
         if wanted.channel_id is .Some(channel) {
             fake_log(fake, "join ${channel.value}${if wanted.self_mute { " muted" } else { "" }}")
-            if channel.value != CLOSED_ROOM {
+            if channel.value == LAGGING_ROOM {
+                std.sync.Shared.with_mutex(fake.state) { mut state => state.lags = true }
+                return
+            }
+            if (std.sync.Shared.with_mutex(fake.state) { mut state => state.lags }) {
+                std.sync.Shared.with_mutex(fake.state) { mut state => state.lags = false }
+                fake_move_channel(fake, .Some(LAGGING_ROOM))
+                fake_give_server(fake)
+                fake_move_channel(fake, .None)
+            }
+            if channel.value == SLOW_ROOM {
+                std.sync.Shared.with_mutex(fake.state) { mut state => state.in_channel = .Some(SLOW_ROOM) }
+            } else if channel.value == LATE_ROOM && was_in is .Some(_) {
+                std.sync.Shared.with_mutex(fake.state) { mut state => state.late_move = .Some(LATE_ROOM) }
+            } else if channel.value == BUSY_ROOM || channel.value == BUSIER_ROOM {
+                fake_move_channel(fake, .Some(channel.value))
+                std.sync.Shared.with_mutex(fake.state) { mut state => state.moves_before_leaving = channel.value == BUSIER_ROOM }
+                fake_move_channel(fake, .Some(OTHER_ROOM))
+            } else if channel.value == CLOSED_ROOM {
+                if was_in is .Some(_) {
+                    fake_move_channel(fake, was_in)
+                    fake_give_server(fake)
+                }
+            } else {
                 fake_move_channel(fake, .Some(channel.value))
                 let keeps_server = was_in == .Some(channel.value) || was_in is .Some(_) && channel.value == ROOM_ON_SAME_SERVER
                 if !keeps_server { fake_give_server(fake) }
             }
         } else {
             fake_log(fake, "leave")
+            if (std.sync.Shared.with_mutex(fake.state) { mut state => state.moves_before_leaving }) {
+                std.sync.Shared.with_mutex(fake.state) { mut state => state.moves_before_leaving = false }
+                fake_move_channel(fake, .Some(LAST_ROOM))
+            }
+            if was_in == .Some(SLOW_ROOM) {
+                fake_move_channel(fake, was_in)
+                fake_give_server(fake)
+            }
             if was_in is .Some(_) { fake_move_channel(fake, .None) }
         }
     }
@@ -136,7 +176,11 @@ priv fn fake_trouble(fake: Fake, mut ws: http.Socket, trouble: Trouble) -> bool 
         .Close { code } => { fake_close(mut ws, code)?; return true },
         .StopAnswering => (),
         .MoveServer => { fake_close(mut ws, 4014)?; fake_give_server(fake); return true },
-        .MoveServerQuietly => fake_give_server(fake),
+        .MoveServerQuietly | .MoveServerWithoutHangingUp => fake_give_server(fake),
+        .MoveServerThenSession => {
+            fake_give_server(fake)
+            let _ = fake.events.try_send(fake_state_event(.Some(TEST_ROOM), "newsession"))
+        },
         .Kick => fake_move_channel(fake, .None),
         .KickAndClose => { fake_close(mut ws, 4014)?; fake_move_channel(fake, .None); return true },
         .TakeServerAway => {
@@ -163,6 +207,15 @@ priv fn fake_connection(fake: Fake, udp: std.os.Fd, mut ws: http.Socket) needs {
                 heard = 0
                 if next is .StopAnswering { answers = false }
                 if fake_trouble(fake, mut ws, next)? { return }
+                if next is .MoveServerWithoutHangingUp {
+                    for tries in 0..350 {
+                        fake_udp(fake, udp, mut heard, mut echo)
+                        if tries == 150 { heard = 0 }
+                        std.sys.Clock.sleep(std.time.millis(2))
+                    }
+                    if heard > 0 { fake_log(fake, "still talking to the old server") }
+                    return
+                }
             }
         }
         let read = try { Option.Some(ws.read(mut rx, 65536, fake_deadline(2))?) } catch { std.sys.IoError { kind: .TimedOut, .. } => Option<u64>.None, _ => return }
@@ -208,7 +261,15 @@ priv fn fake_accept(listener: std.os.Fd) -> Option<http.Socket> needs { std.sys.
 }
 
 priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    let late_since: Option<u64> = .None
     while !std.tasks.scope_cancelled() {
+        let late_move = std.sync.Shared.with_mutex(fake.state) { mut state => state.late_move }
+        if late_move is .Some(_) && late_since is .None { late_since = .Some(now_ms()) }
+        if late_since is .Some(since) && now_ms() >= since + NEW_SERVER_WAIT_MS + 300 {
+            std.sync.Shared.with_mutex(fake.state) { mut state => state.late_move = .None }
+            late_since = .None
+            fake_move_channel(fake, late_move)
+        }
         if fake_accept(listener) is .Some(sock) {
             let ws = move sock
             try { fake_connection(fake, udp, mut ws)? } catch { _ => fake_log(fake, "the fake voice server failed") }
@@ -219,7 +280,7 @@ priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.
 }
 
 @derive(Copy, Eq, std.Show)
-priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, SwitchesTo { room: u64 }, GivesUpJoining, JoinsElsewhere, MutesItself }
+priv enum Guest { Greets, TalksFor { frames: u64 }, OnlyListens, JoinsTwice, SwitchesTo { room: u64 }, GivesUpMoving, GivesUpJoining, JoinsElsewhere, MutesItself, OvertakesItself { room: u64 } }
 
 priv fn join_room(id: u64) -> Call needs { Voice } fails { VoiceError } { join(bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: id })? }
 
@@ -231,6 +292,15 @@ priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError }
         }
     }
     if guest is .JoinsElsewhere { return join(bloodcord.GuildId { value: ELSEWHERE_GUILD }, bloodcord.ChannelId { value: TEST_ROOM })?.leave() }
+    if guest is .OvertakesItself { room } {
+        return scope {
+            let first = fork { match (try join_room(room)) { .Ok(call) => call.leave(), .Err(_) => () } }
+            let _ = try std.tasks.sleep(std.time.millis(100))
+            let second = try play(.TalksFor { frames: 20 })
+            std.tasks.Task.join_ok(move first)
+            second?
+        }
+    }
     let call = join_room(TEST_ROOM)?
     defer call.leave()
     match guest {
@@ -258,7 +328,11 @@ priv fn play(guest: Guest) needs { Voice, std.tasks.Tasks } fails { VoiceError }
             let _ = try std.tasks.sleep(std.time.millis(150))
             for _ in 0..40 { call.send([0xf8, 1])? }
         },
-        .GivesUpJoining | .JoinsElsewhere => (),
+        .GivesUpMoving => race {
+            { join_room(CLOSED_ROOM)?.leave() },
+            { let _ = try std.tasks.sleep(std.time.millis(500)) },
+        },
+        .GivesUpJoining | .JoinsElsewhere | .OvertakesItself { .. } => (),
     }
 }
 
@@ -275,7 +349,7 @@ priv fn play_in_time(fake: Fake, guest: Guest) needs { Voice, std.tasks.Tasks } 
     race {
         { play(guest)? },
         {
-            if (try std.tasks.sleep(std.time.millis(8_000))).is_ok() {
+            if (try std.tasks.sleep(std.time.millis(20_000))).is_ok() {
                 let seen = std.sync.Shared.with_mutex(fake.state) { mut state => "${state.log} ${state.warnings}" }
                 fail VoiceError.Unreachable { detail: "took too long: $seen" }
             }
@@ -366,6 +440,49 @@ test "a call follows Discord to another voice server" {
     }
 }
 
+test "a bot stops talking to the old server while that is slow to hang up" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.TalksFor { frames: 100 }, [.MoveServerWithoutHangingUp])?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "Trouble.MoveServerWithoutHangingUp", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "a stopped sender leaves later audio for the next voice server" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let listener = std.sys.bind_udp(std.sys.SocketAddr.localhost(0))?
+        defer std.sys.Net.close_quiet(move listener)
+        std.sys.Net.set_nonblocking(listener, true)?
+        let socket = open_udp("127.0.0.1", std.sys.Net.local_port(listener)?)?
+        defer std.sys.Net.close_quiet(move socket)
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
+        defer std.sync.Shared.release_mutex(move desk)
+        let line = new_line(desk, bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: TEST_ROOM }, .{})
+        defer drop_line(move line)
+        let talking = dave(TEST_BOT, TEST_ROOM)?
+        talking.sending = .Plain
+        let session = new_session(talking)
+        defer drop_session(move session)
+        let packet = std.bytes.Bytes.new()
+        std.sync.Shared.with(line) { on =>
+            scope {
+                let speaking = fork { let _ = try speak(on, session, socket, PacketSender { transport: fake_transport(1), ssrc: 1 }) }
+                assert (try on.joined.recv()) is .Ok(_)
+                let _ = try std.tasks.sleep(std.time.millis(50))
+                let stopped_at = now_ms()
+                session.is_over.store(true, .Release)
+                std.tasks.Task.join_ok(move speaking)
+                assert now_ms() - stopped_at < 1_000
+                assert on.outgoing.try_send(Frame { opus: [0xf8, 1], samples: 960 }).is_ok()
+                assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Err(_)
+                assert on.outgoing.try_recv() is .Ok(kept) && kept.opus == [0xf8, 1]
+                let _ = try speak(on, session, socket, PacketSender { transport: fake_transport(1), ssrc: 1 })
+                assert on.joined.try_recv() is .Err(_)
+            }
+        }
+    }
+}
+
 test "a bot that is removed stays out" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         for trouble in [Trouble.Kick, .KickAndClose] {
@@ -410,6 +527,62 @@ test "a move that brings no voice server joins again to get one" {
     }
 }
 
+test "a move that Discord confirms late still joins again to get a voice server" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.SwitchesTo { room: LATE_ROOM })?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5005", "leave", "join 5005", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "joining while another join is unanswered isn't taken for being removed" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.OvertakesItself { room: SLOW_ROOM })?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5004", "leave", "join 5000", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "a bot that is moved on while joining stays where it was put" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.SwitchesTo { room: BUSY_ROOM })?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5006", "leave", "join 5002", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "a bot that is moved while it leaves to join again joins where it was put" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.SwitchesTo { room: BUSIER_ROOM })?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5007", "leave", "join 5008", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "an earlier join that Discord answers late isn't taken for the newest one" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.OvertakesItself { room: LAGGING_ROOM })?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5009", "leave", "join 5000", "identify 1000 session token2", "leave"])
+    }
+}
+
+test "a new session that arrives after its voice server is used" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.TalksFor { frames: 60 }, [.MoveServerThenSession])?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "Trouble.MoveServerThenSession", "identify 1000 newsession token2", "leave"])
+    }
+}
+
+test "a bot whose move Discord ignores doesn't take its old channel for the new one" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.GivesUpMoving)?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "join 5001", "leave"])
+    }
+}
+
 test "giving up on a join leaves the channel" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let (log, failed) = in_fake_call(.GivesUpJoining)?
@@ -435,12 +608,12 @@ test "a call whose audio can't be sent joins again" {
         defer drop_line(move line)
         let talking = dave(TEST_BOT, TEST_ROOM)?
         talking.sending = .Plain
-        let media = std.sync.Shared.new_mutex<Media>(Media { dave: talking, speakers: Map.new<u32, u64>() })
-        defer std.sync.Shared.release_mutex(move media)
+        let session = new_session(talking)
+        defer drop_session(move session)
         std.sync.Shared.with(line) { on =>
             scope {
                 let speaking = fork {
-                    let spoken = try speak(on, media, unsendable, PacketSender { transport: fake_transport(1), ssrc: 1 })
+                    let spoken = try speak(on, session, unsendable, PacketSender { transport: fake_transport(1), ssrc: 1 })
                     std.sync.Channel.close(on.outgoing)
                     spoken is .Err(.Broken { .. })
                 }
@@ -467,6 +640,22 @@ test "voice that can't be decrypted is told apart from what isn't voice" {
         media.dave.users.insert(TEST_SPEAKER)
         media.dave.sending = .Waiting
         assert hear_packet(mut media, fake_transport(1), packet, 0) is .Nothing
+    }
+}
+
+test "a long packet is received whole" {
+    provide { std.sys.Host } {
+        let listener = std.sys.bind_udp(std.sys.SocketAddr.localhost(0))?
+        defer std.sys.Net.close_quiet(move listener)
+        std.sys.Net.set_nonblocking(listener, true)?
+        let socket = open_udp("127.0.0.1", std.sys.Net.local_port(listener)?)?
+        defer std.sys.Net.close_quiet(move socket)
+        let poller = watch_socket(listener)?
+        defer { let _ = try std.sys.Poll.close(mut poller) }
+        for length in [2_460u64, 10] { let _ = std.sys.Net.send(socket, long_frame(length))? }
+        let packets: Vec<Vec<u8>> = []
+        while packets.len() < 2 { for packet in wait_for_packets(listener, mut poller, 1_000)? { packets.push(packet.clone()) } }
+        assert packets == [long_frame(2_460), long_frame(10)]
     }
 }
 
@@ -497,17 +686,17 @@ test "audio waits until the people in the call can hear it" {
         defer drop_line(move line)
         let waiting = dave(TEST_BOT, TEST_ROOM)?
         waiting.users.insert(TEST_SPEAKER)
-        let media = std.sync.Shared.new_mutex<Media>(Media { dave: waiting, speakers: Map.new<u32, u64>() })
-        defer std.sync.Shared.release_mutex(move media)
+        let session = new_session(waiting)
+        defer drop_session(move session)
         let packet = std.bytes.Bytes.new()
         std.sync.Shared.with(line) { on =>
             scope {
-                let speaking = fork { let _ = try speak(on, media, socket, PacketSender { transport: fake_transport(1), ssrc: 1 }) }
+                let speaking = fork { let _ = try speak(on, session, socket, PacketSender { transport: fake_transport(1), ssrc: 1 }) }
                 let _ = on.outgoing.try_send(Frame { opus: [0xf8, 1], samples: 960 })
                 let _ = try std.tasks.sleep(std.time.millis(100))
                 assert on.joined.try_recv() is .Err(_)
                 assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Err(_)
-                std.sync.Shared.with_mutex(media) { mut state => state.dave.sending = .Plain }
+                std.sync.Shared.with_mutex(session.media) { mut state => state.dave.sending = .Plain }
                 assert (try on.joined.recv()) is .Ok(_)
                 let _ = try std.tasks.sleep(std.time.millis(50))
                 assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Ok(_)
@@ -517,4 +706,98 @@ test "audio waits until the people in the call can hear it" {
             }
         }
     }
+}
+
+priv layer JoinsWhileStopping(ended: std.sync.Channel<VoiceError>): bloodcord.Handler needs { Voice, std.tasks.Tasks } {
+    fn events(mut on: bloodcord.Events) {
+        on.voice_state_update { _state =>
+            let _ = try std.tasks.sleep(std.time.millis(100))
+            match (try join_room(TEST_ROOM)) {
+                .Ok(call) => call.leave(),
+                .Err(why) => { let _ = ended.try_send(why.clone()) },
+            }
+        }
+    }
+}
+
+priv fn silent_fake() -> Fake {
+    Fake { state: std.sync.Shared.new_mutex<FakeCall>(FakeCall { port: 0, udp_port: 0 }), events: std.sync.Channel.new<bloodcord.Event>(0) }
+}
+
+priv fn drop_fake(move fake: Fake) -> Vec<str> {
+    let Fake { state, events } = move fake
+    let log = std.sync.Shared.with_mutex(state) { mut state => state.log.clone() }
+    std.sync.Shared.release_mutex(move state)
+    std.sync.Channel.release(move events)
+    log
+}
+
+test "joining while the bot stops fails instead of keeping it from stopping" {
+    provide { std.sys.Host, std.tasks.PoolTasks } { provide { LocalNames } {
+        let fake = silent_fake()
+        let ended = std.sync.Channel.new<VoiceError>(0)
+        defer std.sync.Channel.release(move ended)
+        let _ = fake.events.try_send(fake_state_event(.None))
+        std.sync.Channel.close(fake.events)
+        provide { FakeGateway(fake), FakeLog(fake) } { provide { Live } { provide { JoinsWhileStopping(ended) } {
+            race { { let _ = try bloodcord.run() }, { let _ = try std.tasks.sleep(std.time.millis(5_000)) } }
+        } } }
+        let why = ended.try_recv()
+        let _ = drop_fake(move fake)
+        assert why == .Ok(.Unreachable { detail: "the bot has stopped" })
+    } }
+}
+
+priv fn take_over(line: std.sync.Shared<Line>) {
+    std.sync.Shared.with(line) { on => let _ = std.sync.Shared.with_mutex(on.desk) { mut desk => take_guild(mut desk, on) } }
+}
+
+priv fn ask_to_move_and_leave(line: std.sync.Shared<Line>) needs { bloodcord.Gateway } {
+    std.sync.Shared.with(line) { on =>
+        ask_to_be_in(on, .Some(on.channel_id.value))
+        ask_to_be_in(on, .None)
+    }
+}
+
+test "a call that was replaced can't move or disconnect the bot" {
+    let fake = silent_fake()
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
+    let old = new_line(desk, .{ value: TEST_GUILD }, .{ value: TEST_ROOM }, .{})
+    let new = new_line(desk, .{ value: TEST_GUILD }, .{ value: OTHER_ROOM }, .{})
+    provide { FakeGateway(fake) } {
+        take_over(old)
+        take_over(new)
+        ask_to_move_and_leave(old)
+        ask_to_move_and_leave(new)
+    }
+    drop_line(move old)
+    drop_line(move new)
+    std.sync.Shared.release_mutex(move desk)
+    assert drop_fake(move fake) == ["join 5002", "leave"]
+}
+
+test "a join given up before it starts leaves the current call alone" {
+    provide { std.sys.Host, std.tasks.PoolTasks } { provide { LocalNames } {
+        let fake = silent_fake()
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
+        let current = new_line(desk, .{ value: TEST_GUILD }, .{ value: TEST_ROOM }, .{})
+        let given_up = new_line(desk, .{ value: TEST_GUILD }, .{ value: OTHER_ROOM }, .{})
+        take_over(current)
+        std.sync.Shared.with(given_up) { on => hang_up(on) }
+        provide { FakeGateway(fake), FakeLog(fake) } { std.sync.Shared.with(given_up) { on => run_call(on) } }
+        let still_current = std.sync.Shared.with(current) { on => next_news(on) is .Nothing }
+        drop_line(move current)
+        drop_line(move given_up)
+        std.sync.Shared.release_mutex(move desk)
+        let log = drop_fake(move fake)
+        assert still_current && log == []
+    } }
+}
+
+test "a new session on one shard keeps the channels of servers on others" {
+    let desk = Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() }
+    for id in [0u64, 1] { desk_guild(mut desk, .{ value: id << 22 }) { mut guild => guild.channel = .Some(TEST_ROOM) } }
+    desk_event(mut desk, bloodcord.Event.from_dispatch("READY", r#"{"v":10,"user":{"id":"1000","username":"bot","discriminator":"0"},"guilds":[],"session_id":"s","resume_gateway_url":"","shard":[1,2],"application":{"id":"9","flags":0}}"#))
+    let channels: Vec<Option<u64>> = [(desk.guilds.lookup(.{ value: id << 22 }) ?? GuildVoice {}).channel for id in [0u64, 1]]
+    assert channels == [.Some(TEST_ROOM), .None]
 }

@@ -38,6 +38,10 @@ priv fn starting_link(bot: Bot, resume: Vec<GatewaySession>, shard: Shard) -> Li
     Link {}
 }
 
+priv fn shards_to_login(bot: Bot, resume: Vec<GatewaySession>, range: ShardRange) -> Vec<u64> {
+    [index for index in range.first..range.first + range.count if next_opening(starting_link(bot, resume, Shard { index, count: range.total })) is .Identify]
+}
+
 priv fn link_from(session: GatewaySession) -> Link {
     Link { session: .Some(Session { id: session.id.clone(), resume_url: session.resume_url.clone(), failed_resumes: 0 }), last_seq: .Some(session.sequence) }
 }
