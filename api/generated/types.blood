@@ -1142,7 +1142,7 @@ pub struct Guild {
     pub public_updates_channel_id: Option<ChannelId>,
     pub premium_progress_bar_enabled: bool,
     @std.Json(omit_empty) pub premium_progress_bar_enabled_user_updated_at: Option<Timestamp> = .None,
-    pub nsfw: bool,
+    @std.Json(omit_empty) pub nsfw: Option<bool> = .None,
     pub nsfw_level: GuildNSFWContentLevel,
     pub emojis: Vec<Emoji>,
     @std.Json(omit_empty) pub stickers: Vec<Sticker> = [],
@@ -1347,7 +1347,7 @@ pub struct GuildScheduledEvent {
     @std.Json(omit_empty) pub user_count: Option<i64> = .None,
     pub privacy_level: GuildScheduledEventPrivacyLevel,
     @std.Json(omit_empty) pub user_rsvp: Option<ScheduledEventUser> = .None,
-    pub guild_scheduled_event_exceptions: Vec<GuildScheduledEventException>,
+    @std.Json(omit_empty) pub guild_scheduled_event_exceptions: Vec<GuildScheduledEventException> = [],
     @std.Json(omit_empty) pub entity_metadata: Option<GuildScheduledEventEntityMetadata> = .None,
 }
 
@@ -1535,7 +1535,7 @@ pub struct GuildWithCounts {
     pub public_updates_channel_id: Option<ChannelId>,
     pub premium_progress_bar_enabled: bool,
     @std.Json(omit_empty) pub premium_progress_bar_enabled_user_updated_at: Option<Timestamp> = .None,
-    pub nsfw: bool,
+    @std.Json(omit_empty) pub nsfw: Option<bool> = .None,
     pub nsfw_level: GuildNSFWContentLevel,
     pub emojis: Vec<Emoji>,
     @std.Json(omit_empty) pub stickers: Vec<Sticker> = [],
@@ -1573,8 +1573,8 @@ pub struct IntegrationApplication {
     pub type: Option<ApplicationType>,
     @std.Json(omit_empty) pub cover_image: Option<str> = .None,
     @std.Json(omit_empty) pub primary_sku_id: Option<SkuId> = .None,
-    pub flags: Flags<ApplicationFlag>,
-    pub flags_new: Flags<ApplicationFlag>,
+    pub flags: Flags<ApplicationFlag> = Flags<ApplicationFlag> {},
+    @std.Json(omit_empty) pub flags_new: Option<Flags<ApplicationFlag>> = .None,
     @std.Json(omit_empty) pub conjure_project_id: Option<Snowflake> = .None,
     @std.Json(omit_empty) pub bot: Option<User> = .None,
 }
@@ -2119,8 +2119,8 @@ pub struct PartialApplication {
     pub type: Option<ApplicationType>,
     @std.Json(omit_empty) pub cover_image: Option<str> = .None,
     @std.Json(omit_empty) pub primary_sku_id: Option<SkuId> = .None,
-    pub flags: Flags<ApplicationFlag>,
-    pub flags_new: Flags<ApplicationFlag>,
+    pub flags: Flags<ApplicationFlag> = Flags<ApplicationFlag> {},
+    @std.Json(omit_empty) pub flags_new: Option<Flags<ApplicationFlag>> = .None,
     @std.Json(omit_empty) pub conjure_project_id: Option<Snowflake> = .None,
     @std.Json(omit_empty) pub bot: Option<User> = .None,
 }
@@ -2431,10 +2431,10 @@ pub struct RoleTags {
 pub struct ScheduledEventUser {
     pub guild_scheduled_event_id: GuildScheduledEventId,
     @std.Json(omit_empty) pub guild_scheduled_event_exception_id: Option<GuildScheduledEventExceptionId> = .None,
-    pub user_id: UserId,
+    @std.Json(omit_empty) pub user_id: Option<UserId> = .None,
     @std.Json(omit_empty) pub user: Option<User> = .None,
     @std.Json(omit_empty) pub member: Option<GuildMember> = .None,
-    pub response: GuildScheduledEventUserResponse,
+    @std.Json(omit_empty) pub response: Option<GuildScheduledEventUserResponse> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)

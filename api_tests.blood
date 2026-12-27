@@ -355,3 +355,15 @@ test "an invite shows the server's welcome screen" {
     let guild = std.json.decode<InviteGuild>(r#"{"id":"1","name":"Home","splash":null,"banner":null,"description":null,"icon":null,"features":[],"verification_level":0,"vanity_url_code":null,"nsfw_level":0,"nsfw":false,"premium_subscription_count":0,"welcome_screen":{"description":"Hello","welcome_channels":[]}}"#)?
     assert guild.welcome_screen is .Some(screen) && screen.description == .Some("Hello")
 }
+
+test "a server is read when its scheduled events only have the documented fields" {
+    let event = r#"{"id":"5","guild_id":"1","channel_id":"2","name":"Party","scheduled_start_time":"2026-12-24T00:00:00Z","scheduled_end_time":null,"privacy_level":2,"status":1,"entity_type":2,"entity_id":null,"entity_metadata":null,"recurrence_rule":null}"#
+    assert std.json.decode<GuildScheduledEvent>(event)?.guild_scheduled_event_exceptions == []
+    let attendee = std.json.decode<ScheduledEventUser>(r#"{"guild_scheduled_event_id":"5","user":{"id":"3","username":"ada","discriminator":"0"}}"#)?
+    assert attendee.user is .Some(user) && user.username == "ada" && attendee.user_id is .None
+}
+
+test "an integration's app is read without flags" {
+    let app = std.json.decode<IntegrationApplication>(r#"{"id":"5","name":"Bot","icon":null,"description":""}"#)?
+    assert app.flags.bits == 0 && app.flags_new is .None
+}

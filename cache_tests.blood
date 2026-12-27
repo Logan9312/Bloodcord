@@ -13,7 +13,7 @@ priv fn role_json(id: u64, name: str, permissions: Vec<Permission>) -> str {
 priv fn channel_json(id: u64, name: str, more: str = "") -> str { "{\"id\":\"$id\",\"type\":0,\"name\":\"$name\"$more}" }
 
 priv fn guild_json(name: str, roles: Vec<str>) -> str {
-    "\"id\":\"1\",\"name\":\"$name\",\"owner_id\":\"100\",\"features\":[],\"afk_timeout\":300,\"system_channel_flags\":0,\"verification_level\":0,\"roles\":[${std.text.join(roles, ",")}],\"default_message_notifications\":0,\"mfa_level\":0,\"explicit_content_filter\":0,\"premium_tier\":0,\"preferred_locale\":\"en-US\",\"premium_progress_bar_enabled\":false,\"nsfw\":false,\"nsfw_level\":0,\"emojis\":[]"
+    "\"id\":\"1\",\"name\":\"$name\",\"owner_id\":\"100\",\"features\":[],\"afk_timeout\":300,\"system_channel_flags\":0,\"verification_level\":0,\"roles\":[${std.text.join(roles, ",")}],\"default_message_notifications\":0,\"mfa_level\":0,\"explicit_content_filter\":0,\"premium_tier\":0,\"preferred_locale\":\"en-US\",\"premium_progress_bar_enabled\":false,\"nsfw_level\":0,\"emojis\":[]"
 }
 
 priv fn guild_created(roles: Vec<str>, channels: Vec<str>, threads: Vec<str> = [], members: Vec<str> = [], voice_states: Vec<str> = []) -> Event {
