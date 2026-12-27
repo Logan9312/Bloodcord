@@ -7,7 +7,7 @@ pub fn get_my_application() -> Application needs { Rest } fails { ApiError } {
 
 pub fn update_my_application(body: ApplicationEdit = ApplicationEdit {}) -> Application needs { Rest } fails { ApiError } {
     let path = "/applications/@me"
-    call<Application>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Application>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn get_application(application_id: ApplicationId) -> Application needs { Rest } fails { ApiError } {
@@ -17,7 +17,7 @@ pub fn get_application(application_id: ApplicationId) -> Application needs { Res
 
 pub fn update_application(application_id: ApplicationId, body: ApplicationEdit = ApplicationEdit {}) -> Application needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}"
-    call<Application>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Application>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn applications_get_activity_instance(application_id: ApplicationId, instance_id: str) -> EmbeddedActivityInstance needs { Rest } fails { ApiError } {
@@ -58,7 +58,7 @@ pub fn get_application_command(application_id: ApplicationId, command_id: Applic
 
 pub fn update_application_command(application_id: ApplicationId, command_id: ApplicationCommandId, body: ApplicationCommandEdit = ApplicationCommandEdit {}) -> ApplicationCommand needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/commands/${command_id}"
-    call<ApplicationCommand>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<ApplicationCommand>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_application_command(application_id: ApplicationId, command_id: ApplicationCommandId) needs { Rest } fails { ApiError } {
@@ -83,7 +83,7 @@ pub fn get_application_emoji(application_id: ApplicationId, emoji_id: EmojiId) -
 
 pub fn update_application_emoji(application_id: ApplicationId, emoji_id: EmojiId, body: UpdateApplicationEmoji = UpdateApplicationEmoji {}) -> Emoji needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/emojis/${emoji_id}"
-    call<Emoji>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Emoji>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_application_emoji(application_id: ApplicationId, emoji_id: EmojiId) needs { Rest } fails { ApiError } {
@@ -171,7 +171,7 @@ pub fn get_guild_application_command(application_id: ApplicationId, guild_id: Gu
 
 pub fn update_guild_application_command(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: ApplicationCommandEdit = ApplicationCommandEdit {}) -> ApplicationCommand needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands/${command_id}"
-    call<ApplicationCommand>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<ApplicationCommand>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_guild_application_command(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId) needs { Rest } fails { ApiError } {
@@ -186,7 +186,7 @@ pub fn get_guild_application_command_permissions(application_id: ApplicationId, 
 
 pub fn set_guild_application_command_permissions(application_id: ApplicationId, guild_id: GuildId, command_id: ApplicationCommandId, body: SetGuildApplicationCommandPermissions = SetGuildApplicationCommandPermissions {}) -> GuildApplicationCommandPermissions needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/guilds/${guild_id}/commands/${command_id}/permissions"
-    call<GuildApplicationCommandPermissions>(Request { method: .Put, path, body: .Some(body.to_json_str()) })?
+    call<GuildApplicationCommandPermissions>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn get_application_role_connections_metadata(application_id: ApplicationId) -> Vec<ApplicationRoleConnectionsMetadataItem> needs { Rest } fails { ApiError } {
@@ -206,7 +206,7 @@ pub fn get_channel(channel_id: ChannelId) -> Channel needs { Rest } fails { ApiE
 
 pub fn update_channel(channel_id: ChannelId, body: ChannelEdit = ChannelEdit {}) -> Channel needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}"
-    call<Channel>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Channel>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_channel(channel_id: ChannelId) -> Channel needs { Rest } fails { ApiError } {
@@ -286,7 +286,7 @@ pub fn get_message(channel_id: ChannelId, message_id: MessageId) -> Message need
 
 pub fn update_message(channel_id: ChannelId, message_id: MessageId, body: MessageEdit = MessageEdit {}, files: Vec<Upload> = []) -> Message needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/messages/${message_id}"
-    call<Message>(Request { method: .Patch, path, body: .Some(body.to_json_str()), parts: attached_files(files) })?
+    call<Message>(Request { method: .Patch, path, body: .Some(std.json.encode(body)), parts: attached_files(files) })?
 }
 
 pub fn delete_message(channel_id: ChannelId, message_id: MessageId) needs { Rest } fails { ApiError } {
@@ -537,7 +537,7 @@ pub fn list_my_private_archived_threads(channel_id: ChannelId, query: ListMyPriv
 
 pub fn update_voice_channel_status(channel_id: ChannelId, body: UpdateVoiceChannelStatus = UpdateVoiceChannelStatus {}) needs { Rest } fails { ApiError } {
     let path = "/channels/${channel_id}/voice-status"
-    call_empty(Request { method: .Put, path, body: .Some(body.to_json_str()) })?
+    call_empty(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn list_channel_webhooks(channel_id: ChannelId) -> Vec<Webhook> needs { Rest } fails { ApiError } {
@@ -578,7 +578,7 @@ pub fn get_guild(guild_id: GuildId, query: GetGuildQuery = GetGuildQuery {}) -> 
 
 pub fn update_guild(guild_id: GuildId, body: GuildEdit = GuildEdit {}) -> Guild needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}"
-    call<Guild>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Guild>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 @derive(Eq, std.Show)
@@ -619,7 +619,7 @@ pub fn get_auto_moderation_rule(guild_id: GuildId, rule_id: AutoModerationRuleId
 
 pub fn update_auto_moderation_rule(guild_id: GuildId, rule_id: AutoModerationRuleId, body: AutoModerationRuleEdit = AutoModerationRuleEdit {}) -> AutoModerationRule needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/auto-moderation/rules/${rule_id}"
-    call<AutoModerationRule>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<AutoModerationRule>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_auto_moderation_rule(guild_id: GuildId, rule_id: AutoModerationRuleId) needs { Rest } fails { ApiError } {
@@ -674,7 +674,7 @@ pub fn create_guild_channel(guild_id: GuildId, body: GuildChannelCreate) -> Chan
 
 pub fn bulk_update_guild_channels(guild_id: GuildId, body: Vec<BulkUpdateGuildChannelsBody>) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/channels"
-    call_empty(Request { method: .Patch, path, body: .Some(json_list([item.to_json_str() for item in body])) })?
+    call_empty(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn list_guild_emojis(guild_id: GuildId) -> Vec<Emoji> needs { Rest } fails { ApiError } {
@@ -694,7 +694,7 @@ pub fn get_guild_emoji(guild_id: GuildId, emoji_id: EmojiId) -> Emoji needs { Re
 
 pub fn update_guild_emoji(guild_id: GuildId, emoji_id: EmojiId, body: UpdateGuildEmoji = UpdateGuildEmoji {}) -> Emoji needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/emojis/${emoji_id}"
-    call<Emoji>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Emoji>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_guild_emoji(guild_id: GuildId, emoji_id: EmojiId) needs { Rest } fails { ApiError } {
@@ -704,7 +704,7 @@ pub fn delete_guild_emoji(guild_id: GuildId, emoji_id: EmojiId) needs { Rest } f
 
 pub fn update_guild_incident_actions(guild_id: GuildId, body: GuildIncidentActions = GuildIncidentActions {}) -> GuildIncidentsData needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/incident-actions"
-    call<GuildIncidentsData>(Request { method: .Put, path, body: .Some(body.to_json_str()) })?
+    call<GuildIncidentsData>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn list_guild_integrations(guild_id: GuildId) -> Vec<Integration> needs { Rest } fails { ApiError } {
@@ -737,7 +737,7 @@ pub fn list_guild_members(guild_id: GuildId, query: ListGuildMembersQuery = List
 
 pub fn update_my_guild_member(guild_id: GuildId, body: UpdateMyGuildMember = UpdateMyGuildMember {}) -> GuildMember needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/members/@me"
-    call<GuildMember>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<GuildMember>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 @derive(Eq, std.Show)
@@ -765,7 +765,7 @@ pub fn add_guild_member(guild_id: GuildId, user_id: UserId, body: BotAddGuildMem
 
 pub fn update_guild_member(guild_id: GuildId, user_id: UserId, body: UpdateGuildMember = UpdateGuildMember {}) -> Option<GuildMember> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/members/${user_id}"
-    call_maybe<GuildMember>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call_maybe<GuildMember>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_guild_member(guild_id: GuildId, user_id: UserId) needs { Rest } fails { ApiError } {
@@ -852,7 +852,7 @@ pub fn get_guilds_onboarding(guild_id: GuildId) -> UserGuildOnboarding needs { R
 
 pub fn put_guilds_onboarding(guild_id: GuildId, body: GuildOnboardingEdit = GuildOnboardingEdit {}) -> GuildOnboarding needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/onboarding"
-    call<GuildOnboarding>(Request { method: .Put, path, body: .Some(body.to_json_str()) })?
+    call<GuildOnboarding>(Request { method: .Put, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn get_guild_member_permissions(guild_id: GuildId, user_id: UserId) -> Permissions needs { Rest } fails { ApiError } {
@@ -912,7 +912,7 @@ pub fn get_guild_join_requests(guild_id: GuildId, query: GetGuildJoinRequestsQue
 
 pub fn action_guild_join_request(guild_id: GuildId, request_id: GuildJoinRequestId, body: ActionGuildJoinRequest = ActionGuildJoinRequest {}) -> GuildJoinRequest needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/requests/${request_id}"
-    call<GuildJoinRequest>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<GuildJoinRequest>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn list_guild_roles(guild_id: GuildId) -> Vec<Role> needs { Rest } fails { ApiError } {
@@ -927,7 +927,7 @@ pub fn create_guild_role(guild_id: GuildId, body: RoleCreate = RoleCreate {}) ->
 
 pub fn bulk_update_guild_roles(guild_id: GuildId, body: Vec<RolePosition>) -> Vec<Role> needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/roles"
-    call<Vec<Role>>(Request { method: .Patch, path, body: .Some(json_list([item.to_json_str() for item in body])) })?
+    call<Vec<Role>>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn guild_role_member_counts(guild_id: GuildId) -> Map<str, i64> needs { Rest } fails { ApiError } {
@@ -942,7 +942,7 @@ pub fn get_guild_role(guild_id: GuildId, role_id: RoleId) -> Role needs { Rest }
 
 pub fn update_guild_role(guild_id: GuildId, role_id: RoleId, body: RoleEdit = RoleEdit {}) -> Role needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/roles/${role_id}"
-    call<Role>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Role>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_guild_role(guild_id: GuildId, role_id: RoleId) needs { Rest } fails { ApiError } {
@@ -979,7 +979,7 @@ pub fn get_guild_scheduled_event(guild_id: GuildId, guild_scheduled_event_id: Gu
 
 pub fn update_guild_scheduled_event(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, body: GuildScheduledEventEdit = GuildScheduledEventEdit {}) -> GuildScheduledEvent needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events/${guild_scheduled_event_id}"
-    call<GuildScheduledEvent>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<GuildScheduledEvent>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_guild_scheduled_event(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId) needs { Rest } fails { ApiError } {
@@ -994,7 +994,7 @@ pub fn create_guild_scheduled_event_exception(guild_id: GuildId, guild_scheduled
 
 pub fn update_guild_scheduled_event_exception(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, exception_id: GuildScheduledEventExceptionId, body: GuildScheduledEventExceptionEdit = GuildScheduledEventExceptionEdit {}) -> GuildScheduledEventException needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/scheduled-events/${guild_scheduled_event_id}/exceptions/${exception_id}"
-    call<GuildScheduledEventException>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<GuildScheduledEventException>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_guild_scheduled_event_exception(guild_id: GuildId, guild_scheduled_event_id: GuildScheduledEventId, exception_id: GuildScheduledEventExceptionId) needs { Rest } fails { ApiError } {
@@ -1064,7 +1064,7 @@ pub fn get_guild_soundboard_sound(guild_id: GuildId, sound_id: SoundboardSoundId
 
 pub fn update_guild_soundboard_sound(guild_id: GuildId, sound_id: SoundboardSoundId, body: SoundboardSoundEdit = SoundboardSoundEdit {}) -> SoundboardSound needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/soundboard-sounds/${sound_id}"
-    call<SoundboardSound>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<SoundboardSound>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_guild_soundboard_sound(guild_id: GuildId, sound_id: SoundboardSoundId) needs { Rest } fails { ApiError } {
@@ -1089,7 +1089,7 @@ pub fn get_guild_sticker(guild_id: GuildId, sticker_id: StickerId) -> Sticker ne
 
 pub fn update_guild_sticker(guild_id: GuildId, sticker_id: StickerId, body: UpdateGuildSticker = UpdateGuildSticker {}) -> Sticker needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/stickers/${sticker_id}"
-    call<Sticker>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Sticker>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_guild_sticker(guild_id: GuildId, sticker_id: StickerId) needs { Rest } fails { ApiError } {
@@ -1114,7 +1114,7 @@ pub fn sync_guild_template(guild_id: GuildId, code: str) -> GuildTemplate needs 
 
 pub fn update_guild_template(guild_id: GuildId, code: str, body: UpdateGuildTemplate = UpdateGuildTemplate {}) -> GuildTemplate needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/templates/${url_part(code)}"
-    call<GuildTemplate>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<GuildTemplate>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_guild_template(guild_id: GuildId, code: str) -> GuildTemplate needs { Rest } fails { ApiError } {
@@ -1139,7 +1139,7 @@ pub fn get_self_voice_state(guild_id: GuildId) -> VoiceState needs { Rest } fail
 
 pub fn update_self_voice_state(guild_id: GuildId, body: CurrentVoiceStateEdit = CurrentVoiceStateEdit {}) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/voice-states/@me"
-    call_empty(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call_empty(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn get_voice_state(guild_id: GuildId, user_id: UserId) -> VoiceState needs { Rest } fails { ApiError } {
@@ -1149,7 +1149,7 @@ pub fn get_voice_state(guild_id: GuildId, user_id: UserId) -> VoiceState needs {
 
 pub fn update_voice_state(guild_id: GuildId, user_id: UserId, body: VoiceStateEdit = VoiceStateEdit {}) needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/voice-states/${user_id}"
-    call_empty(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call_empty(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn get_guild_webhooks(guild_id: GuildId) -> Vec<Webhook> needs { Rest } fails { ApiError } {
@@ -1164,7 +1164,7 @@ pub fn get_guild_welcome_screen(guild_id: GuildId) -> WelcomeScreen needs { Rest
 
 pub fn update_guild_welcome_screen(guild_id: GuildId, body: WelcomeScreenEdit = WelcomeScreenEdit {}) -> WelcomeScreen needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/welcome-screen"
-    call<WelcomeScreen>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<WelcomeScreen>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn get_guild_widget_settings(guild_id: GuildId) -> WidgetSettings needs { Rest } fails { ApiError } {
@@ -1174,7 +1174,7 @@ pub fn get_guild_widget_settings(guild_id: GuildId) -> WidgetSettings needs { Re
 
 pub fn update_guild_widget_settings(guild_id: GuildId, body: UpdateGuildWidgetSettings = UpdateGuildWidgetSettings {}) -> WidgetSettings needs { Rest } fails { ApiError } {
     let path = "/guilds/${guild_id}/widget"
-    call<WidgetSettings>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<WidgetSettings>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn get_guild_widget(guild_id: GuildId) -> Widget needs { Rest } fails { ApiError } {
@@ -1256,7 +1256,7 @@ pub fn get_lobby(lobby_id: LobbyId) -> Lobby needs { Rest } fails { ApiError } {
 
 pub fn edit_lobby(lobby_id: LobbyId, body: EditLobby = EditLobby {}) -> Lobby needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}"
-    call<Lobby>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Lobby>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_lobby(lobby_id: LobbyId) needs { Rest } fails { ApiError } {
@@ -1266,7 +1266,7 @@ pub fn delete_lobby(lobby_id: LobbyId) needs { Rest } fails { ApiError } {
 
 pub fn edit_lobby_channel_link(lobby_id: LobbyId, body: EditLobbyChannelLink = EditLobbyChannelLink {}) -> Lobby needs { Rest } fails { ApiError } {
     let path = "/lobbies/${lobby_id}/channel-linking"
-    call<Lobby>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Lobby>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn leave_lobby(lobby_id: LobbyId) needs { Rest } fails { ApiError } {
@@ -1410,7 +1410,7 @@ pub fn get_stage_instance(channel_id: ChannelId) -> StageInstance needs { Rest }
 
 pub fn update_stage_instance(channel_id: ChannelId, body: UpdateStageInstance = UpdateStageInstance {}) -> StageInstance needs { Rest } fails { ApiError } {
     let path = "/stage-instances/${channel_id}"
-    call<StageInstance>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<StageInstance>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_stage_instance(channel_id: ChannelId) needs { Rest } fails { ApiError } {
@@ -1440,7 +1440,7 @@ pub fn get_my_user() -> User needs { Rest } fails { ApiError } {
 
 pub fn update_my_user(body: CurrentUserEdit) -> User needs { Rest } fails { ApiError } {
     let path = "/users/@me"
-    call<User>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<User>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 @derive(Eq, std.Show)
@@ -1527,7 +1527,7 @@ pub fn get_webhook(webhook_id: WebhookId) -> Webhook needs { Rest } fails { ApiE
 
 pub fn update_webhook(webhook_id: WebhookId, body: UpdateWebhook = UpdateWebhook {}) -> Webhook needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}"
-    call<Webhook>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Webhook>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_webhook(webhook_id: WebhookId) needs { Rest } fails { ApiError } {
@@ -1557,7 +1557,7 @@ pub fn execute_webhook(webhook_id: WebhookId, webhook_token: str, body: WebhookM
 
 pub fn update_webhook_by_token(webhook_id: WebhookId, webhook_token: str, body: UpdateWebhookByToken = UpdateWebhookByToken {}) -> Webhook needs { Rest } fails { ApiError } {
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}"
-    call<Webhook>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call<Webhook>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn delete_webhook_by_token(webhook_id: WebhookId, webhook_token: str) needs { Rest } fails { ApiError } {
@@ -1599,7 +1599,7 @@ pub fn update_original_webhook_message(webhook_id: WebhookId, webhook_token: str
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}/messages/@original"
     if query.thread_id is .Some(value) { push_query(mut path, "thread_id", "${value}") }
     if query.with_components is .Some(value) { push_query(mut path, "with_components", "${value}") }
-    call<Message>(Request { method: .Patch, path, body: .Some(body.to_json_str()), parts: attached_files(files) })?
+    call<Message>(Request { method: .Patch, path, body: .Some(std.json.encode(body)), parts: attached_files(files) })?
 }
 
 @derive(Eq, std.Show)
@@ -1634,7 +1634,7 @@ pub fn update_webhook_message(webhook_id: WebhookId, webhook_token: str, message
     let path = "/webhooks/${webhook_id}/${url_part(webhook_token)}/messages/${message_id}"
     if query.thread_id is .Some(value) { push_query(mut path, "thread_id", "${value}") }
     if query.with_components is .Some(value) { push_query(mut path, "with_components", "${value}") }
-    call<Message>(Request { method: .Patch, path, body: .Some(body.to_json_str()), parts: attached_files(files) })?
+    call<Message>(Request { method: .Patch, path, body: .Some(std.json.encode(body)), parts: attached_files(files) })?
 }
 
 @derive(Eq, std.Show)
@@ -1673,7 +1673,7 @@ pub fn get_application_identity_profile(application_id: ApplicationId, user_id: 
 
 pub fn update_application_identity_profile(application_id: ApplicationId, user_id: UserId, provider_issued_user_id: str, body: UpdateApplicationIdentityProfile = UpdateApplicationIdentityProfile {}) -> Option<ApplicationIdentityProfile> needs { Rest } fails { ApiError } {
     let path = "/applications/${application_id}/users/${user_id}/identities/${url_part(provider_issued_user_id)}/profile"
-    call_maybe<ApplicationIdentityProfile>(Request { method: .Patch, path, body: .Some(body.to_json_str()) })?
+    call_maybe<ApplicationIdentityProfile>(Request { method: .Patch, path, body: .Some(std.json.encode(body)) })?
 }
 
 pub fn list_user_application_identities(user_id: UserId, application_id: ApplicationId) -> ApplicationIdentities needs { Rest } fails { ApiError } {

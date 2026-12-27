@@ -12,16 +12,14 @@ pub fn Generator.render_struct(mut g: Generator, name: str) -> str fails { Unhan
         let default = if declared.default == "" { "" } else { " = ${declared.default}" }
         lines.push("    ${attribute}pub ${identifier(row.field)}: ${declared.kind}$default,\n")
     }
-    let derives = if known.is_edit { "Eq, std.Show" } else { "std.Json, Eq, std.Show" }
-    let encoder = if known.is_edit { render_edit_encoder(name, rows) } else { "" }
-    "@derive($derives)\npub struct $name {\n$lines}\n$encoder"
+    "@derive(std.Json, Eq, std.Show)\npub struct $name {\n$lines}\n"
 }
 
 priv fn declared_in_edit(row: Row) -> Declared {
-    if row.nullable { return Declared { kind: "std.FieldPatch<${row.kind}>", default: ".Unchanged" } }
+    if row.nullable { return Declared { kind: "std.FieldPatch<${row.kind}>", default: ".Unchanged", omits_empty: true } }
     if row.always { return Declared { kind: row.kind.clone() } }
-    if row.kind == "str" { return Declared { kind: "str", default: "\"\"" } }
-    Declared { kind: "Option<${row.kind}>", default: ".None" }
+    if row.kind == "str" { return Declared { kind: "str", default: "\"\"", omits_empty: true } }
+    Declared { kind: "Option<${row.kind}>", default: ".None", omits_empty: true }
 }
 
 pub fn Generator.declared(mut g: Generator, name: str, is_input: bool, row: Row) -> Declared fails { Unhandled } {
@@ -40,28 +38,6 @@ pub fn Generator.declared(mut g: Generator, name: str, is_input: bool, row: Row)
     if row.field == "flags" && !is_input && !row.nullable && kind.starts_with("Flags<") { return Declared { kind, default: "${row.kind} {}" } }
     if kind == "str" && empty_means_unset { return Declared { kind, default: "\"\"", omits_empty: true } }
     Declared { kind: "Option<$kind>", default: ".None", omits_empty: true }
-}
-
-priv fn render_edit_encoder(name: str, rows: Vec<Row>) -> str {
-    let lines = ""
-    for row in rows {
-        let field = row.field.clone()
-        let value = "x.${identifier(field)}"
-        lines.push(if row.nullable { "    w.field_patch(\"$field\", $value)\n" }
-            else if row.always { "    w.field(\"$field\", $value)\n" }
-            else if row.kind == "str" { "    if $value != \"\" { w.field_str(\"$field\", $value) }\n" }
-            else { "    w.field_opt(\"$field\", $value)\n" })
-    }
-    """
-
-    pub fn $name.to_json_str(x: $name) -> str {
-        let w = std.json.Writer.new()
-        w.begin_object()
-    $lines    w.end_object()
-        w.finish()
-    }
-
-    """
 }
 
 pub fn Generator.render_enum(mut g: Generator, schema: str) -> str fails { Unhandled } {

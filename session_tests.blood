@@ -22,7 +22,7 @@ test "a new process resumes a kept session and gets what it missed" {
         defer std.sys.Net.close_quiet(move listener)
         let kept = sessions_after_stopping(listener, true)?
         assert kept == [GatewaySession {
-            shard: 0, total: 1, id: "session", sequence: 1, resume_url: "ws://127.0.0.1:${std.sys.Net.local_port(listener)?}/resume",
+            shard: 0, total: 1, id: "session", sequence: 1, resume_url: .Some("ws://127.0.0.1:${std.sys.Net.local_port(listener)?}/resume"),
         }]
         let saved = std.json.decode<Vec<GatewaySession>>(std.json.encode(kept))?
         let gateway = GatewayConfig { resume: saved, ..local_gateway(listener)? }
@@ -53,7 +53,7 @@ test "a session Discord refuses is replaced by a new login" {
     provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
         let listener = fake_discord_listen()?
         defer std.sys.Net.close_quiet(move listener)
-        let saved = GatewaySession { shard: 0, total: 1, id: "old", sequence: 9, resume_url: "" }
+        let saved = GatewaySession { shard: 0, total: 1, id: "old", sequence: 9 }
         let gateway = GatewayConfig { resume: [saved], ..local_gateway(listener)? }
         let bot = local_bot(listener)?
         defer bot.close()

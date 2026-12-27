@@ -6,19 +6,10 @@ pub struct Account {
     pub name: Option<str>,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct ActionGuildJoinRequest {
-    pub action: Option<GuildJoinRequestApplicationStatus> = .None,
-    pub rejection_reason: std.FieldPatch<str> = .Unchanged,
-}
-
-pub fn ActionGuildJoinRequest.to_json_str(x: ActionGuildJoinRequest) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_opt("action", x.action)
-    w.field_patch("rejection_reason", x.rejection_reason)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub action: Option<GuildJoinRequestApplicationStatus> = .None,
+    @std.Json(omit_empty) pub rejection_reason: std.FieldPatch<str> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -142,37 +133,19 @@ pub struct ApplicationCommandCreate {
     @std.Json(omit_empty) pub id: Option<ApplicationCommandId> = .None,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct ApplicationCommandEdit {
-    pub name: str = "",
-    pub name_localizations: std.FieldPatch<Map<str, str>> = .Unchanged,
-    pub description: std.FieldPatch<str> = .Unchanged,
-    pub description_localizations: std.FieldPatch<Map<str, str>> = .Unchanged,
-    pub options: std.FieldPatch<Vec<ApplicationCommandOption>> = .Unchanged,
-    pub default_member_permissions: std.FieldPatch<Flags<Permission>> = .Unchanged,
-    pub dm_permission: std.FieldPatch<bool> = .Unchanged,
-    pub contexts: std.FieldPatch<Vec<InteractionContextType>> = .Unchanged,
-    pub integration_types: std.FieldPatch<Vec<InstallType>> = .Unchanged,
-    pub handler: std.FieldPatch<ApplicationCommandHandler> = .Unchanged,
-    pub nsfw: Option<bool> = .None,
-}
-
-pub fn ApplicationCommandEdit.to_json_str(x: ApplicationCommandEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.name != "" { w.field_str("name", x.name) }
-    w.field_patch("name_localizations", x.name_localizations)
-    w.field_patch("description", x.description)
-    w.field_patch("description_localizations", x.description_localizations)
-    w.field_patch("options", x.options)
-    w.field_patch("default_member_permissions", x.default_member_permissions)
-    w.field_patch("dm_permission", x.dm_permission)
-    w.field_patch("contexts", x.contexts)
-    w.field_patch("integration_types", x.integration_types)
-    w.field_patch("handler", x.handler)
-    w.field_opt("nsfw", x.nsfw)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub name: str = "",
+    @std.Json(omit_empty) pub name_localizations: std.FieldPatch<Map<str, str>> = .Unchanged,
+    @std.Json(omit_empty) pub description: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub description_localizations: std.FieldPatch<Map<str, str>> = .Unchanged,
+    @std.Json(omit_empty) pub options: std.FieldPatch<Vec<ApplicationCommandOption>> = .Unchanged,
+    @std.Json(omit_empty) pub default_member_permissions: std.FieldPatch<Flags<Permission>> = .Unchanged,
+    @std.Json(omit_empty) pub dm_permission: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub contexts: std.FieldPatch<Vec<InteractionContextType>> = .Unchanged,
+    @std.Json(omit_empty) pub integration_types: std.FieldPatch<Vec<InstallType>> = .Unchanged,
+    @std.Json(omit_empty) pub handler: std.FieldPatch<ApplicationCommandHandler> = .Unchanged,
+    @std.Json(omit_empty) pub nsfw: Option<bool> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -211,49 +184,25 @@ pub struct ApplicationCommandPermission {
     pub permission: bool,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct ApplicationEdit {
-    pub description: std.FieldPatch<ApplicationEditDescription> = .Unchanged,
-    pub icon: std.FieldPatch<str> = .Unchanged,
-    pub cover_image: std.FieldPatch<str> = .Unchanged,
-    pub team_id: std.FieldPatch<TeamId> = .Unchanged,
-    pub flags: std.FieldPatch<Flags<ApplicationFlag>> = .Unchanged,
-    pub interactions_endpoint_url: std.FieldPatch<str> = .Unchanged,
-    pub explicit_content_filter: std.FieldPatch<ApplicationExplicitContentFilterType> = .Unchanged,
-    pub max_participants: std.FieldPatch<i64> = .Unchanged,
-    pub type: std.FieldPatch<ApplicationType> = .Unchanged,
-    pub tags: std.FieldPatch<Vec<str>> = .Unchanged,
-    pub custom_install_url: std.FieldPatch<str> = .Unchanged,
-    pub install_params: std.FieldPatch<ApplicationOAuth2InstallParams> = .Unchanged,
-    pub role_connections_verification_url: std.FieldPatch<str> = .Unchanged,
-    pub integration_types_config: std.FieldPatch<Map<str, Option<ApplicationIntegrationTypeConfiguration>>> = .Unchanged,
-    pub event_webhooks_status: std.FieldPatch<ApplicationEventWebhooksStatus> = .Unchanged,
-    pub event_webhooks_url: std.FieldPatch<str> = .Unchanged,
-    pub event_webhooks_types: std.FieldPatch<Vec<ApplicationWebhookEventType>> = .Unchanged,
-}
-
-pub fn ApplicationEdit.to_json_str(x: ApplicationEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("description", x.description)
-    w.field_patch("icon", x.icon)
-    w.field_patch("cover_image", x.cover_image)
-    w.field_patch("team_id", x.team_id)
-    w.field_patch("flags", x.flags)
-    w.field_patch("interactions_endpoint_url", x.interactions_endpoint_url)
-    w.field_patch("explicit_content_filter", x.explicit_content_filter)
-    w.field_patch("max_participants", x.max_participants)
-    w.field_patch("type", x.type)
-    w.field_patch("tags", x.tags)
-    w.field_patch("custom_install_url", x.custom_install_url)
-    w.field_patch("install_params", x.install_params)
-    w.field_patch("role_connections_verification_url", x.role_connections_verification_url)
-    w.field_patch("integration_types_config", x.integration_types_config)
-    w.field_patch("event_webhooks_status", x.event_webhooks_status)
-    w.field_patch("event_webhooks_url", x.event_webhooks_url)
-    w.field_patch("event_webhooks_types", x.event_webhooks_types)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub description: std.FieldPatch<ApplicationEditDescription> = .Unchanged,
+    @std.Json(omit_empty) pub icon: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub cover_image: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub team_id: std.FieldPatch<TeamId> = .Unchanged,
+    @std.Json(omit_empty) pub flags: std.FieldPatch<Flags<ApplicationFlag>> = .Unchanged,
+    @std.Json(omit_empty) pub interactions_endpoint_url: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub explicit_content_filter: std.FieldPatch<ApplicationExplicitContentFilterType> = .Unchanged,
+    @std.Json(omit_empty) pub max_participants: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub type: std.FieldPatch<ApplicationType> = .Unchanged,
+    @std.Json(omit_empty) pub tags: std.FieldPatch<Vec<str>> = .Unchanged,
+    @std.Json(omit_empty) pub custom_install_url: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub install_params: std.FieldPatch<ApplicationOAuth2InstallParams> = .Unchanged,
+    @std.Json(omit_empty) pub role_connections_verification_url: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub integration_types_config: std.FieldPatch<Map<str, Option<ApplicationIntegrationTypeConfiguration>>> = .Unchanged,
+    @std.Json(omit_empty) pub event_webhooks_status: std.FieldPatch<ApplicationEventWebhooksStatus> = .Unchanged,
+    @std.Json(omit_empty) pub event_webhooks_url: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub event_webhooks_types: std.FieldPatch<Vec<ApplicationWebhookEventType>> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -402,31 +351,16 @@ pub struct AutoModerationRuleCreate {
     @std.Json(omit_empty) pub trigger_metadata: Option<AutoModerationTriggerMetadata> = .None,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct AutoModerationRuleEdit {
-    pub name: str = "",
-    pub event_type: Option<AutoModerationEventType> = .None,
-    pub actions: std.FieldPatch<Vec<AutoModerationAction>> = .Unchanged,
-    pub enabled: std.FieldPatch<bool> = .Unchanged,
-    pub exempt_roles: std.FieldPatch<Vec<RoleId>> = .Unchanged,
-    pub exempt_channels: std.FieldPatch<Vec<ChannelId>> = .Unchanged,
-    pub trigger_type: Option<AutoModerationTriggerType> = .None,
-    pub trigger_metadata: std.FieldPatch<AutoModerationTriggerMetadata> = .Unchanged,
-}
-
-pub fn AutoModerationRuleEdit.to_json_str(x: AutoModerationRuleEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.name != "" { w.field_str("name", x.name) }
-    w.field_opt("event_type", x.event_type)
-    w.field_patch("actions", x.actions)
-    w.field_patch("enabled", x.enabled)
-    w.field_patch("exempt_roles", x.exempt_roles)
-    w.field_patch("exempt_channels", x.exempt_channels)
-    w.field_opt("trigger_type", x.trigger_type)
-    w.field_patch("trigger_metadata", x.trigger_metadata)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub name: str = "",
+    @std.Json(omit_empty) pub event_type: Option<AutoModerationEventType> = .None,
+    @std.Json(omit_empty) pub actions: std.FieldPatch<Vec<AutoModerationAction>> = .Unchanged,
+    @std.Json(omit_empty) pub enabled: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub exempt_roles: std.FieldPatch<Vec<RoleId>> = .Unchanged,
+    @std.Json(omit_empty) pub exempt_channels: std.FieldPatch<Vec<ChannelId>> = .Unchanged,
+    @std.Json(omit_empty) pub trigger_type: Option<AutoModerationTriggerType> = .None,
+    @std.Json(omit_empty) pub trigger_metadata: std.FieldPatch<AutoModerationTriggerMetadata> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -514,23 +448,12 @@ pub struct BulkRemoveInviteTargetUsers {
     pub user_ids: Vec<UserId>,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct BulkUpdateGuildChannelsBody {
-    pub id: std.FieldPatch<ChannelId> = .Unchanged,
-    pub position: std.FieldPatch<i64> = .Unchanged,
-    pub parent_id: std.FieldPatch<ChannelId> = .Unchanged,
-    pub lock_permissions: std.FieldPatch<bool> = .Unchanged,
-}
-
-pub fn BulkUpdateGuildChannelsBody.to_json_str(x: BulkUpdateGuildChannelsBody) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("id", x.id)
-    w.field_patch("position", x.position)
-    w.field_patch("parent_id", x.parent_id)
-    w.field_patch("lock_permissions", x.lock_permissions)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub position: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub parent_id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub lock_permissions: std.FieldPatch<bool> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -587,67 +510,34 @@ pub struct Channel {
     @std.Json(omit_empty) pub member: Option<ThreadMember> = .None,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct ChannelEdit {
-    pub name: std.FieldPatch<str> = .Unchanged,
-    pub icon: std.FieldPatch<str> = .Unchanged,
-    pub type: std.FieldPatch<ChannelType> = .Unchanged,
-    pub position: std.FieldPatch<i64> = .Unchanged,
-    pub topic: std.FieldPatch<str> = .Unchanged,
-    pub bitrate: std.FieldPatch<i64> = .Unchanged,
-    pub user_limit: std.FieldPatch<i64> = .Unchanged,
-    pub nsfw: std.FieldPatch<bool> = .Unchanged,
-    pub rate_limit_per_user: std.FieldPatch<i64> = .Unchanged,
-    pub parent_id: std.FieldPatch<ChannelId> = .Unchanged,
-    pub permission_overwrites: std.FieldPatch<Vec<PermissionOverwrite>> = .Unchanged,
-    pub rtc_region: std.FieldPatch<str> = .Unchanged,
-    pub video_quality_mode: std.FieldPatch<VideoQualityMode> = .Unchanged,
-    pub default_auto_archive_duration: std.FieldPatch<ThreadAutoArchiveDuration> = .Unchanged,
-    pub default_reaction_emoji: std.FieldPatch<DefaultReactionEmoji> = .Unchanged,
-    pub default_thread_rate_limit_per_user: std.FieldPatch<i64> = .Unchanged,
-    pub default_sort_order: std.FieldPatch<ThreadSortOrder> = .Unchanged,
-    pub default_forum_layout: std.FieldPatch<ForumLayout> = .Unchanged,
-    pub default_tag_setting: std.FieldPatch<ThreadSearchTagSetting> = .Unchanged,
-    pub flags: std.FieldPatch<Flags<ChannelFlag>> = .Unchanged,
-    pub available_tags: std.FieldPatch<Vec<ForumTag>> = .Unchanged,
-    pub archived: std.FieldPatch<bool> = .Unchanged,
-    pub locked: std.FieldPatch<bool> = .Unchanged,
-    pub invitable: std.FieldPatch<bool> = .Unchanged,
-    pub auto_archive_duration: std.FieldPatch<ThreadAutoArchiveDuration> = .Unchanged,
-    pub applied_tags: std.FieldPatch<Vec<ForumTagId>> = .Unchanged,
-}
-
-pub fn ChannelEdit.to_json_str(x: ChannelEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("name", x.name)
-    w.field_patch("icon", x.icon)
-    w.field_patch("type", x.type)
-    w.field_patch("position", x.position)
-    w.field_patch("topic", x.topic)
-    w.field_patch("bitrate", x.bitrate)
-    w.field_patch("user_limit", x.user_limit)
-    w.field_patch("nsfw", x.nsfw)
-    w.field_patch("rate_limit_per_user", x.rate_limit_per_user)
-    w.field_patch("parent_id", x.parent_id)
-    w.field_patch("permission_overwrites", x.permission_overwrites)
-    w.field_patch("rtc_region", x.rtc_region)
-    w.field_patch("video_quality_mode", x.video_quality_mode)
-    w.field_patch("default_auto_archive_duration", x.default_auto_archive_duration)
-    w.field_patch("default_reaction_emoji", x.default_reaction_emoji)
-    w.field_patch("default_thread_rate_limit_per_user", x.default_thread_rate_limit_per_user)
-    w.field_patch("default_sort_order", x.default_sort_order)
-    w.field_patch("default_forum_layout", x.default_forum_layout)
-    w.field_patch("default_tag_setting", x.default_tag_setting)
-    w.field_patch("flags", x.flags)
-    w.field_patch("available_tags", x.available_tags)
-    w.field_patch("archived", x.archived)
-    w.field_patch("locked", x.locked)
-    w.field_patch("invitable", x.invitable)
-    w.field_patch("auto_archive_duration", x.auto_archive_duration)
-    w.field_patch("applied_tags", x.applied_tags)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub name: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub icon: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub type: std.FieldPatch<ChannelType> = .Unchanged,
+    @std.Json(omit_empty) pub position: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub topic: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub bitrate: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub user_limit: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub nsfw: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub rate_limit_per_user: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub parent_id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub permission_overwrites: std.FieldPatch<Vec<PermissionOverwrite>> = .Unchanged,
+    @std.Json(omit_empty) pub rtc_region: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub video_quality_mode: std.FieldPatch<VideoQualityMode> = .Unchanged,
+    @std.Json(omit_empty) pub default_auto_archive_duration: std.FieldPatch<ThreadAutoArchiveDuration> = .Unchanged,
+    @std.Json(omit_empty) pub default_reaction_emoji: std.FieldPatch<DefaultReactionEmoji> = .Unchanged,
+    @std.Json(omit_empty) pub default_thread_rate_limit_per_user: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub default_sort_order: std.FieldPatch<ThreadSortOrder> = .Unchanged,
+    @std.Json(omit_empty) pub default_forum_layout: std.FieldPatch<ForumLayout> = .Unchanged,
+    @std.Json(omit_empty) pub default_tag_setting: std.FieldPatch<ThreadSearchTagSetting> = .Unchanged,
+    @std.Json(omit_empty) pub flags: std.FieldPatch<Flags<ChannelFlag>> = .Unchanged,
+    @std.Json(omit_empty) pub available_tags: std.FieldPatch<Vec<ForumTag>> = .Unchanged,
+    @std.Json(omit_empty) pub archived: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub locked: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub invitable: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub auto_archive_duration: std.FieldPatch<ThreadAutoArchiveDuration> = .Unchanged,
+    @std.Json(omit_empty) pub applied_tags: std.FieldPatch<Vec<ForumTagId>> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -825,38 +715,18 @@ pub struct CreateWebhook {
     @std.Json(omit_empty) pub avatar: str = "",
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct CurrentUserEdit {
     pub username: str,
-    pub avatar: std.FieldPatch<str> = .Unchanged,
-    pub banner: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub avatar: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub banner: std.FieldPatch<str> = .Unchanged,
 }
 
-pub fn CurrentUserEdit.to_json_str(x: CurrentUserEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field("username", x.username)
-    w.field_patch("avatar", x.avatar)
-    w.field_patch("banner", x.banner)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct CurrentVoiceStateEdit {
-    pub request_to_speak_timestamp: std.FieldPatch<Timestamp> = .Unchanged,
-    pub suppress: std.FieldPatch<bool> = .Unchanged,
-    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
-}
-
-pub fn CurrentVoiceStateEdit.to_json_str(x: CurrentVoiceStateEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("request_to_speak_timestamp", x.request_to_speak_timestamp)
-    w.field_patch("suppress", x.suppress)
-    w.field_patch("channel_id", x.channel_id)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub request_to_speak_timestamp: std.FieldPatch<Timestamp> = .Unchanged,
+    @std.Json(omit_empty) pub suppress: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -893,40 +763,19 @@ pub struct DynamicProfileField {
     pub value: AnyJson,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct EditLobby {
-    pub idle_timeout_seconds: std.FieldPatch<i64> = .Unchanged,
-    pub metadata: std.FieldPatch<Map<str, str>> = .Unchanged,
-    pub members: std.FieldPatch<Vec<LobbyMember>> = .Unchanged,
-    pub flags: std.FieldPatch<i64> = .Unchanged,
-    pub override_event_webhooks_url: std.FieldPatch<str> = .Unchanged,
-    pub name: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub idle_timeout_seconds: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub metadata: std.FieldPatch<Map<str, str>> = .Unchanged,
+    @std.Json(omit_empty) pub members: std.FieldPatch<Vec<LobbyMember>> = .Unchanged,
+    @std.Json(omit_empty) pub flags: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub override_event_webhooks_url: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub name: std.FieldPatch<str> = .Unchanged,
 }
 
-pub fn EditLobby.to_json_str(x: EditLobby) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("idle_timeout_seconds", x.idle_timeout_seconds)
-    w.field_patch("metadata", x.metadata)
-    w.field_patch("members", x.members)
-    w.field_patch("flags", x.flags)
-    w.field_patch("override_event_webhooks_url", x.override_event_webhooks_url)
-    w.field_patch("name", x.name)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct EditLobbyChannelLink {
-    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
-}
-
-pub fn EditLobbyChannelLink.to_json_str(x: EditLobbyChannelLink) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("channel_id", x.channel_id)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1348,57 +1197,29 @@ pub struct GuildChannelCreate {
     @std.Json(omit_empty) pub available_tags: Vec<ForumTag> = [],
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct GuildEdit {
-    pub name: str = "",
-    pub description: std.FieldPatch<str> = .Unchanged,
-    pub r#region: std.FieldPatch<str> = .Unchanged,
-    pub icon: std.FieldPatch<str> = .Unchanged,
-    pub verification_level: std.FieldPatch<VerificationLevel> = .Unchanged,
-    pub default_message_notifications: std.FieldPatch<UserNotificationSettings> = .Unchanged,
-    pub explicit_content_filter: std.FieldPatch<GuildExplicitContentFilter> = .Unchanged,
-    pub preferred_locale: std.FieldPatch<Locale> = .Unchanged,
-    pub afk_timeout: std.FieldPatch<AfkTimeout> = .Unchanged,
-    pub afk_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
-    pub system_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
-    pub splash: std.FieldPatch<str> = .Unchanged,
-    pub banner: std.FieldPatch<str> = .Unchanged,
-    pub system_channel_flags: std.FieldPatch<Flags<SystemChannelFlag>> = .Unchanged,
-    pub features: std.FieldPatch<Vec<GuildFeature>> = .Unchanged,
-    pub discovery_splash: std.FieldPatch<str> = .Unchanged,
-    pub home_header: std.FieldPatch<str> = .Unchanged,
-    pub rules_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
-    pub safety_alerts_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
-    pub public_updates_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
-    pub premium_progress_bar_enabled: std.FieldPatch<bool> = .Unchanged,
-}
-
-pub fn GuildEdit.to_json_str(x: GuildEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.name != "" { w.field_str("name", x.name) }
-    w.field_patch("description", x.description)
-    w.field_patch("region", x.r#region)
-    w.field_patch("icon", x.icon)
-    w.field_patch("verification_level", x.verification_level)
-    w.field_patch("default_message_notifications", x.default_message_notifications)
-    w.field_patch("explicit_content_filter", x.explicit_content_filter)
-    w.field_patch("preferred_locale", x.preferred_locale)
-    w.field_patch("afk_timeout", x.afk_timeout)
-    w.field_patch("afk_channel_id", x.afk_channel_id)
-    w.field_patch("system_channel_id", x.system_channel_id)
-    w.field_patch("splash", x.splash)
-    w.field_patch("banner", x.banner)
-    w.field_patch("system_channel_flags", x.system_channel_flags)
-    w.field_patch("features", x.features)
-    w.field_patch("discovery_splash", x.discovery_splash)
-    w.field_patch("home_header", x.home_header)
-    w.field_patch("rules_channel_id", x.rules_channel_id)
-    w.field_patch("safety_alerts_channel_id", x.safety_alerts_channel_id)
-    w.field_patch("public_updates_channel_id", x.public_updates_channel_id)
-    w.field_patch("premium_progress_bar_enabled", x.premium_progress_bar_enabled)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub name: str = "",
+    @std.Json(omit_empty) pub description: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub r#region: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub icon: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub verification_level: std.FieldPatch<VerificationLevel> = .Unchanged,
+    @std.Json(omit_empty) pub default_message_notifications: std.FieldPatch<UserNotificationSettings> = .Unchanged,
+    @std.Json(omit_empty) pub explicit_content_filter: std.FieldPatch<GuildExplicitContentFilter> = .Unchanged,
+    @std.Json(omit_empty) pub preferred_locale: std.FieldPatch<Locale> = .Unchanged,
+    @std.Json(omit_empty) pub afk_timeout: std.FieldPatch<AfkTimeout> = .Unchanged,
+    @std.Json(omit_empty) pub afk_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub system_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub splash: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub banner: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub system_channel_flags: std.FieldPatch<Flags<SystemChannelFlag>> = .Unchanged,
+    @std.Json(omit_empty) pub features: std.FieldPatch<Vec<GuildFeature>> = .Unchanged,
+    @std.Json(omit_empty) pub discovery_splash: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub home_header: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub rules_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub safety_alerts_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub public_updates_channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub premium_progress_bar_enabled: std.FieldPatch<bool> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1410,19 +1231,10 @@ pub struct GuildHomeSettings {
     pub resource_channels: Vec<ResourceChannel>,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct GuildIncidentActions {
-    pub invites_disabled_until: std.FieldPatch<Timestamp> = .Unchanged,
-    pub dms_disabled_until: std.FieldPatch<Timestamp> = .Unchanged,
-}
-
-pub fn GuildIncidentActions.to_json_str(x: GuildIncidentActions) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("invites_disabled_until", x.invites_disabled_until)
-    w.field_patch("dms_disabled_until", x.dms_disabled_until)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub invites_disabled_until: std.FieldPatch<Timestamp> = .Unchanged,
+    @std.Json(omit_empty) pub dms_disabled_until: std.FieldPatch<Timestamp> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1479,23 +1291,12 @@ pub struct GuildOnboarding {
     pub mode: GuildOnboardingMode,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct GuildOnboardingEdit {
-    pub prompts: std.FieldPatch<Vec<OnboardingPromptEdit>> = .Unchanged,
-    pub enabled: std.FieldPatch<bool> = .Unchanged,
-    pub default_channel_ids: std.FieldPatch<Vec<ChannelId>> = .Unchanged,
-    pub mode: std.FieldPatch<GuildOnboardingMode> = .Unchanged,
-}
-
-pub fn GuildOnboardingEdit.to_json_str(x: GuildOnboardingEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("prompts", x.prompts)
-    w.field_patch("enabled", x.enabled)
-    w.field_patch("default_channel_ids", x.default_channel_ids)
-    w.field_patch("mode", x.mode)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub prompts: std.FieldPatch<Vec<OnboardingPromptEdit>> = .Unchanged,
+    @std.Json(omit_empty) pub enabled: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub default_channel_ids: std.FieldPatch<Vec<ChannelId>> = .Unchanged,
+    @std.Json(omit_empty) pub mode: std.FieldPatch<GuildOnboardingMode> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1562,37 +1363,19 @@ pub struct GuildScheduledEventCreate {
     @std.Json(omit_empty) pub entity_metadata: Option<GuildScheduledEventEntityMetadata> = .None,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct GuildScheduledEventEdit {
-    pub status: std.FieldPatch<GuildScheduledEventStatus> = .Unchanged,
-    pub name: str = "",
-    pub description: std.FieldPatch<str> = .Unchanged,
-    pub image: std.FieldPatch<str> = .Unchanged,
-    pub scheduled_start_time: Option<Timestamp> = .None,
-    pub scheduled_end_time: std.FieldPatch<Timestamp> = .Unchanged,
-    pub entity_type: std.FieldPatch<GuildScheduledEventEntityType> = .Unchanged,
-    pub privacy_level: Option<GuildScheduledEventPrivacyLevel> = .None,
-    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
-    pub recurrence_rule: std.FieldPatch<RecurrenceRule> = .Unchanged,
-    pub entity_metadata: std.FieldPatch<GuildScheduledEventEntityMetadata> = .Unchanged,
-}
-
-pub fn GuildScheduledEventEdit.to_json_str(x: GuildScheduledEventEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("status", x.status)
-    if x.name != "" { w.field_str("name", x.name) }
-    w.field_patch("description", x.description)
-    w.field_patch("image", x.image)
-    w.field_opt("scheduled_start_time", x.scheduled_start_time)
-    w.field_patch("scheduled_end_time", x.scheduled_end_time)
-    w.field_patch("entity_type", x.entity_type)
-    w.field_opt("privacy_level", x.privacy_level)
-    w.field_patch("channel_id", x.channel_id)
-    w.field_patch("recurrence_rule", x.recurrence_rule)
-    w.field_patch("entity_metadata", x.entity_metadata)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub status: std.FieldPatch<GuildScheduledEventStatus> = .Unchanged,
+    @std.Json(omit_empty) pub name: str = "",
+    @std.Json(omit_empty) pub description: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub image: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub scheduled_start_time: Option<Timestamp> = .None,
+    @std.Json(omit_empty) pub scheduled_end_time: std.FieldPatch<Timestamp> = .Unchanged,
+    @std.Json(omit_empty) pub entity_type: std.FieldPatch<GuildScheduledEventEntityType> = .Unchanged,
+    @std.Json(omit_empty) pub privacy_level: Option<GuildScheduledEventPrivacyLevel> = .None,
+    @std.Json(omit_empty) pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub recurrence_rule: std.FieldPatch<RecurrenceRule> = .Unchanged,
+    @std.Json(omit_empty) pub entity_metadata: std.FieldPatch<GuildScheduledEventEntityMetadata> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -1617,21 +1400,11 @@ pub struct GuildScheduledEventExceptionCreate {
     @std.Json(omit_empty) pub is_canceled: Option<bool> = .None,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct GuildScheduledEventExceptionEdit {
-    pub scheduled_start_time: std.FieldPatch<Timestamp> = .Unchanged,
-    pub scheduled_end_time: std.FieldPatch<Timestamp> = .Unchanged,
-    pub is_canceled: std.FieldPatch<bool> = .Unchanged,
-}
-
-pub fn GuildScheduledEventExceptionEdit.to_json_str(x: GuildScheduledEventExceptionEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("scheduled_start_time", x.scheduled_start_time)
-    w.field_patch("scheduled_end_time", x.scheduled_end_time)
-    w.field_patch("is_canceled", x.is_canceled)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub scheduled_start_time: std.FieldPatch<Timestamp> = .Unchanged,
+    @std.Json(omit_empty) pub scheduled_end_time: std.FieldPatch<Timestamp> = .Unchanged,
+    @std.Json(omit_empty) pub is_canceled: std.FieldPatch<bool> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2112,31 +1885,16 @@ pub struct MessageCreate {
     @std.Json(omit_empty) pub tts: Option<bool> = .None,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct MessageEdit {
-    pub content: std.FieldPatch<str> = .Unchanged,
-    pub embeds: std.FieldPatch<Vec<Embed>> = .Unchanged,
-    pub flags: std.FieldPatch<Flags<MessageFlag>> = .Unchanged,
-    pub allowed_mentions: std.FieldPatch<AllowedMentions> = .Unchanged,
-    pub sticker_ids: std.FieldPatch<Vec<StickerId>> = .Unchanged,
-    pub components: std.FieldPatch<Vec<Component>> = .Unchanged,
-    pub attachments: std.FieldPatch<Vec<AttachmentEdit>> = .Unchanged,
-    pub poll: std.FieldPatch<PollCreate> = .Unchanged,
-}
-
-pub fn MessageEdit.to_json_str(x: MessageEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("content", x.content)
-    w.field_patch("embeds", x.embeds)
-    w.field_patch("flags", x.flags)
-    w.field_patch("allowed_mentions", x.allowed_mentions)
-    w.field_patch("sticker_ids", x.sticker_ids)
-    w.field_patch("components", x.components)
-    w.field_patch("attachments", x.attachments)
-    w.field_patch("poll", x.poll)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub content: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub embeds: std.FieldPatch<Vec<Embed>> = .Unchanged,
+    @std.Json(omit_empty) pub flags: std.FieldPatch<Flags<MessageFlag>> = .Unchanged,
+    @std.Json(omit_empty) pub allowed_mentions: std.FieldPatch<AllowedMentions> = .Unchanged,
+    @std.Json(omit_empty) pub sticker_ids: std.FieldPatch<Vec<StickerId>> = .Unchanged,
+    @std.Json(omit_empty) pub components: std.FieldPatch<Vec<Component>> = .Unchanged,
+    @std.Json(omit_empty) pub attachments: std.FieldPatch<Vec<AttachmentEdit>> = .Unchanged,
+    @std.Json(omit_empty) pub poll: std.FieldPatch<PollCreate> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2625,46 +2383,22 @@ pub struct RoleCreate {
     @std.Json(omit_empty) pub unicode_emoji: str = "",
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct RoleEdit {
-    pub name: std.FieldPatch<str> = .Unchanged,
-    pub permissions: std.FieldPatch<Flags<Permission>> = .Unchanged,
-    pub color: std.FieldPatch<i64> = .Unchanged,
-    pub colors: std.FieldPatch<RoleColors> = .Unchanged,
-    pub hoist: std.FieldPatch<bool> = .Unchanged,
-    pub mentionable: std.FieldPatch<bool> = .Unchanged,
-    pub icon: std.FieldPatch<str> = .Unchanged,
-    pub unicode_emoji: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub name: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub permissions: std.FieldPatch<Flags<Permission>> = .Unchanged,
+    @std.Json(omit_empty) pub color: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub colors: std.FieldPatch<RoleColors> = .Unchanged,
+    @std.Json(omit_empty) pub hoist: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub mentionable: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub icon: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub unicode_emoji: std.FieldPatch<str> = .Unchanged,
 }
 
-pub fn RoleEdit.to_json_str(x: RoleEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("name", x.name)
-    w.field_patch("permissions", x.permissions)
-    w.field_patch("color", x.color)
-    w.field_patch("colors", x.colors)
-    w.field_patch("hoist", x.hoist)
-    w.field_patch("mentionable", x.mentionable)
-    w.field_patch("icon", x.icon)
-    w.field_patch("unicode_emoji", x.unicode_emoji)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct RolePosition {
-    pub id: std.FieldPatch<RoleId> = .Unchanged,
-    pub position: std.FieldPatch<i64> = .Unchanged,
-}
-
-pub fn RolePosition.to_json_str(x: RolePosition) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("id", x.id)
-    w.field_patch("position", x.position)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub id: std.FieldPatch<RoleId> = .Unchanged,
+    @std.Json(omit_empty) pub position: std.FieldPatch<i64> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2752,17 +2486,9 @@ pub struct SetChannelPermissionOverwrite {
     @std.Json(omit_empty) pub deny: Option<Flags<Permission>> = .None,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct SetGuildApplicationCommandPermissions {
-    pub permissions: std.FieldPatch<Vec<ApplicationCommandPermission>> = .Unchanged,
-}
-
-pub fn SetGuildApplicationCommandPermissions.to_json_str(x: SetGuildApplicationCommandPermissions) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("permissions", x.permissions)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub permissions: std.FieldPatch<Vec<ApplicationCommandPermission>> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2811,23 +2537,12 @@ pub struct SoundboardSoundCreate {
     pub sound: str,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct SoundboardSoundEdit {
-    pub name: str = "",
-    pub volume: std.FieldPatch<f64> = .Unchanged,
-    pub emoji_id: std.FieldPatch<EmojiId> = .Unchanged,
-    pub emoji_name: std.FieldPatch<str> = .Unchanged,
-}
-
-pub fn SoundboardSoundEdit.to_json_str(x: SoundboardSoundEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.name != "" { w.field_str("name", x.name) }
-    w.field_patch("volume", x.volume)
-    w.field_patch("emoji_id", x.emoji_id)
-    w.field_patch("emoji_name", x.emoji_name)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub name: str = "",
+    @std.Json(omit_empty) pub volume: std.FieldPatch<f64> = .Unchanged,
+    @std.Json(omit_empty) pub emoji_id: std.FieldPatch<EmojiId> = .Unchanged,
+    @std.Json(omit_empty) pub emoji_name: std.FieldPatch<str> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -3049,32 +2764,15 @@ pub struct UnfurledMedia {
     @std.Json(omit_empty) pub attachment_id: Option<AttachmentId> = .None,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateApplicationEmoji {
-    pub name: str = "",
+    @std.Json(omit_empty) pub name: str = "",
 }
 
-pub fn UpdateApplicationEmoji.to_json_str(x: UpdateApplicationEmoji) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.name != "" { w.field_str("name", x.name) }
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateApplicationIdentityProfile {
-    pub username: str = "",
-    pub data: Option<ProfileData> = .None,
-}
-
-pub fn UpdateApplicationIdentityProfile.to_json_str(x: UpdateApplicationIdentityProfile) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.username != "" { w.field_str("username", x.username) }
-    w.field_opt("data", x.data)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub username: str = "",
+    @std.Json(omit_empty) pub data: Option<ProfileData> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -3084,170 +2782,72 @@ pub struct UpdateApplicationUserRoleConnection {
     @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateGuildEmoji {
-    pub name: str = "",
-    pub roles: std.FieldPatch<Vec<RoleId>> = .Unchanged,
+    @std.Json(omit_empty) pub name: str = "",
+    @std.Json(omit_empty) pub roles: std.FieldPatch<Vec<RoleId>> = .Unchanged,
 }
 
-pub fn UpdateGuildEmoji.to_json_str(x: UpdateGuildEmoji) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.name != "" { w.field_str("name", x.name) }
-    w.field_patch("roles", x.roles)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateGuildMember {
-    pub nick: std.FieldPatch<str> = .Unchanged,
-    pub roles: std.FieldPatch<Vec<RoleId>> = .Unchanged,
-    pub mute: std.FieldPatch<bool> = .Unchanged,
-    pub deaf: std.FieldPatch<bool> = .Unchanged,
-    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
-    pub communication_disabled_until: std.FieldPatch<Timestamp> = .Unchanged,
-    pub flags: std.FieldPatch<Flags<GuildMemberFlag>> = .Unchanged,
+    @std.Json(omit_empty) pub nick: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub roles: std.FieldPatch<Vec<RoleId>> = .Unchanged,
+    @std.Json(omit_empty) pub mute: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub deaf: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub communication_disabled_until: std.FieldPatch<Timestamp> = .Unchanged,
+    @std.Json(omit_empty) pub flags: std.FieldPatch<Flags<GuildMemberFlag>> = .Unchanged,
 }
 
-pub fn UpdateGuildMember.to_json_str(x: UpdateGuildMember) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("nick", x.nick)
-    w.field_patch("roles", x.roles)
-    w.field_patch("mute", x.mute)
-    w.field_patch("deaf", x.deaf)
-    w.field_patch("channel_id", x.channel_id)
-    w.field_patch("communication_disabled_until", x.communication_disabled_until)
-    w.field_patch("flags", x.flags)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateGuildSticker {
-    pub name: str = "",
-    pub tags: str = "",
-    pub description: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub name: str = "",
+    @std.Json(omit_empty) pub tags: str = "",
+    @std.Json(omit_empty) pub description: std.FieldPatch<str> = .Unchanged,
 }
 
-pub fn UpdateGuildSticker.to_json_str(x: UpdateGuildSticker) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.name != "" { w.field_str("name", x.name) }
-    if x.tags != "" { w.field_str("tags", x.tags) }
-    w.field_patch("description", x.description)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateGuildTemplate {
-    pub name: str = "",
-    pub description: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub name: str = "",
+    @std.Json(omit_empty) pub description: std.FieldPatch<str> = .Unchanged,
 }
 
-pub fn UpdateGuildTemplate.to_json_str(x: UpdateGuildTemplate) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.name != "" { w.field_str("name", x.name) }
-    w.field_patch("description", x.description)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateGuildWidgetSettings {
-    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
-    pub enabled: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub enabled: std.FieldPatch<bool> = .Unchanged,
 }
 
-pub fn UpdateGuildWidgetSettings.to_json_str(x: UpdateGuildWidgetSettings) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("channel_id", x.channel_id)
-    w.field_patch("enabled", x.enabled)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateMyGuildMember {
-    pub nick: std.FieldPatch<str> = .Unchanged,
-    pub avatar: std.FieldPatch<str> = .Unchanged,
-    pub bio: std.FieldPatch<str> = .Unchanged,
-    pub banner: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub nick: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub avatar: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub bio: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub banner: std.FieldPatch<str> = .Unchanged,
 }
 
-pub fn UpdateMyGuildMember.to_json_str(x: UpdateMyGuildMember) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("nick", x.nick)
-    w.field_patch("avatar", x.avatar)
-    w.field_patch("bio", x.bio)
-    w.field_patch("banner", x.banner)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateStageInstance {
-    pub topic: str = "",
-    pub privacy_level: Option<StageInstancePrivacyLevel> = .None,
+    @std.Json(omit_empty) pub topic: str = "",
+    @std.Json(omit_empty) pub privacy_level: Option<StageInstancePrivacyLevel> = .None,
 }
 
-pub fn UpdateStageInstance.to_json_str(x: UpdateStageInstance) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.topic != "" { w.field_str("topic", x.topic) }
-    w.field_opt("privacy_level", x.privacy_level)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateVoiceChannelStatus {
-    pub status: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub status: std.FieldPatch<str> = .Unchanged,
 }
 
-pub fn UpdateVoiceChannelStatus.to_json_str(x: UpdateVoiceChannelStatus) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("status", x.status)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateWebhook {
-    pub name: str = "",
-    pub avatar: std.FieldPatch<str> = .Unchanged,
-    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
+    @std.Json(omit_empty) pub name: str = "",
+    @std.Json(omit_empty) pub avatar: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
 }
 
-pub fn UpdateWebhook.to_json_str(x: UpdateWebhook) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.name != "" { w.field_str("name", x.name) }
-    w.field_patch("avatar", x.avatar)
-    w.field_patch("channel_id", x.channel_id)
-    w.end_object()
-    w.finish()
-}
-
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct UpdateWebhookByToken {
-    pub name: str = "",
-    pub avatar: std.FieldPatch<str> = .Unchanged,
-}
-
-pub fn UpdateWebhookByToken.to_json_str(x: UpdateWebhookByToken) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    if x.name != "" { w.field_str("name", x.name) }
-    w.field_patch("avatar", x.avatar)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub name: str = "",
+    @std.Json(omit_empty) pub avatar: std.FieldPatch<str> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -3361,19 +2961,10 @@ pub struct VoiceState {
     pub user_id: UserId,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct VoiceStateEdit {
-    pub suppress: std.FieldPatch<bool> = .Unchanged,
-    pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
-}
-
-pub fn VoiceStateEdit.to_json_str(x: VoiceStateEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("suppress", x.suppress)
-    w.field_patch("channel_id", x.channel_id)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub suppress: std.FieldPatch<bool> = .Unchanged,
+    @std.Json(omit_empty) pub channel_id: std.FieldPatch<ChannelId> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -3466,21 +3057,11 @@ pub struct WelcomeScreenChannel {
     @std.Json(omit_empty) pub emoji_name: Option<str> = .None,
 }
 
-@derive(Eq, std.Show)
+@derive(std.Json, Eq, std.Show)
 pub struct WelcomeScreenEdit {
-    pub description: std.FieldPatch<str> = .Unchanged,
-    pub welcome_channels: std.FieldPatch<Vec<WelcomeScreenChannel>> = .Unchanged,
-    pub enabled: std.FieldPatch<bool> = .Unchanged,
-}
-
-pub fn WelcomeScreenEdit.to_json_str(x: WelcomeScreenEdit) -> str {
-    let w = std.json.Writer.new()
-    w.begin_object()
-    w.field_patch("description", x.description)
-    w.field_patch("welcome_channels", x.welcome_channels)
-    w.field_patch("enabled", x.enabled)
-    w.end_object()
-    w.finish()
+    @std.Json(omit_empty) pub description: std.FieldPatch<str> = .Unchanged,
+    @std.Json(omit_empty) pub welcome_channels: std.FieldPatch<Vec<WelcomeScreenChannel>> = .Unchanged,
+    @std.Json(omit_empty) pub enabled: std.FieldPatch<bool> = .Unchanged,
 }
 
 @derive(std.Json, Eq, std.Show)

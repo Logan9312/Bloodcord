@@ -8,8 +8,9 @@ priv layer Answers(reply: str, seen: std.sync.Channel<Request>): Rest {
 }
 
 test "an edit sends what was set, null for what was cleared, and nothing else" {
-    assert MessageEdit { content: .Set("new"), embeds: .Clear }.to_json_str() == r#"{"content":"new","embeds":null}"#
-    assert MessageEdit {}.to_json_str() == "{}"
+    assert std.json.encode(MessageEdit { content: .Set("new"), embeds: .Clear }) == r#"{"content":"new","embeds":null}"#
+    assert std.json.encode(MessageEdit {}) == "{}"
+    assert std.json.encode(ChannelEdit { nsfw: .Set(false), position: .Set(0), topic: .Set(""), applied_tags: .Set([]) }) == r#"{"position":0,"topic":"","nsfw":false,"applied_tags":[]}"#
 }
 
 test "a call fills in its path and query" {
@@ -67,7 +68,7 @@ test "a reaction with a deleted emoji can be read" {
 
 test "Discord's explanation of an invalid request is kept" {
     assert api_error_from(400, r#"{"message":"Invalid Form Body","code":50035,"errors":{"content":{"_errors":[]}}}"#)
-        == .Refused { status: 400, code: 50035, message: r#"Invalid Form Body {"content":{"_errors":[]}}"# }
+        == .Refused { status: 400, code: .Some(50035), message: r#"Invalid Form Body {"content":{"_errors":[]}}"# }
 }
 
 priv fn members_of(guild: u64) -> GatewayCommand { .RequestGuildMembers(GuildMembersRequest { guild_id: .{ value: guild } }) }
@@ -148,17 +149,30 @@ test "flags are read, changed and sent back without losing bits Discord adds lat
 test "times keep their exact instant" {
     let time = std.json.decode<Timestamp>(r#""2026-01-01T02:00:00.123456+02:00""#)?
     assert std.json.encode(time) == r#""2026-01-01T00:00:00.123456Z""#
-    assert time.unix_ms() == 1_767_225_600_123
+    assert time.unix_ms()? == 1_767_225_600_123
+    assert "${std.json.decode<Timestamp>(r#""2262-01-01T00:00:00Z""#)?}" == "2262-01-01T00:00:00Z"
 }
 
-test "a date too far away to hold becomes the furthest one, so its message is still read" {
-    for (far, nearest) in [("9999-12-31T23:59:59+00:00", "2262-04-11T23:47:16.854Z"), ("2400-02-29T00:00:00Z", "2262-04-11T23:47:16.854Z"), ("0001-01-01T00:00:00Z", "1677-09-21T00:12:43.146Z")] {
-        let embed = std.json.decode<Embed>("{\"timestamp\":\"$far\"}")?
-        assert "${embed.timestamp.get()?}" == nearest
+test "dates outside the range of Blood's own time stay exact" {
+    for date in ["9999-12-31T23:59:59Z", "2400-02-29T00:00:00.5Z", "2262-04-12T00:00:00Z", "1969-12-31T23:59:59.999Z", "1677-01-01T00:00:00Z", "0999-06-01T12:00:00Z", "0000-02-29T00:00:00Z"] {
+        assert "${std.json.decode<Timestamp>("\"$date\"")?}" == date
     }
-    for bad in ["", "9999", "9999-13-01T00:00:00Z", "tomorrow", "é999-12-31T23:59:59Z", "999é-12-31T23:59:59Z"] { assert (try std.json.decode<Timestamp>("\"$bad\"")) is .Err(_) }
-    assert "${UnixSeconds { value: std.i64.MAX }.time()}" == "2262-04-11T23:47:16.854Z"
-    assert "${UnixMillis { value: std.i64.MIN }.time()}" == "1677-09-21T00:12:43.146Z"
+    let far = std.json.decode<Timestamp>(r#""9999-12-31T23:59:59.25Z""#)?
+    assert far.unix_ms()? == 253_402_300_799_250 && (try far.time()) is .Err(_)
+    for bad in ["", "9999", "9999-13-01T00:00:00Z", "2300-02-29T00:00:00Z", "2026-02-29T00:00:00Z", "tomorrow", "é999-12-31T23:59:59Z", "999é-12-31T23:59:59Z"] { assert (try std.json.decode<Timestamp>("\"$bad\"")) is .Err(_) }
+}
+
+test "every number of milliseconds is kept, and converts to Blood's own time when it fits" {
+    for ms in [std.i64.MIN, -9_223_372_036_854, -1_001, -1_000, -1, 0, 1, 1_767_225_600_123, 9_223_372_036_854, std.i64.MAX] {
+        let time = Timestamp.from_unix_ms(ms)
+        assert time.unix_ms()? == ms
+        if (try time.time()) is .Ok(own) { assert own.ns == ms * 1_000_000 && Timestamp.from_time(own) == time && "$time" == std.time.format_rfc3339(own) }
+    }
+    for ns in [std.i64.MIN, -1, std.i64.MAX] { assert Timestamp.from_time(std.time.Timestamp { ns }).time()?.ns == ns }
+    assert "${UnixMillis { value: std.i64.MAX }.time()}" == "292278994-08-17T07:12:55.807Z"
+    assert "${UnixMillis { value: std.i64.MIN }.time()}" == "-292275055-05-16T16:47:04.192Z"
+    let furthest = UnixSeconds { value: std.i64.MAX }.time()
+    assert "$furthest".ends_with("Z") && (try furthest.unix_ms()) is .Err(_)
 }
 
 test "damaged events are reported and never crash the bot" {
