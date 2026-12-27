@@ -120,17 +120,15 @@ Run `blood pkg lock` to save the current commit, and `blood pkg update bloodcord
 
 ## Good to know
 
-- To read the text of every message, switch on the Message Content intent in the Developer Portal and use `bloodcord.Live(bot, .{ extra_intents: [.MessageContent] })`.
 - Rate-limited calls wait their turn. If the wait would be over two minutes, they fail with `RateLimited`.
 - `bloodcord.run_until_stopped()` lets handlers finish after Ctrl+C. On Linux, call it before you `fork` any tasks.
-- The cache never calls Discord, so `None` means it doesn't know. It starts empty after resuming a session.
 - Voice plays `.opus` files. Convert others with `ffmpeg -i song.mp3 -c:a libopus song.opus`.
 - `voice.join` waits forever if the bot can't get into the channel, because Discord doesn't answer. `race` it against a sleep.
 - Bloodcord shards by itself. If you split a bot over several processes, direct messages only reach the one with shard 0.
 
 ## Not supported
 
-The server widget image, and calls Discord has deprecated or disabled.
+Calls Discord has deprecated or disabled.
 
 ## Contributing
 
@@ -138,4 +136,4 @@ The server widget image, and calls Discord has deprecated or disabled.
 
 ## Licence
 
-[MIT](LICENSE). Bloodcord isn't affiliated with Discord.
+[MIT](LICENSE)
