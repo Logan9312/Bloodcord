@@ -105,8 +105,12 @@ priv fn next_packet(mut sender: PacketSender, payload: [u8], samples: u32) -> Op
     .Some(packet)
 }
 
+priv fn is_opus_packet(packet: [u8]) -> bool {
+    packet.len() >= RTP_HEADER_LEN && packet[0] >> 6 == 2 && packet[1] & 0x7f == OPUS_PAYLOAD
+}
+
 priv fn open_packet(transport: TransportKey, packet: [u8]) -> Option<ReceivedPacket> {
-    if packet.len() < RTP_HEADER_LEN || packet[0] >> 6 != 2 || packet[1] & 0x7f != OPUS_PAYLOAD { return .None }
+    if !is_opus_packet(packet) { return .None }
     let has_padding = packet[0] & 0x20 != 0
     let has_extension = packet[0] & 0x10 != 0
     let extension_at = RTP_HEADER_LEN + 4 * (packet[0] & 0x0f).to_u64()
