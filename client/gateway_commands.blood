@@ -59,13 +59,18 @@ priv fn command_payload(x: GatewayCommand) -> str {
     match x {
         .UpdatePresence(d) => std.json.encode(Outgoing<PresenceEdit> { op: 3, d: d.clone() }),
         .UpdateVoiceState(d) => std.json.encode(Outgoing<GatewayVoiceState> { op: 4, d: d.clone() }),
-        .RequestGuildMembers(d) => std.json.encode(Outgoing<GuildMembersRequest> { op: 8, d: d.clone() }),
+        .RequestGuildMembers(d) => {
+            let query = if d.query is .None && d.user_ids.is_empty() { Option<str>.Some("") } else { d.query.clone() }
+            std.json.encode(Outgoing<GuildMembersRequest> { op: 8, d: GuildMembersRequest { query, ..d.clone() } })
+        },
         .RequestSoundboardSounds(d) => std.json.encode(Outgoing<SoundboardSoundsRequest> { op: 31, d: d.clone() }),
         .RequestChannelInfo(d) => std.json.encode(Outgoing<ChannelInfoRequest> { op: 43, d: d.clone() }),
     }
 }
 
-priv const COMMANDS_PER_MINUTE: u64 = 110
+priv const MESSAGES_PER_MINUTE: u64 = 120
+priv const KEPT_FOR_HEARTBEATS: u64 = 3
+priv const COMMANDS_PER_MINUTE: u64 = MESSAGES_PER_MINUTE - KEPT_FOR_HEARTBEATS
 
 priv struct SentCommands { times_ms: Vec<u64> = [], presence: Option<str> = .None }
 

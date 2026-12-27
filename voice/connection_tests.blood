@@ -399,3 +399,38 @@ test "giving up on a join leaves the channel" {
         std.test.assert_eq("steps", log, ["leave", "join 5001", "leave"])
     }
 }
+
+test "audio waits until the people in the call can hear it" {
+    provide { std.sys.Host, std.tasks.PoolTasks, std.Log.Null } {
+        let listener = std.sys.bind_udp(std.sys.SocketAddr.localhost(0))?
+        defer std.sys.Net.close_quiet(move listener)
+        std.sys.Net.set_nonblocking(listener, true)?
+        let socket = open_udp("127.0.0.1", std.sys.Net.local_port(listener)?)?
+        defer std.sys.Net.close_quiet(move socket)
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
+        defer std.sync.Shared.release_mutex(move desk)
+        let line = new_line(desk, bloodcord.GuildId { value: TEST_GUILD }, bloodcord.ChannelId { value: TEST_ROOM }, .{})
+        defer drop_line(move line)
+        let waiting = dave(TEST_BOT, TEST_ROOM)?
+        waiting.users.insert(TEST_SPEAKER)
+        let media = std.sync.Shared.new_mutex<Media>(Media { dave: waiting, speakers: Map.new<u32, u64>() })
+        defer std.sync.Shared.release_mutex(move media)
+        let packet = std.bytes.Bytes.new()
+        std.sync.Shared.with(line) { on =>
+            scope {
+                let speaking = fork { let _ = try speak(on, media, socket, PacketSender { transport: fake_transport(1), ssrc: 1 }) }
+                let _ = on.outgoing.try_send([0xf8, 1])
+                let _ = try std.tasks.sleep(std.time.millis(100))
+                assert on.joined.try_recv() is .Err(_)
+                assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Err(_)
+                std.sync.Shared.with_mutex(media) { mut state => state.dave.sending = .Plain }
+                assert (try on.joined.recv()) is .Ok(_)
+                let _ = try std.tasks.sleep(std.time.millis(50))
+                assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Ok(_)
+                assert open_packet(fake_transport(1), packet.view_of()) is .Some(first) && first.payload == [0xf8, 1]
+                hang_up(on)
+                std.tasks.Task.join_ok(move speaking)
+            }
+        }
+    }
+}

@@ -9,18 +9,19 @@ pub const PLAY: bloodcord.Command<Play> = bloodcord.Command {
     options: Play.options(channel: .{ description: "Which channel", channel_types: [.GuildVoice] }),
 }
 
-pub fn play_song(file: [u8], guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId) needs { bloodcord.voice.Voice } fails { bloodcord.voice.VoiceError } {
+pub fn play_song(frames: Vec<Vec<u8>>, guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId) needs { bloodcord.voice.Voice } fails { bloodcord.voice.VoiceError } {
     let call = bloodcord.voice.join(guild_id, channel_id)?
     defer call.leave()
-    for frame in bloodcord.voice.opus_frames(file) { call.send(frame)? }
+    for frame in frames { call.send(frame)? }
 }
 
 pub fn play(command: bloodcord.SlashCommand<Play>) needs { bloodcord.Rest, bloodcord.voice.Voice, std.sys.Fs } fails { bloodcord.ApiError } {
     let .Some(guild_id) = command.interaction.guild_id else { return }
     let song: Option<Vec<u8>> = try std.sys.Fs.read("song.opus")
     let .Some(file) = song else { return command.reply("There is no song.opus")? }
+    let frames = try { bloodcord.voice.opus_frames(file)? } catch { why => return command.reply("song.opus can't be played: $why")? }
     command.reply("Playing song.opus")?
-    if (try play_song(file, guild_id, command.options.channel.id)) is .Err(why) {
+    if (try play_song(frames, guild_id, command.options.channel.id)) is .Err(why) {
         let _ = command.interaction.create_followup(.{ content: "The song stopped: $why" })?
     }
 }

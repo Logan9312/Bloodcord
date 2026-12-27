@@ -48,7 +48,8 @@ pub fn write(button: bloodcord.ComponentUse) needs { bloodcord.Rest } fails { bl
 }
 
 pub fn comment(modal: bloodcord.ModalSubmit) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
-    modal.interaction.reply_privately("Saved your ${modal.argument}: ${modal.text("text")}")?
+    let .Some(text) = modal.text("text") else { return }
+    modal.interaction.reply_privately("Saved your ${modal.argument}: $text")?
 }
 
 pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {

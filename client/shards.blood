@@ -40,7 +40,7 @@ priv fn login_reset_wait_ms(limit: SessionStartLimit, needed: u64) -> Option<u64
     .Some(std.num.max(limit.reset_after, 1_000).to_u64())
 }
 
-priv const LOGIN_GAP_MS: u64 = 6_000
+priv const LOGIN_GAP_MS: u64 = 5_000
 priv const SLOT_CHECK_MS: u64 = 100
 
 @derive(Copy)

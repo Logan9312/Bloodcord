@@ -30,37 +30,41 @@ priv fn long_frame(length: u64) -> Vec<u8> {
 
 test "an opus file gives its frames in order" {
     let file = test_file([test_page(0, [2, 3], [0xfc, 1, 0xfc, 2, 3]), test_page(4, [1], [0xfc])])
-    assert opus_frames(file) == [[0xfc, 1], [0xfc, 2, 3], [0xfc]]
+    assert opus_frames(file)? == [[0xfc, 1], [0xfc, 2, 3], [0xfc]]
 }
 
 test "a frame can be longer than 255 bytes and cross pages" {
     let long = long_frame(600)
     let file = test_file([test_page(0, [255, 255], long.view_of()[..510]), test_page(1, [90], long.view_of()[510..])])
-    assert opus_frames(file) == [long]
+    assert opus_frames(file)? == [long]
     let exact = long_frame(255)
-    assert opus_frames(test_file([test_page(0, [255, 0], exact)])) == [exact]
+    assert opus_frames(test_file([test_page(0, [255, 0], exact)]))? == [exact]
 }
 
 test "files joined end to end play one after the other" {
     let file = test_file([test_page(4, [1], [0xfc])])
     file.push_bytes(test_file([test_page(4, [2], [0xfc, 5], 8)], 8))
-    assert opus_frames(file) == [[0xfc], [0xfc, 5]]
+    assert opus_frames(file)? == [[0xfc], [0xfc, 5]]
 }
 
-test "a file that is damaged or isn't stereo opus gives nothing" {
+test "a file that is damaged, isn't opus or isn't stereo says so" {
     let good = test_file([test_page(4, [2], [0xfc, 1])])
-    assert opus_frames(good).len() == 1
-    for length in 1..good.len() {
-        let cut = opus_frames(good.view_of()[..length])
-        assert cut.is_empty()
+    assert opus_frames(good)?.len() == 1
+    let whole_pages: Vec<u64> = [test_page(2, [19], HEAD).len(), test_file([]).len()]
+    for length in 4..good.len() {
+        if !whole_pages.contains(length) { assert (try opus_frames(good.view_of()[..length])) is .Err(.Damaged) }
     }
-    assert opus_frames([]).is_empty()
-    assert opus_frames(b"ID3 this is an mp3 file, not an opus file").is_empty()
-    assert opus_frames(test_file([test_page(4, [2], [0xfc, 1], 9)])).is_empty()
-    assert opus_frames(test_file([test_page(1, [2], [0xfc, 1])])).is_empty()
-    assert opus_frames(test_file([test_page(0, [255], long_frame(255))])).is_empty()
-    assert opus_frames(test_file([test_page(4, [0], [])])).is_empty()
+    assert (try opus_frames([])) is .Err(.NotOpus)
+    assert (try opus_frames(b"ID3 this is an mp3 file, not an opus file")) is .Err(.NotOpus)
+    assert (try opus_frames(test_page(2, [19], b"\x01vorbis            "))) is .Err(.NotOpus)
+    let damaged = [
+        test_file([test_page(4, [2], [0xfc, 1], 9)]),
+        test_file([test_page(1, [2], [0xfc, 1])]),
+        test_file([test_page(0, [255], long_frame(255))]),
+        test_file([test_page(4, [0], [])]),
+    ]
+    for file in damaged { assert (try opus_frames(file)) is .Err(.Damaged) }
     let surround = good.clone()
     surround.set(28 + 18, 1)?
-    assert opus_frames(surround).is_empty()
+    assert (try opus_frames(surround)) is .Err(.TooManyChannels)
 }

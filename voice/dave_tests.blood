@@ -259,6 +259,9 @@ test "the last person in a call stops sending until someone joins" {
         assert dave_encrypt(mut call.people[0], b"hello")? is .Some(_)
         assert dave_prepare_transition(mut call.people[0], 0, DAVE_VERSION, call.time).is_empty()
         assert dave_encrypt(mut call.people[0], b"hello")? is .None
+        assert dave_is_getting_ready(call.people[0])
+        let _ = call.people[0].users.remove(2)
+        assert !dave_is_getting_ready(call.people[0])
     }
 }
 

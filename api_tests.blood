@@ -88,6 +88,9 @@ test "gateway commands use Discord's format" {
         == r#"{"op":4,"d":{"guild_id":"1","channel_id":null,"self_mute":false,"self_deaf":false}}"#
     assert command_payload(.RequestGuildMembers(GuildMembersRequest { guild_id: .{ value: 1 }, query: .Some("") }))
         == r#"{"op":8,"d":{"guild_id":"1","query":"","limit":0}}"#
+    assert command_payload(members_of(1)) == r#"{"op":8,"d":{"guild_id":"1","query":"","limit":0}}"#
+    assert command_payload(.RequestGuildMembers(GuildMembersRequest { guild_id: .{ value: 1 }, user_ids: [.{ value: 2 }] }))
+        == r#"{"op":8,"d":{"guild_id":"1","limit":0,"user_ids":["2"]}}"#
 }
 
 test "events with the partial data Discord sends can be read" {

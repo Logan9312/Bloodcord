@@ -19,12 +19,17 @@ priv fn next_page(mut from: std.bytes.Reader) -> Option<OggPage> {
     .Some(OggPage { flags, stream, sizes: kept_sizes, body: body.to_vec() })
 }
 
-priv fn is_playable_header(packet: [u8]) -> bool {
-    packet.len() >= 19 && packet[..8] == b"OpusHead" && packet[8] < 16 && packet[18] == 0
+@derive(Copy, Eq, std.Show)
+pub enum BadOpusFile { NotOpus, TooManyChannels, Damaged }
+
+priv fn check_header(packet: [u8]) fails { BadOpusFile } {
+    if packet.len() < 19 || packet[..8] != b"OpusHead" || packet[8] >= 16 { fail .NotOpus }
+    if packet[18] != 0 { fail .TooManyChannels }
 }
 
-/// The frames of an Ogg Opus file (`.opus`), ready for `Call.send`. Empty when the file is damaged, isn't Opus or has more than two channels.
-pub fn opus_frames(file: [u8]) -> Vec<Vec<u8>> {
+/// The frames of an Ogg Opus file (`.opus`), ready for `Call.send`.
+pub fn opus_frames(file: [u8]) -> Vec<Vec<u8>> fails { BadOpusFile } {
+    if !file.starts_with(b"OggS") { fail .NotOpus }
     let from = std.bytes.Reader.new(file)
     let frames: Vec<Vec<u8>> = []
     let stream: Vec<u8> = []
@@ -32,13 +37,13 @@ pub fn opus_frames(file: [u8]) -> Vec<Vec<u8>> {
     let packet: Vec<u8> = []
     let is_unfinished = false
     while from.remaining() > 0 {
-        let .Some(page) = next_page(mut from) else { return [] }
-        if (page.flags & PAGE_CONTINUES != 0) != is_unfinished { return [] }
+        let .Some(page) = next_page(mut from) else { fail .Damaged }
+        if (page.flags & PAGE_CONTINUES != 0) != is_unfinished { fail .Damaged }
         if page.flags & PAGE_BEGINS_STREAM != 0 {
-            if is_unfinished || packets_seen == 1 { return [] }
+            if is_unfinished || packets_seen == 1 { fail .Damaged }
             stream = page.stream.clone()
             packets_seen = 0
-        } else if page.stream != stream { return [] }
+        } else if page.stream != stream { fail .Damaged }
         let at: u64 = 0
         for size in page.sizes {
             packet.push_bytes(page.body.view_of()[at..at + size.to_u64()])
@@ -46,10 +51,10 @@ pub fn opus_frames(file: [u8]) -> Vec<Vec<u8>> {
             is_unfinished = size == 255
             if is_unfinished { continue }
             match packets_seen {
-                0 => if !is_playable_header(packet) { return [] },
-                1 => if !packet.view_of().starts_with(b"OpusTags") { return [] },
+                0 => check_header(packet)?,
+                1 => if !packet.view_of().starts_with(b"OpusTags") { fail .Damaged },
                 _ => {
-                    if opus_samples(packet) is .None { return [] }
+                    if opus_samples(packet) is .None { fail .Damaged }
                     frames.push(packet.clone())
                 },
             }
@@ -57,5 +62,6 @@ pub fn opus_frames(file: [u8]) -> Vec<Vec<u8>> {
             packet = []
         }
     }
-    if is_unfinished { [] } else { frames }
+    if is_unfinished { fail .Damaged }
+    frames
 }

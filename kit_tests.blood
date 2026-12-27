@@ -22,7 +22,8 @@ priv fn pick_colours(menu: ComponentUse) needs { Rest } fails { ApiError } {
 }
 
 priv fn save_reason(modal: ModalSubmit) needs { Rest } fails { ApiError } {
-    modal.reply("${modal.argument}: ${modal.text("why")} ${std.text.join(modal.values("tags"), "+")}")?
+    assert modal.text("typo") is .None && modal.values("typo") is .None
+    modal.reply("${modal.argument}: ${modal.text("why") ?? "nothing"} ${std.text.join(modal.values("tags") ?? [], "+")}")?
 }
 
 priv fn welcome(joined: GuildMemberAddEvent) needs { Rest } fails { ApiError } {
