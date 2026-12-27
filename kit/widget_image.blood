@@ -1,0 +1,15 @@
+namespace bloodcord
+
+@derive(Copy, Eq, std.Show)
+pub enum WidgetStyle { Shield, Banner1, Banner2, Banner3, Banner4 }
+
+pub fn guild_widget_image_url(guild_id: GuildId, style: WidgetStyle = .Shield) -> str {
+    let name = match style {
+        .Shield => "shield",
+        .Banner1 => "banner1",
+        .Banner2 => "banner2",
+        .Banner3 => "banner3",
+        .Banner4 => "banner4",
+    }
+    "$API_URL/guilds/$guild_id/widget.png?style=$name"
+}

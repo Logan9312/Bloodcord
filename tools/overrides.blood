@@ -5,7 +5,7 @@ priv const HAND_USED_REQUESTS: [str; 2] = ["ModalInteractionCallbackRequestData"
 priv fn add_overrides(mut rules: Rules) {
     rules.add(.SkippedCall, [
         ("create_interaction_response", "written by hand in api/interactions.blood, where the response is one enum"),
-        ("get_guild_widget_png", "an image to link to, not JSON to read"),
+        ("get_guild_widget_png", "an image, linked to by guild_widget_image_url in kit/widget_image.blood"),
         ("deprecated_list_pins", "replaced by list_pins"),
         ("deprecated_create_pin", "replaced by create_pin"),
         ("deprecated_delete_pin", "replaced by delete_pin"),
