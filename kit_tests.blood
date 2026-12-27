@@ -165,3 +165,9 @@ priv layer RecordedReply(sent: std.sync.Channel<str>): Rest {
         hello_message()
     }
 }
+
+test "a server's widget image has an address for each style" {
+    let guild_id = GuildId { value: 5 }
+    assert guild_widget_image_url(guild_id) == "https://discord.com/api/v10/guilds/5/widget.png?style=shield"
+    assert guild_widget_image_url(guild_id, .Banner2) == "https://discord.com/api/v10/guilds/5/widget.png?style=banner2"
+}

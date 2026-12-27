@@ -83,7 +83,7 @@ Then try `/ping` in your server.
 ## More examples
 
 - **Commands:** [options](examples/options/main.blood), [subcommands](examples/subcommands/main.blood), [autocomplete](examples/autocomplete/main.blood), [right-click menus](examples/context_menus/main.blood)
-- **Messages:** [replies](examples/replies/main.blood), [follow-ups](examples/followups/main.blood), [embeds and files](examples/embeds/main.blood), [buttons, menus and modals](examples/components/main.blood)
+- **Messages:** [replies](examples/replies/main.blood), [follow-ups](examples/followups/main.blood), [embeds and files](examples/embeds/main.blood), [the server widget image](examples/widget/main.blood), [buttons, menus and modals](examples/components/main.blood)
 - **Events and cache:** [events and status](examples/events/main.blood), [checking permissions](examples/permissions/main.blood), [who is in voice](examples/voice/main.blood)
 - **Voice calls:** [playing a file](examples/play/main.blood), [hearing and talking](examples/echo/main.blood)
 - **Running bots:** [several bots in one program](examples/several_bots/main.blood), [sharding over several processes](examples/sharding/main.blood), [resuming after a restart](examples/resuming/main.blood)

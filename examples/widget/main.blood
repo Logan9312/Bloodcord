@@ -1,0 +1,33 @@
+namespace widget
+
+pub const WIDGET: bloodcord.Command<()> = bloodcord.Command {
+    name: "widget",
+    description: "Shows this server's widget, if it's on in Server Settings",
+    options: bloodcord.no_options(),
+}
+
+pub fn widget(command: bloodcord.SlashCommand<()>) needs { bloodcord.Rest } fails { bloodcord.ApiError } {
+    let .Some(guild_id) = command.interaction.guild_id else {
+        command.reply("Use this in a server.")?
+        return
+    }
+    command.reply(bloodcord.guild_widget_image_url(guild_id, .Banner2))?
+}
+
+pub layer MyBot: bloodcord.Handler needs { bloodcord.Rest } {
+    fn commands(mut bot: bloodcord.Commands) fails { bloodcord.ApiError, bloodcord.BadCommand } {
+        bot.route(WIDGET, widget)?
+    }
+}
+
+pub fn main() fails { bloodcord.MissingEnv, bloodcord.GatewayError, bloodcord.ApiError, bloodcord.BadCommand } {
+    provide { bloodcord.Host } {
+        let bot = bloodcord.bot(bloodcord.token_from_env()?)
+        defer bot.close()
+        provide { bloodcord.Live(bot, .{}), MyBot } {
+            let app = bloodcord.get_my_application()?
+            let _ = app.overwrite_commands(.Global)?
+            bloodcord.run()?
+        }
+    }
+}

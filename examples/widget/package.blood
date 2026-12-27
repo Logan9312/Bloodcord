@@ -1,0 +1,5 @@
+Package {
+    name: "widget"
+    entry: "widget.main"
+    deps: [Dep { name: "bloodcord", caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
+}
