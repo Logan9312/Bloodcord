@@ -109,6 +109,12 @@ priv fn next_frame(outgoing: std.sync.Channel<Frame>, silent_frames_left: u64) -
     outgoing.recv_timeout(if silent_frames_left > 0 { 0 } else { KEEP_ALIVE_MS * 1_000_000 })
 }
 
+priv fn skip_time(mut sender: PacketSender, last_ended_at: u64, resumes_at: u64) {
+    if last_ended_at == 0 || resumes_at <= last_ended_at { return }
+    let samples = (resumes_at - last_ended_at) / 1_000 * SAMPLES_PER_MS / 1_000
+    sender.timestamp = sender.timestamp.wrapping_add((samples % (1 << 32)).to_u32())
+}
+
 priv const SENDS_FAILED_IN_A_ROW: u64 = 50
 priv const READY_CHECK_MS: u64 = 20
 
@@ -119,14 +125,14 @@ priv fn wait_until_heard(line: Line, media: std.sync.Shared<std.sync.Mutex<Media
     true
 }
 
-priv fn speak(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket: std.os.Fd, move sender: PacketSender)
+priv fn speak(line: Line, session: Session, socket: std.os.Fd, move sender: PacketSender)
     needs { std.sys.Net, std.sys.Clock, std.tasks.Tasks } fails { SessionEnd } {
-    if !wait_until_heard(line, media) { return }
+    if !wait_until_heard(line, session.media) { return }
     let _ = line.joined.try_send(())
     let silent_frames_left: u64 = 0
     let next_at: u64 = 0
     let failed_sends: u64 = 0
-    loop {
+    while !session.is_over.load(.Acquire) {
         let was_silent = silent_frames_left == 0
         let Frame { opus, samples } = match next_frame(line.outgoing, silent_frames_left) {
             .Ok(frame) => {
@@ -145,10 +151,14 @@ priv fn speak(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket:
             },
         }
         let ready_from = std.sys.Clock.now()
-        if !wait_until_heard(line, media) { return }
+        if !wait_until_heard(line, session.media) { return }
         let had_to_wait = std.sys.Clock.now() - ready_from >= READY_CHECK_MS * 1_000_000
-        if was_silent || had_to_wait { next_at = std.sys.Clock.now() }
-        let sealed = try { std.sync.Shared.with_mutex(media) { mut media => dave_encrypt(mut media.dave, opus)? } } catch {
+        if was_silent || had_to_wait {
+            let resumes_at = std.sys.Clock.now()
+            skip_time(mut sender, next_at, resumes_at)
+            next_at = resumes_at
+        }
+        let sealed = try { std.sync.Shared.with_mutex(session.media) { mut media => dave_encrypt(mut media.dave, opus)? } } catch {
             MlsError { why } => fail .Refused(.Encryption { detail: why }),
         }
         if sealed is .Some(payload) {
@@ -159,6 +169,8 @@ priv fn speak(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket:
             } else {
                 failed_sends = 0
             }
+        } else {
+            sender.timestamp = sender.timestamp.wrapping_add(samples)
         }
         next_at += samples.to_u64() * 1_000_000 / SAMPLES_PER_MS
         let now = std.sys.Clock.now()

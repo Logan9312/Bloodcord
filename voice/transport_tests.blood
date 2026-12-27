@@ -67,13 +67,44 @@ test "no packet is sent once the counter would repeat" {
 test "the length of an opus frame is read from its first bytes" {
     assert opus_samples([0xf8, 0xff, 0xfe]) == .Some(960)
     assert opus_samples([0xfc]) == .Some(960)
-    assert opus_samples([0xf9, 1]) == .Some(1920)
+    assert opus_samples([0xf9, 1, 2]) == .Some(1920)
     assert opus_samples([0x18, 1]) == .Some(2880)
     assert opus_samples([0xe3, 3]) == .Some(360)
     assert opus_samples([0xfb, 0]) is .None
     assert opus_samples([0xfb, 63]) is .None
     assert opus_samples([0xfb]) is .None
     assert opus_samples([]) is .None
+}
+
+test "an opus frame whose parts don't fit is refused" {
+    let good: Vec<Vec<u8>> = [
+        [0xf9], [0xfa, 1, 9], [0xfa, 1, 9, 8, 7], [0xfb, 2, 1, 2], [0xfb, 0x82, 1, 9, 8], [0xfb, 0x42, 1, 5, 6, 0], [0xfb, 0xc2, 1, 1, 9, 8, 0],
+    ]
+    for frame in good { assert opus_samples(frame) == .Some(1920) }
+    let two_byte_size: Vec<u8> = [0xfa, 252, 1]
+    for _ in 0..256 { two_byte_size.push_byte(9) }
+    assert opus_samples(two_byte_size) == .Some(1920)
+    let _ = two_byte_size.pop()?
+    assert opus_samples(two_byte_size) is .None
+    let bad: Vec<Vec<u8>> = [
+        [0xf9, 1], [0xfa], [0xfa, 2, 9], [0xfa, 252], [0xfb, 2, 1], [0xfb, 0x82, 3, 9], [0xfb, 0x42], [0xfb, 0x42, 3, 0], [0xfb, 0x42, 255], [0xfb, 0xc2, 1, 1, 9],
+    ]
+    for frame in bad { assert opus_samples(frame) is .None }
+    let too_long: Vec<u8> = [0xfc]
+    for _ in 0..1_276 { too_long.push_byte(9) }
+    assert opus_samples(too_long) is .None
+}
+
+test "the audio clock keeps running while the bot is quiet" {
+    let sender = PacketSender { transport: TransportKey { mode: .AesGcm, key: counting_key(7) }, ssrc: 99, timestamp: 960 }
+    skip_time(mut sender, 0, 5_000_000_000)
+    assert sender.timestamp == 960
+    skip_time(mut sender, 1_000_000_000, 3_500_000_000)
+    assert sender.timestamp == 960 + 120_000
+    skip_time(mut sender, 3_500_000_000, 3_500_000_000)
+    assert sender.timestamp == 960 + 120_000
+    skip_time(mut sender, 1, 100_000_000_000_001)
+    assert sender.timestamp == ((960u64 + 120_000 + 4_800_000_000) % (1 << 32)).to_u32()
 }
 
 test "only Discord's answer to our own question gives the public address" {

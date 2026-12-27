@@ -62,7 +62,7 @@ priv fn route_news(mut route: Route, news: RouteNews) -> RouteStep {
             },
             .NoServer => {
                 route.server = .None
-                .Wait
+                .Stop
             },
         },
         .Connected | .Moving => match news {

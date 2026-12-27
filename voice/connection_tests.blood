@@ -11,7 +11,7 @@ priv const TEST_SPEAKER: u64 = 7000
 priv const SPEAKER_SSRC: u32 = 77
 
 @derive(Eq, std.Show)
-priv enum Trouble { DropConnection, Close { code: u16 }, StopAnswering, MoveServer, MoveServerQuietly, Kick, KickAndClose, TakeServerAway }
+priv enum Trouble { DropConnection, Close { code: u16 }, StopAnswering, MoveServer, MoveServerQuietly, MoveServerWithoutHangingUp, Kick, KickAndClose, TakeServerAway }
 
 priv struct FakeCall {
     troubles: Vec<Trouble> = [],
@@ -136,7 +136,7 @@ priv fn fake_trouble(fake: Fake, mut ws: http.Socket, trouble: Trouble) -> bool 
         .Close { code } => { fake_close(mut ws, code)?; return true },
         .StopAnswering => (),
         .MoveServer => { fake_close(mut ws, 4014)?; fake_give_server(fake); return true },
-        .MoveServerQuietly => fake_give_server(fake),
+        .MoveServerQuietly | .MoveServerWithoutHangingUp => fake_give_server(fake),
         .Kick => fake_move_channel(fake, .None),
         .KickAndClose => { fake_close(mut ws, 4014)?; fake_move_channel(fake, .None); return true },
         .TakeServerAway => {
@@ -163,6 +163,15 @@ priv fn fake_connection(fake: Fake, udp: std.os.Fd, mut ws: http.Socket) needs {
                 heard = 0
                 if next is .StopAnswering { answers = false }
                 if fake_trouble(fake, mut ws, next)? { return }
+                if next is .MoveServerWithoutHangingUp {
+                    for tries in 0..350 {
+                        fake_udp(fake, udp, mut heard, mut echo)
+                        if tries == 150 { heard = 0 }
+                        std.sys.Clock.sleep(std.time.millis(2))
+                    }
+                    if heard > 0 { fake_log(fake, "still talking to the old server") }
+                    return
+                }
             }
         }
         let read = try { Option.Some(ws.read(mut rx, 65536, fake_deadline(2))?) } catch { std.sys.IoError { kind: .TimedOut, .. } => Option<u64>.None, _ => return }
@@ -366,6 +375,14 @@ test "a call follows Discord to another voice server" {
     }
 }
 
+test "a bot stops talking to the old server while that is slow to hang up" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (log, failed) = in_fake_call(.TalksFor { frames: 100 }, [.MoveServerWithoutHangingUp])?
+        std.test.assert_eq("failed", failed, .None)
+        std.test.assert_eq("steps", steps(log), ["leave", "join 5000", "identify 1000 session token1", "Trouble.MoveServerWithoutHangingUp", "identify 1000 session token2", "leave"])
+    }
+}
+
 test "a bot that is removed stays out" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         for trouble in [Trouble.Kick, .KickAndClose] {
@@ -435,12 +452,12 @@ test "a call whose audio can't be sent joins again" {
         defer drop_line(move line)
         let talking = dave(TEST_BOT, TEST_ROOM)?
         talking.sending = .Plain
-        let media = std.sync.Shared.new_mutex<Media>(Media { dave: talking, speakers: Map.new<u32, u64>() })
-        defer std.sync.Shared.release_mutex(move media)
+        let session = new_session(talking)
+        defer drop_session(move session)
         std.sync.Shared.with(line) { on =>
             scope {
                 let speaking = fork {
-                    let spoken = try speak(on, media, unsendable, PacketSender { transport: fake_transport(1), ssrc: 1 })
+                    let spoken = try speak(on, session, unsendable, PacketSender { transport: fake_transport(1), ssrc: 1 })
                     std.sync.Channel.close(on.outgoing)
                     spoken is .Err(.Broken { .. })
                 }
@@ -497,17 +514,17 @@ test "audio waits until the people in the call can hear it" {
         defer drop_line(move line)
         let waiting = dave(TEST_BOT, TEST_ROOM)?
         waiting.users.insert(TEST_SPEAKER)
-        let media = std.sync.Shared.new_mutex<Media>(Media { dave: waiting, speakers: Map.new<u32, u64>() })
-        defer std.sync.Shared.release_mutex(move media)
+        let session = new_session(waiting)
+        defer drop_session(move session)
         let packet = std.bytes.Bytes.new()
         std.sync.Shared.with(line) { on =>
             scope {
-                let speaking = fork { let _ = try speak(on, media, socket, PacketSender { transport: fake_transport(1), ssrc: 1 }) }
+                let speaking = fork { let _ = try speak(on, session, socket, PacketSender { transport: fake_transport(1), ssrc: 1 }) }
                 let _ = on.outgoing.try_send(Frame { opus: [0xf8, 1], samples: 960 })
                 let _ = try std.tasks.sleep(std.time.millis(100))
                 assert on.joined.try_recv() is .Err(_)
                 assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Err(_)
-                std.sync.Shared.with_mutex(media) { mut state => state.dave.sending = .Plain }
+                std.sync.Shared.with_mutex(session.media) { mut state => state.dave.sending = .Plain }
                 assert (try on.joined.recv()) is .Ok(_)
                 let _ = try std.tasks.sleep(std.time.millis(50))
                 assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Ok(_)

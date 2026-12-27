@@ -155,6 +155,14 @@ test "a call always ends up on the newest server unless it is removed" {
     }
 }
 
+test "a call waits as long as Discord needs to find a new server, also while joining" {
+    for stage in [Stage.Joining, .Connected, .Moving] {
+        let route = Route { stage, channel: 1, session: .Some("session") }
+        assert route_news(mut route, .NoServer) is .Stop
+        assert route_news(mut route, .Server(given_server(2))) is .Connect
+    }
+}
+
 test "a call that drops keeps trying, at most a minute apart" {
     assert [retry_wait_ms(failures) for failures in 1..10] == [0, 1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000]
     assert retry_wait_ms(1_000_000) == 60_000
