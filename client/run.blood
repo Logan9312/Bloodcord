@@ -99,6 +99,7 @@ priv fn handle_concurrently<E: std.Show>(incoming: std.sync.Channel<Event>, hand
             let has_idle_worker = claim_idle(idle)
             let _ = ready.try_send(move event)
             if !has_idle_worker {
+                if workers.len() == workers.cap() { join_finished(mut workers) }
                 workers.push_linear(fork {
                     loop {
                         match ready.recv_timeout(IDLE_WORKER_NS) {
@@ -115,6 +116,15 @@ priv fn handle_concurrently<E: std.Show>(incoming: std.sync.Channel<Event>, hand
         }
         std.sync.Channel.close(ready)
         for worker in move workers { std.tasks.Task.join_ok(move worker) }
+    }
+}
+
+priv fn join_finished(mut workers: Vec<std.tasks.Task<(), std.tasks.NoError>>) needs { std.tasks.Tasks } {
+    let i: u64 = 0
+    while i < workers.len() {
+        if !workers[i].is_finished() { i += 1; continue }
+        let .Ok(worker) = try workers.swap_remove(i) else { assert false; return }
+        std.tasks.Task.join_ok(move worker)
     }
 }
 

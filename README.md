@@ -73,7 +73,6 @@ You need [Blood](https://github.com/anomalyco/blood#get-started), Clang 16 or ne
 
 ```sh
 git clone https://github.com/Logan9312/Bloodcord && cd Bloodcord
-blood pkg fetch
 DISCORD_TOKEN=your-token blood run ping.main
 ```
 
@@ -96,7 +95,7 @@ In `package.blood`:
 Package {
     name: "mybot"
     entry: "mybot.main"
-    toolchain: "0.0.25"
+    toolchain: "0.0.26"
     deps: [
         Dep {
             name: "bloodcord"

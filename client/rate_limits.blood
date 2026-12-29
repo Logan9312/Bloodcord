@@ -97,7 +97,7 @@ priv fn rate_limits_new() -> RateLimits {
 priv fn unnamed_bucket_key(route: Route) -> str { "${route.template}|${route.resource}" }
 
 priv fn bucket_key(limits: RateLimits, route: Route) -> str {
-    let .Some(name) = limits.discord_names.get_cloned(route.template) else { return unnamed_bucket_key(route) }
+    let .Some(name) = limits.discord_names.get_view(route.template) else { return unnamed_bucket_key(route) }
     "$name|${route.resource}"
 }
 

@@ -15,15 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tools/check-names.sh
-      - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.25
+      - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.26
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: tools/.blood/discord
           key: discord-${{ hashFiles('tools/sources.json') }}
       - name: Generated code matches Discord's pinned API
         working-directory: tools
-        run: blood pkg fetch && blood run -- --check
-      - run: blood pkg fetch
+        run: blood run -- --check
       - run: blood check
       - run: voice/fetch-official-data.sh
       - run: blood test

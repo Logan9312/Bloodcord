@@ -108,6 +108,14 @@ test "a bot can choose how much it logs" {
     }
 }
 
+test "Discord text cannot start a new log line or control the terminal" {
+    provide { std.sys.Stdio.Capture } {
+        provide { StderrLog } { std.Log.warn("hello\nworld") }
+        provide { StderrLogFrom(.Info) } { std.Log.info("café\x1b[0m") }
+        assert std.sys.Stdio.Capture.stderr_text()? == "warn: hello\\nworld\ninfo: café\\x1b[0m\n"
+    }
+}
+
 test "a bot is only warned about intents it doesn't have" {
     let handled: Vec<str> = ["GUILD_MEMBER_ADD", "THREAD_MEMBERS_UPDATE"]
     assert intent_warnings(intent_bits([], handled), handled) == []

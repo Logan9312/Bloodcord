@@ -5,7 +5,7 @@ pub bundle Host = { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup, http.Clie
 pub layer StderrLog: std.Log needs { std.sys.Stdio } {
     fn enabled(level: std.log.Level, _target: str) -> bool { level >= .Warn }
     fn emit(level: std.log.Level, _target: str, _ctx: Option<std.log.SpanContext>, msg: str, _fields: [std.log.Field]) {
-        std.sys.Stdio.eprintln("${level.as_str()}: $msg")
+        std.sys.Stdio.eprintln("${level.as_str()}: ${std.text.escape_term_hazards(msg)}")
     }
     fn begin_span(_level: std.log.Level, _target: str, _parent: Option<std.log.SpanContext>, _name: str, _fields: [std.log.Field]) -> Option<std.log.SpanOpen> { .None }
     fn end_span(move open: std.log.SpanOpen, _status: std.log.SpanStatus, _fields: [std.log.Field]) {
@@ -16,7 +16,7 @@ pub layer StderrLog: std.Log needs { std.sys.Stdio } {
 pub layer StderrLogFrom(least: std.log.Level): std.Log needs { std.sys.Stdio } {
     fn enabled(level: std.log.Level, _target: str) -> bool { level >= least }
     fn emit(level: std.log.Level, _target: str, _ctx: Option<std.log.SpanContext>, msg: str, _fields: [std.log.Field]) {
-        std.sys.Stdio.eprintln("${level.as_str()}: $msg")
+        std.sys.Stdio.eprintln("${level.as_str()}: ${std.text.escape_term_hazards(msg)}")
     }
     fn begin_span(_level: std.log.Level, _target: str, _parent: Option<std.log.SpanContext>, _name: str, _fields: [std.log.Field]) -> Option<std.log.SpanOpen> { .None }
     fn end_span(move open: std.log.SpanOpen, _status: std.log.SpanStatus, _fields: [std.log.Field]) {

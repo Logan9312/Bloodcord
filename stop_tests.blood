@@ -35,6 +35,21 @@ priv layer StopOnceStarted(steps: std.sync.Channel<str>): std.sys.Signals needs 
     fn close(move watcher: std.sys.SignalWatcher) fails { std.sys.IoError } { std.sys.Signals.close(move watcher)? }
 }
 
+test "retired workers can be joined while another handler is busy" {
+    provide { std.tasks.Tasks.Deterministic } {
+        scope {
+            let workers = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+            workers.push_linear(fork { () })
+            workers.push_linear(fork { let _ = try std.tasks.sleep(std.time.millis(100)) })
+            workers.push_linear(fork { () })
+            let _ = try std.tasks.sleep(std.time.millis(1))
+            join_finished(mut workers)
+            assert workers.len() == 1 && !workers[0].is_finished()
+            for worker in move workers { std.tasks.Task.join_ok(move worker) }
+        }
+    }
+}
+
 test "a stop signal ends the bot after its handlers finish" {
     provide { std.tasks.PoolTasks, std.Log.Null, std.sys.Signals.Test, SteadyGateway } {
         let steps = std.sync.Channel.new<str>(0)

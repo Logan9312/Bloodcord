@@ -10,7 +10,7 @@ pub fn main() fails { bloodcord.MissingEnv, bloodcord.ApiError } {
         }
         let code = std.sys.Env.var("CODE") ?? fail bloodcord.MissingEnv { name: "CODE" }
         let token = client.exchange_code(code, REDIRECT_URI, std.sys.Env.var("CODE_VERIFIER") ?? "")?
-        std.sys.Stdio.eprintln("allowed: ${token.scope}, for ${token.expires_in} seconds")
+        std.sys.Stdio.eprintln("allowed: ${std.text.escape_term_hazards(token.scope)}, for ${token.expires_in} seconds")
         let renewed = client.refresh(token.refresh_token)?
         client.revoke(renewed.access_token)?
     }
