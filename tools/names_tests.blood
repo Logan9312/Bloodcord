@@ -1,0 +1,7 @@
+namespace generate
+
+test "snake case keeps non-ASCII text intact" {
+    assert snake_case("UserID") == "user_id"
+    assert snake_case("CaféUserName東京") == "caféuser_name東京"
+    assert snake_case("") == ""
+}

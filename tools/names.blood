@@ -29,12 +29,16 @@ priv fn pascal(text: str) -> str {
 
 priv fn snake_case(name: str) -> str {
     let changed = ""
-    for at in 0..name.len() {
-        let byte = name.byte(at)
-        if at > 0 && std.text.is_ascii_upper(byte) && std.text.is_ascii_lower(name.byte(at - 1)) { changed.push("_") }
-        changed.push_byte(std.text.ascii_lower(byte))
+    let start: u64 = 0
+    for at in 1..name.len() {
+        if std.text.is_ascii_upper(name.byte(at)) && std.text.is_ascii_lower(name.byte(at - 1)) {
+            changed.push(name[start..at])
+            changed.push("_")
+            start = at
+        }
     }
-    changed
+    changed.push(name[start..])
+    std.text.ascii_lower_str(changed)
 }
 
 priv fn identifier(name: str) -> str { if name == "match" || name == "region" { "r#$name" } else { name.clone() } }

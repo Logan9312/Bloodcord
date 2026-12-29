@@ -9,6 +9,7 @@ enum Interruption { IgnoreHeartbeats, AskToReconnect, Drop, Close { code: u16 },
 struct FakeDiscordScript {
     interruptions: Vec<Interruption> = [],
     heartbeat_ms: u64 = 100,
+    heartbeats_before_reply: u64 = 0,
     events: Vec<(str, str)>,
     status: u16 = 204,
     reply: str = "",
@@ -269,7 +270,7 @@ fn play_connection(
                 log.commands.push("${message.op} ${message.d}")
             }
         }
-        if interruption is .None && accept_soon(listener) is .Some(accepted) {
+        if interruption is .None && log.heartbeats.len() >= script.heartbeats_before_reply && accept_soon(listener) is .Some(accepted) {
             let sock = move accepted
             defer sock.close_before(deadline_in(1_000))
             let request = read_request(mut sock)?

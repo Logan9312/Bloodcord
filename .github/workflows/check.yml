@@ -23,6 +23,12 @@ jobs:
       - name: Generated code matches Discord's pinned API
         working-directory: tools
         run: blood run -- --check
+      - name: Lint and test the API generator
+        working-directory: tools
+        run: |
+          blood lint
+          blood test
       - run: blood check
+      - run: blood lint
       - run: voice/fetch-official-data.sh
       - run: blood test

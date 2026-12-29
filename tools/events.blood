@@ -100,8 +100,7 @@ pub fn Events.local_struct(mut events: Events, mut g: Generator, anchor: str) ->
     for section in events.sections.clone() {
         let start = as_anchor(section.title)
         for table in tables(section.text) {
-            let slug = if table.heading == "" { start.clone() } else { "$start-${as_anchor(table.heading)}" }
-            if anchor != slug && anchor != start { continue }
+            if anchor != start && (table.heading == "" || anchor != "$start-${as_anchor(table.heading)}") { continue }
             let title = if table.heading == "" { section.title.clone() } else { table.heading.clone() }
             let name = pascal(without_end(without_end(title, " Structure"), " Object"))
             if !events.structs.contains(name) {
@@ -130,14 +129,14 @@ pub fn Events.field(mut events: Events, mut g: Generator, owner: str, row: Vec<s
         optional = true
     }
     let nullable = row[1].starts_with("?")
-    let text = without_start(row[1], "?")
-    let is_event = owner == std.text.ascii_upper_str(owner)
-    let kind = events.field_type(mut g, owner, if is_event { event_struct(owner) } else { owner.clone() }, name, text, row)?
+    let kind = events.field_type(mut g, owner, name, row)?
     EventField { name, kind, optional, nullable, missing_list_matters: optional && g.rules.has(.EventMissingListMatters, "$owner.$name") }
 }
 
-pub fn Events.field_type(mut events: Events, mut g: Generator, owner: str, struct_name: str, name: str, text: str, row: Vec<str>) -> str fails { Unhandled } {
+pub fn Events.field_type(mut events: Events, mut g: Generator, owner: str, name: str, row: Vec<str>) -> str fails { Unhandled } {
     if g.rules.find(.EventFieldType, "$owner.$name") is .Some(fixed) { return fixed }
+    let struct_name = if owner == std.text.ascii_upper_str(owner) { event_struct(owner) } else { owner.clone() }
+    let text = without_start(row[1], "?")
     let description = row[row.len() - 1].clone()
     if text == "integer" || text == "string" {
         if links(description).find({ target => target.ends_with("-types") }) is .Some(target) {

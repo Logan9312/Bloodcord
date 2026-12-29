@@ -14,4 +14,4 @@
 - Never retry a request whose outcome is unknown.
 - `voice/fetch-official-data.sh` downloads the official MLS test files that `blood test` reads. They have no licence, so don't commit them.
 - Leave the namespace out of definitions: `pub fn run`, not `pub fn bloodcord.run`.
-- Before committing: `tools/check-names.sh`, `blood run -- --check` in `tools/`, `blood check`, `blood test`. Discord's docs are sometimes wrong, so try new API types against a real server.
+- Before committing, run `tools/check-names.sh`, `blood run -- --check` in `tools/`, and `blood check` at the root. Run `blood lint` and `blood test` in both workspaces. Discord's docs are sometimes wrong, so try new API types against a real server.

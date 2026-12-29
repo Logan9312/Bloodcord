@@ -227,13 +227,13 @@ test "a bot without enough logins left waits for the reset, then asks Discord ag
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
             scope {
-                let running = fork { try { run_with([]) { _ => Result<(), ApiError>.Ok(()) }?; true } catch { _ => false } }
+                let running = fork { run_with([]) { _ => Result<(), ApiError>.Ok(()) }? }
                 assert answer_one_login_left(listener) == "/api/v10/gateway/bot"
                 let asked_at = now_ms()
                 assert answer_one_login_left(listener) == "/api/v10/gateway/bot"
                 assert now_ms() - asked_at >= 1_000
                 bot.stop()
-                assert std.tasks.Task.join_ok(move running)
+                std.tasks.Task.join(move running)?
             }
         }
     }

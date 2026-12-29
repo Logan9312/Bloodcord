@@ -218,7 +218,10 @@ priv fn fake_connection(fake: Fake, udp: std.os.Fd, mut ws: http.Socket) needs {
                 }
             }
         }
-        let read = try { Option.Some(ws.read(mut rx, 65536, fake_deadline(2))?) } catch { std.sys.IoError { kind: .TimedOut, .. } => Option<u64>.None, _ => return }
+        let read = try { Option.Some(ws.read(mut rx, 65536, fake_deadline(2))?) } catch {
+            std.sys.IoError { kind: .TimedOut, .. } => Option<u64>.None,
+            err => fail err,
+        }
         if read == .Some(0) { return }
         while http.ws_decode_frame(rx.view_of(), 65536) is .Frame { frame, consumed } {
             rx.consume(consumed)
@@ -272,7 +275,11 @@ priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.
         }
         if fake_accept(listener) is .Some(sock) {
             let ws = move sock
-            try { fake_connection(fake, udp, mut ws)? } catch { _ => fake_log(fake, "the fake voice server failed") }
+            try { fake_connection(fake, udp, mut ws)? } catch {
+                std.sys.IoError { kind, .. } => if !std.tasks.scope_cancelled() { fake_log(fake, "voice socket error: $kind") },
+                std.json.Bad { at, .. } => fake_log(fake, "bad voice payload at byte $at"),
+                err => fake_log(fake, "voice TLS error: $err"),
+            }
             ws.close_before(fake_deadline(100))
         }
         let _ = try std.tasks.sleep(std.time.millis(2))
@@ -449,7 +456,7 @@ test "a bot stops talking to the old server while that is slow to hang up" {
 }
 
 test "a stopped sender leaves later audio for the next voice server" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
+    provide { std.sys.Host, std.tasks.PoolTasks, std.Log.Null } {
         let listener = std.sys.bind_udp(std.sys.SocketAddr.localhost(0))?
         defer std.sys.Net.close_quiet(move listener)
         std.sys.Net.set_nonblocking(listener, true)?
@@ -468,7 +475,6 @@ test "a stopped sender leaves later audio for the next voice server" {
             scope {
                 let speaking = fork { let _ = try speak(on, session, socket, PacketSender { transport: fake_transport(1), ssrc: 1 }) }
                 assert (try on.joined.recv()) is .Ok(_)
-                let _ = try std.tasks.sleep(std.time.millis(50))
                 let stopped_at = now_ms()
                 session.is_over.store(true, .Release)
                 std.tasks.Task.join_ok(move speaking)
@@ -599,7 +605,7 @@ test "joining a server whose shard runs in another process fails" {
 }
 
 test "a call whose audio can't be sent joins again" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
+    provide { std.sys.Host, std.tasks.PoolTasks, std.Log.Null } {
         let unsendable = std.sys.Fs.open("package.blood", .Read)?
         defer std.sys.Net.close_quiet(move unsendable)
         let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
@@ -688,19 +694,18 @@ test "audio waits until the people in the call can hear it" {
         waiting.users.insert(TEST_SPEAKER)
         let session = new_session(waiting)
         defer drop_session(move session)
-        let packet = std.bytes.Bytes.new()
+        let poller = watch_socket(listener)?
+        defer { let _ = try std.sys.Poll.close(mut poller) }
         std.sync.Shared.with(line) { on =>
             scope {
                 let speaking = fork { let _ = try speak(on, session, socket, PacketSender { transport: fake_transport(1), ssrc: 1 }) }
-                let _ = on.outgoing.try_send(Frame { opus: [0xf8, 1], samples: 960 })
-                let _ = try std.tasks.sleep(std.time.millis(100))
-                assert on.joined.try_recv() is .Err(_)
-                assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Err(_)
+                assert on.outgoing.try_send(Frame { opus: [0xf8, 1], samples: 960 }).is_ok()
+                assert (try wait_for_packets(listener, mut poller, 100)) is .Ok(before) && before.is_empty()
+                assert on.joined.try_recv() is .Err(.Empty)
                 std.sync.Shared.with_mutex(session.media) { mut state => state.dave.sending = .Plain }
-                assert (try on.joined.recv()) is .Ok(_)
-                let _ = try std.tasks.sleep(std.time.millis(50))
-                assert (try std.sys.Net.recv_from(listener, mut packet, 2_048)) is .Ok(_)
-                assert open_packet(fake_transport(1), packet.view_of()) is .Some(first) && first.payload == [0xf8, 1]
+                assert on.joined.recv_timeout(1_000_000_000) is .Ok(_)
+                assert (try wait_for_packets(listener, mut poller, 1_000)) is .Ok(packets) && !packets.is_empty()
+                    && open_packet(fake_transport(1), packets[0]) is .Some(first) && first.payload == [0xf8, 1]
                 hang_up(on)
                 std.tasks.Task.join_ok(move speaking)
             }
@@ -739,11 +744,11 @@ test "joining while the bot stops fails instead of keeping it from stopping" {
         defer std.sync.Channel.release(move ended)
         let _ = fake.events.try_send(fake_state_event(.None))
         std.sync.Channel.close(fake.events)
+        defer { let _ = drop_fake(move fake) }
         provide { FakeGateway(fake), FakeLog(fake) } { provide { Live } { provide { JoinsWhileStopping(ended) } {
-            race { { let _ = try bloodcord.run() }, { let _ = try std.tasks.sleep(std.time.millis(5_000)) } }
+            with_timeout(std.time.millis(5_000)) { bloodcord.run()? }
         } } }
         let why = ended.try_recv()
-        let _ = drop_fake(move fake)
         assert why == .Ok(.Unreachable { detail: "the bot has stopped" })
     } }
 }

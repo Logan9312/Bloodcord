@@ -64,17 +64,13 @@ test "heartbeats continue while a handler is slow" {
         let bot = local_bot(listener)?
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
-            let (seen, ended) = play(listener, FakeDiscordScript { heartbeat_ms: 50, ..ping_script() }) { event =>
-                match event {
-                    .InteractionCreate(interaction) => {
-                        let _ = try std.tasks.sleep(std.time.millis(500))
-                        try interaction.reply("Pong!")
-                    }
-                    _ => .Ok(())
-                }
+            let script = FakeDiscordScript { heartbeat_ms: 50, heartbeats_before_reply: 6, ..ping_script() }
+            let (seen, ended) = play(listener, script) { event =>
+                if event is .InteractionCreate(interaction) { try interaction.reply("Pong!") } else { .Ok(()) }
             }
             assert seen.problem == ""
-            assert seen.heartbeats.len() >= 6
+            assert seen.calls.len() == 1
+            assert seen.heartbeats.len() >= script.heartbeats_before_reply
             assert seen.heartbeats[seen.heartbeats.len() - 1] == "2"
             assert ended == .Some(.InvalidToken)
         }
@@ -335,14 +331,19 @@ test "large uploads get the time they need" {
     assert allowed.headers_ms == 130_000 && allowed.total_ms == 0
 }
 
-priv fn answer_with(listener: std.os.Fd, body: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
-    let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return }
+priv fn answer_with(listener: std.os.Fd, body: str) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return "no bot connected" }
     let sock = move accepted
+    defer sock.close_before(deadline_in(1_000))
     try {
         let _ = read_request(mut sock)?
         respond(mut sock, 200, body)?
-    } catch { _ => () }
-    sock.close_before(deadline_in(1_000))
+        ""
+    } catch {
+        std.sys.IoError { kind, .. } => "socket error: $kind",
+        std.Malformed { at } => "bad request at byte $at",
+        err => "tls error: $err",
+    }
 }
 
 test "a reply can be larger than 8 MiB" {
@@ -356,7 +357,7 @@ test "a reply can be larger than 8 MiB" {
         scope {
             let discord = fork { answer_with(listener, long) }
             let reply = try { send_as(bot, Request { method: .Get, path: "/users/@me" })? } catch { err => "$err" }
-            std.tasks.Task.join_ok(move discord)
+            std.test.assert_eq("server error", std.tasks.Task.join_ok(move discord), "")
             assert reply.len() == 9_000_000
         }
     }

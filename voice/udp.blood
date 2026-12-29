@@ -40,11 +40,13 @@ priv fn open_udp(ip: str, port: u16) -> std.os.Fd needs { std.sys.Net } fails { 
     socket
 }
 
-priv fn discover(socket: std.os.Fd, ssrc: u32) -> PublicAddress needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { SocketEnd } {
+priv fn discover(socket: std.os.Fd, ssrc: u32) -> PublicAddress needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } fails { SocketEnd } {
     let poller = try { watch_socket(socket)? } catch { err => fail .Dropped { why: "couldn't watch the UDP socket: $err" } }
     defer { let _ = try std.sys.Poll.close(mut poller) }
     for _ in 0..DISCOVERY_TRIES {
-        let _ = try std.sys.Net.send(socket, discovery_request(ssrc))
+        if (try std.sys.Net.send(socket, discovery_request(ssrc))) is .Err(err) {
+            std.Log.warn("couldn't send the voice IP discovery request: $err")
+        }
         let until = now_ms() + DISCOVERY_WAIT_MS
         while now_ms() < until {
             let packets = try { wait_for_packets(socket, mut poller, until - std.num.min(now_ms(), until))? } catch { std.sys.IoError { .. } => break }
@@ -137,7 +139,7 @@ priv fn wait_until_heard(line: Line, session: Session) -> bool needs { std.tasks
 }
 
 priv fn speak(line: Line, session: Session, socket: std.os.Fd, move sender: PacketSender)
-    needs { std.sys.Net, std.sys.Clock, std.tasks.Tasks } fails { SessionEnd } {
+    needs { std.sys.Net, std.sys.Clock, std.tasks.Tasks, std.Log } fails { SessionEnd } {
     if !wait_until_heard(line, session) { return }
     let _ = line.joined.try_send(())
     let silent_frames_left: u64 = 0
@@ -154,7 +156,9 @@ priv fn speak(line: Line, session: Session, socket: std.os.Fd, move sender: Pack
                 if session.is_over.load(.Acquire) || std.tasks.scope_cancelled() { return }
                 if was_silent {
                     if why is .Closed { return }
-                    let _ = try std.sys.Net.send(socket, [0, 0, 0, 0, 0, 0, 0, 0])
+                    if (try std.sys.Net.send(socket, [0, 0, 0, 0, 0, 0, 0, 0])) is .Err(err) {
+                        std.Log.warn("couldn't send the voice UDP keepalive: $err")
+                    }
                     continue
                 }
                 silent_frames_left -= 1
