@@ -141,3 +141,38 @@ priv fn render_id(name: str) -> str {
 
     """
 }
+
+priv fn render_range(name: str, range: Range) -> str {
+    let rule = match range.hi {
+        .None => "self >= ${range.lo}",
+        .Some(hi) => if range.lo == 0 { "self <= $hi" } else { "self >= ${range.lo} && self <= $hi" },
+    }
+    let expected = match range.hi {
+        .None => ">= ${range.lo}",
+        .Some(hi) => "${range.lo}..=$hi",
+    }
+    """
+    pub type $name = u64 where $rule
+
+    impl std.Eq for $name {
+        fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+    }
+
+    impl std.Show for $name {
+        fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+    }
+
+    impl std.Json for $name {
+        fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+        fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+        fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+            let start = at
+            let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+            let .Some(value) = $name.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "$expected", found: .Number } }
+            value
+        }
+        fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "$expected", found: .Missing } }
+    }
+
+    """
+}

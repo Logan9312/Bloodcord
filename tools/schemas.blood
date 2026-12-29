@@ -6,6 +6,9 @@ pub struct Kind { name: str, nullable: bool }
 
 pub struct Row { field: str, kind: str, always: bool, nullable: bool, constant: str }
 
+@derive(Copy, Eq, std.Hash)
+pub struct Range { lo: u64, hi: Option<u64> }
+
 pub struct Generator {
     document: Document,
     paths: Node,
@@ -18,6 +21,7 @@ pub struct Generator {
     used_enums: Set<str> = Set.new(),
     used_flags: Set<str> = Set.new(),
     used_ids: Set<str> = Set.new(),
+    used_ranges: Map<str, Range> = Map.new(),
 }
 
 priv const COMPONENT_ENDINGS: [str; 3] = ["ComponentForMessageRequest", "ComponentForModalRequest", "ComponentResponse"]
@@ -308,6 +312,53 @@ pub fn Generator.struct_rows(mut g: Generator, name: str) -> Vec<Row> fails { Un
     rows
 }
 
+pub fn Generator.is_received_struct(g: Generator, name: str) -> bool fails { Unhandled } {
+    g.struct_named(name)?.schemas.any { schema => g.received.contains(schema) }
+}
+
+pub fn Generator.range_of(g: Generator, schema: Node) -> Option<Range> fails { Unhandled } {
+    let min = g.document.integer_of(schema, "minimum")?
+    let max = g.document.integer_of(schema, "maximum")?
+    let .Some(lo) = min else { return .None }
+    if lo < 0 { return .None }
+    if max is .Some(hi) {
+        if hi < lo { fail Unhandled { problem: "invalid integer range $lo..=$hi" } }
+        return .Some(Range { lo: lo.to_u64(), hi: .Some(hi.to_u64()) })
+    }
+    .Some(Range { lo: lo.to_u64(), hi: .None })
+}
+
+pub fn Generator.range_type(mut g: Generator, range: Range) -> str {
+    if range.lo == 0 && range.hi is .None { return "u64" }
+    let name = match range.hi {
+        .None => "AtLeast${range.lo}",
+        .Some(hi) => if range.lo == 0 { "AtMost$hi" } else { "Range${range.lo}To$hi" },
+    }
+    g.used_ranges.insert(name.clone(), range)
+    name
+}
+
+// TODO: extend `where` refinements to `str` (`maxLength`/`minLength`) and `Vec` (`maxItems`/`minItems`)
+// once Blood supports compile-time proving, `str.check`, and aggregate `where` laws.
+pub fn Generator.bounded_integer(mut g: Generator, schemas: Vec<Node>) -> Option<str> fails { Unhandled } {
+    let combined: Option<Range> = .None
+    for schema in schemas {
+        let .Some(range) = g.range_of(schema)? else { return .None }
+        combined = match combined {
+            .None => .Some(range),
+            .Some(prev) => {
+                let lo = std.num.min(prev.lo, range.lo)
+                let hi: Option<u64> = match (prev.hi, range.hi) {
+                    (.Some(a), .Some(b)) => .Some(std.num.max(a, b)),
+                    _ => .None,
+                }
+                .Some(Range { lo, hi })
+            },
+        }
+    }
+    if combined is .Some(range) { .Some(g.range_type(range)) } else { .None }
+}
+
 pub fn Generator.struct_row(mut g: Generator, name: str, field: str, uses: Vec<(Node, Node)>, schema_count: u64) -> Option<Row> fails { Unhandled } {
     let kinds: Set<str> = Set.new()
     let constants: Set<str> = Set.new()
@@ -330,7 +381,11 @@ pub fn Generator.struct_row(mut g: Generator, name: str, field: str, uses: Vec<(
     }
     if g.rules.has(.UndocumentedNull, "$name.$field") { nullable = g.may_be_received_as_null(name, field)? }
     let constant = if constants.len() == 1 { constants.items()[0].clone() } else { "" }
-    .Some(Row { field: field.clone(), kind: kinds.items()[0].clone(), always, nullable, constant })
+    let kind = kinds.items()[0].clone()
+    if kind == "i64" && !g.is_received_struct(name)? {
+        if g.bounded_integer([used.1 for used in uses])? is .Some(bounded) { kind = bounded }
+    }
+    .Some(Row { field: field.clone(), kind, always, nullable, constant })
 }
 
 pub struct Variant { name: str, code: str }

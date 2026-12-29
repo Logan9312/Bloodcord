@@ -77,6 +77,7 @@ pub fn Generator.check_names_are_unique(mut g: Generator) fails { Unhandled } {
     for schema in g.used_enums.items() { names.push(g.enum_name(schema)) }
     names.append_cloned(g.used_ids.items())
     names.append_cloned(g.used_flags.items())
+    names.append_cloned(g.used_ranges.keys())
     names.append_cloned(g.unions.keys())
     for name in names { if !taken.insert(name.clone()) { fail Unhandled { problem: "two types share the name $name" } } }
 }
@@ -97,26 +98,30 @@ priv fn generate_files(move g: Generator, pages: Map<str, str>) -> Vec<File> nee
     }
     let events = g.render_events(pages)?
     g.name_locales(pages)?
-    g.check_names_are_unique()?
     let enums: Vec<str> = []
     let schemas = g.used_enums.items()
     schemas.sort_by { a, b => std.text.cmp(g.enum_name(a), g.enum_name(b)) }
     for schema in schemas { enums.push(g.render_enum(schema)?) }
     let structs: Vec<str> = []
     for name in sorted(g.structs.keys()) { structs.push(g.render_struct(name)?) }
+    g.check_names_are_unique()?
     let unions = [render_union(name, g.unions.get_cloned(name) ?? Map.new<str, i64>()) for name in sorted(g.unions.keys())]
     let ids: Vec<str> = [render_id("Snowflake")]
     for name in sorted(g.used_ids.items()) { ids.push(render_id(name)) }
+    let ranges: Vec<str> = []
+    for name in sorted(g.used_ranges.keys()) {
+        if g.used_ranges.get_cloned(name) is .Some(range) { ranges.push(render_range(name, range)) }
+    }
     let flags = g.render_flags(pages)?
     g.check_rules_are_needed()?
-    std.sys.Stdio.eprintln("${calls.len()} calls, ${structs.len()} structs, ${enums.len()} enums")
+    std.sys.Stdio.eprintln("${calls.len()} calls, ${structs.len()} structs, ${enums.len()} enums, ${ranges.len()} ranges")
     let skipped = g.rules.names(.SkippedCall)
     skipped.append_cloned(g.rules.names(.SkippedEvent))
     std.sys.Stdio.eprintln("skipped: ${listed(skipped)}")
     [
         file("enums.blood", enums), file("types.blood", structs), file("components.blood", unions), file("calls.blood", rendered_calls),
         file("bot_calls.blood", bot_calls),
-        file("events.blood", [events]), file("ids.blood", ids), file("flags.blood", [flags]),
+        file("events.blood", [events]), file("ids.blood", ids), file("ranges.blood", ranges), file("flags.blood", [flags]),
     ]
 }
 

@@ -1,0 +1,441 @@
+namespace bloodcord
+
+pub type AtLeast8000 = u64 where self >= 8000
+
+impl std.Eq for AtLeast8000 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for AtLeast8000 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for AtLeast8000 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = AtLeast8000.check(n) else { fail std.json.Bad { at: start, field: .None, expected: ">= 8000", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: ">= 8000", found: .Missing } }
+}
+
+pub type AtMost10 = u64 where self <= 10
+
+impl std.Eq for AtMost10 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for AtMost10 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for AtMost10 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = AtMost10.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "0..=10", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "0..=10", found: .Missing } }
+}
+
+pub type AtMost100 = u64 where self <= 100
+
+impl std.Eq for AtMost100 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for AtMost100 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for AtMost100 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = AtMost100.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "0..=100", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "0..=100", found: .Missing } }
+}
+
+pub type AtMost16777215 = u64 where self <= 16777215
+
+impl std.Eq for AtMost16777215 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for AtMost16777215 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for AtMost16777215 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = AtMost16777215.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "0..=16777215", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "0..=16777215", found: .Missing } }
+}
+
+pub type AtMost21600 = u64 where self <= 21600
+
+impl std.Eq for AtMost21600 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for AtMost21600 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for AtMost21600 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = AtMost21600.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "0..=21600", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "0..=21600", found: .Missing } }
+}
+
+pub type AtMost360 = u64 where self <= 360
+
+impl std.Eq for AtMost360 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for AtMost360 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for AtMost360 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = AtMost360.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "0..=360", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "0..=360", found: .Missing } }
+}
+
+pub type AtMost5184000 = u64 where self <= 5184000
+
+impl std.Eq for AtMost5184000 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for AtMost5184000 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for AtMost5184000 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = AtMost5184000.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "0..=5184000", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "0..=5184000", found: .Missing } }
+}
+
+pub type AtMost604800 = u64 where self <= 604800
+
+impl std.Eq for AtMost604800 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for AtMost604800 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for AtMost604800 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = AtMost604800.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "0..=604800", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "0..=604800", found: .Missing } }
+}
+
+pub type AtMost7 = u64 where self <= 7
+
+impl std.Eq for AtMost7 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for AtMost7 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for AtMost7 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = AtMost7.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "0..=7", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "0..=7", found: .Missing } }
+}
+
+pub type AtMost9975 = u64 where self <= 9975
+
+impl std.Eq for AtMost9975 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for AtMost9975 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for AtMost9975 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = AtMost9975.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "0..=9975", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "0..=9975", found: .Missing } }
+}
+
+pub type Range1To10 = u64 where self >= 1 && self <= 10
+
+impl std.Eq for Range1To10 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for Range1To10 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for Range1To10 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = Range1To10.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "1..=10", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "1..=10", found: .Missing } }
+}
+
+pub type Range1To100 = u64 where self >= 1 && self <= 100
+
+impl std.Eq for Range1To100 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for Range1To100 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for Range1To100 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = Range1To100.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "1..=100", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "1..=100", found: .Missing } }
+}
+
+pub type Range1To1000 = u64 where self >= 1 && self <= 1000
+
+impl std.Eq for Range1To1000 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for Range1To1000 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for Range1To1000 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = Range1To1000.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "1..=1000", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "1..=1000", found: .Missing } }
+}
+
+pub type Range1To200 = u64 where self >= 1 && self <= 200
+
+impl std.Eq for Range1To200 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for Range1To200 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for Range1To200 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = Range1To200.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "1..=200", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "1..=200", found: .Missing } }
+}
+
+pub type Range1To25 = u64 where self >= 1 && self <= 25
+
+impl std.Eq for Range1To25 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for Range1To25 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for Range1To25 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = Range1To25.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "1..=25", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "1..=25", found: .Missing } }
+}
+
+pub type Range1To30 = u64 where self >= 1 && self <= 30
+
+impl std.Eq for Range1To30 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for Range1To30 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for Range1To30 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = Range1To30.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "1..=30", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "1..=30", found: .Missing } }
+}
+
+pub type Range1To50 = u64 where self >= 1 && self <= 50
+
+impl std.Eq for Range1To50 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for Range1To50 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for Range1To50 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = Range1To50.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "1..=50", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "1..=50", found: .Missing } }
+}
+
+pub type Range1To768 = u64 where self >= 1 && self <= 768
+
+impl std.Eq for Range1To768 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for Range1To768 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for Range1To768 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = Range1To768.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "1..=768", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "1..=768", found: .Missing } }
+}
+
+pub type Range2To100 = u64 where self >= 2 && self <= 100
+
+impl std.Eq for Range2To100 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for Range2To100 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for Range2To100 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = Range2To100.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "2..=100", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "2..=100", found: .Missing } }
+}
+
+pub type Range5To604800 = u64 where self >= 5 && self <= 604800
+
+impl std.Eq for Range5To604800 {
+    fn eq(a: Self, b: Self) -> bool { let x: u64 = a; let y: u64 = b; x == y }
+}
+
+impl std.Show for Range5To604800 {
+    fn show(x: Self, mut s: str) { let n: u64 = x; s.push_u64(n) }
+}
+
+impl std.Json for Range5To604800 {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) { let n: u64 = x; std.Json.to_json(n, mut out, mut at) }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } { std.Json.from_json_at<Self>(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let n = std.Json.from_json_at<u64>(bytes, mut at, depth)?
+        let .Some(value) = Range5To604800.check(n) else { fail std.json.Bad { at: start, field: .None, expected: "5..=604800", found: .Number } }
+        value
+    }
+    fn absent() -> Self fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "5..=604800", found: .Missing } }
+}

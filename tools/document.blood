@@ -119,6 +119,14 @@ pub fn Document.is_true(document: Document, node: Node, name: str) -> bool {
     if document.get(node, name) is .Some(found) { document.json(found) == "true" } else { false }
 }
 
+pub fn Document.integer_of(document: Document, node: Node, name: str) -> Option<i64> fails { Unhandled } {
+    let .Some(found) = document.get(node, name) else { return .None }
+    let raw = document.json(found)
+    try { .Some(std.num.parse_i64(raw)?) } catch {
+        std.Malformed { .. } | std.Overflow { .. } => fail Unhandled { problem: "\"$name\" isn't an integer: $raw" },
+    }
+}
+
 priv const SCHEMA_PATH: str = "#/components/schemas/"
 
 pub fn Document.reference(mut document: Document, schema: str) -> Node {
