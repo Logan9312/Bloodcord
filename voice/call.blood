@@ -36,7 +36,7 @@ priv struct Line {
 pub struct Call { priv line: std.sync.Shared<Line> }
 
 pub shareable service Voice {
-    fn join(guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId, options: JoinOptions) -> Call fails { VoiceError };
+    fn join(guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId, options: JoinOptions = .{}) -> Call fails { VoiceError };
 }
 
 pub fn join(guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId, options: JoinOptions = .{}) -> Call needs { Voice } fails { VoiceError } {
