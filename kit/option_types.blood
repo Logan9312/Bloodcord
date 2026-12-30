@@ -110,7 +110,7 @@ impl OptionType for Mentionable {
     fn discord_type() -> ApplicationCommandOptionType { .Mentionable }
     fn read(data: ApplicationCommandData, name: str) -> Mentionable fails { BadCommand } {
         let id = given_text(data, name, .Mentionable)?
-        if data.resolved.users.get_view(id) is .Some(user) { return .User(user.to_owned()) }
+        if data.resolved.users.get_cloned(id) is .Some(user) { return .User(user) }
         .Role(read_resolved<Role>(data, name, .Mentionable, data.resolved.roles)?)
     }
 }

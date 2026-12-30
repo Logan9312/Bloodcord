@@ -25,14 +25,11 @@ priv layer SlowBot(steps: std.sync.Channel<str>): Handler needs { std.tasks.Task
 }
 
 priv layer StopOnceStarted(steps: std.sync.Channel<str>): std.sys.Signals needs { std.sys.Signals, std.sys.Signals.TestControl } {
-    fn open(signals: Vec<std.sys.Signal>) -> std.sys.SignalWatcher fails { std.sys.IoError } { std.sys.Signals.open(signals)? }
-    fn poll_fd(watcher: view std.sys.SignalWatcher) -> Option<std.os.BorrowedFd> { std.sys.Signals.poll_fd(watcher) }
     fn try_recv(watcher: std.sys.SignalWatcher) -> Option<std.sys.Signal> fails { std.sys.IoError } {
         if steps.try_recv() is .Ok(_) { std.sys.Signals.Test.inject(.Term) }
         std.sys.Signals.try_recv(watcher)?
     }
-    fn wait(watcher: std.sys.SignalWatcher, timeout_ns: Option<u64>) -> Option<std.sys.Signal> fails { std.sys.IoError } { std.sys.Signals.wait(watcher, timeout_ns)? }
-    fn close(move watcher: std.sys.SignalWatcher) fails { std.sys.IoError } { std.sys.Signals.close(move watcher)? }
+    ..
 }
 
 test "retired workers can be joined while another handler is busy" {
