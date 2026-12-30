@@ -18,7 +18,7 @@ priv fn is_flag_name(cell: str) -> bool {
 priv fn flag_table(pages: Map<str, str>, title: str) -> Vec<Flag> {
     let found: Vec<Flag> = []
     for page in pages.values_view() {
-        let sections = page.split("###### $title\n")
+        let sections = std.text.split_views(page, "###### $title\n")
         for i in 1..sections.len() {
             for line in sections[i].lines() {
                 if line.starts_with("#") { break }
@@ -91,8 +91,10 @@ pub fn Generator.name_locales(mut g: Generator, pages: Map<str, str>) fails { Un
     let known: Vec<str> = []
     for choice in g.document.items_of(schema, "oneOf") { known.push(g.document.text_of(choice, "const")) }
     let documented = [locale.1.clone() for locale in found]
-    if sorted(documented) != sorted(known) {
-        fail Unhandled { problem: "the docs, the API and UNDOCUMENTED_LOCALES disagree about locales: ${listed(sorted(documented))} and ${listed(sorted(known))}" }
+    documented.sort()
+    known.sort()
+    if documented != known {
+        fail Unhandled { problem: "the docs, the API and UNDOCUMENTED_LOCALES disagree about locales: ${listed(documented)} and ${listed(known)}" }
     }
     g.document.set_choices(schema, [(locale.0.clone(), "\"${locale.1}\"") for locale in found])?
 }

@@ -164,7 +164,7 @@ test "each permission follows the closest rule that mentions it, in any order" {
             let _ = try room.permission_overwrites.insert(t.pick(room.permission_overwrites.len() + 1), rule)
         }
 
-        let found = channel_permissions(server, room, VISITOR, person, now)
+        let found = channel_permissions(server, room, VISITOR, person, .Some(now))
         if granted_by_roles(server, person, .Administrator) { return found == Flags.all<Permission>() }
         let sees = expected(server, room, person, .ViewChannel)
         found == Flags.of([p for p in TESTED if sees && expected(server, room, person, p) && !(timed_out && p == .SendMessages)])

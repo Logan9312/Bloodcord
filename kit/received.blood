@@ -48,11 +48,12 @@ pub fn ModalSubmit.values(x: ModalSubmit, custom_id: str) -> Option<Vec<str>> {
     .None
 }
 
-priv fn submitted_fields(components: Vec<SubmittedComponent>) -> Vec<SubmittedField> {
+priv fn submitted_fields(move rows: Vec<SubmittedComponent>) -> Vec<SubmittedField> {
     let fields: Vec<SubmittedField> = []
-    for row in components {
-        if row.component is .Some(field) { fields.push(field.clone()) }
-        for field in row.components { fields.push(field.clone()) }
+    for row in move rows {
+        let SubmittedComponent { component, components, .. } = move row
+        match move component { .Some(field) => fields.push(field), .None => () }
+        fields.append_move(components)
     }
     fields
 }

@@ -61,10 +61,9 @@ priv fn between(text: str, start: str, end: str) -> Vec<str> {
     found
 }
 
-priv fn sorted(names: Vec<str>) -> Vec<str> {
-    let ordered = names.clone()
-    ordered.sort()
-    ordered
+priv fn sorted(move names: Vec<str>) -> Vec<str> {
+    names.sort()
+    names
 }
 
 priv fn listed(names: Vec<str>) -> str { std.text.join(names, ", ") }

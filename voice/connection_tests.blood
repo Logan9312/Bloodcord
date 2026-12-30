@@ -468,7 +468,7 @@ test "a stopped sender leaves later audio for the next voice server" {
         defer drop_line(move line)
         let talking = dave(TEST_BOT, TEST_ROOM)?
         talking.sending = .Plain
-        let session = new_session(talking)
+        let session = new_session(move talking)
         defer drop_session(move session)
         let packet = std.bytes.Bytes.new()
         std.sync.Shared.with(line) { on =>
@@ -614,7 +614,7 @@ test "a call whose audio can't be sent joins again" {
         defer drop_line(move line)
         let talking = dave(TEST_BOT, TEST_ROOM)?
         talking.sending = .Plain
-        let session = new_session(talking)
+        let session = new_session(move talking)
         defer drop_session(move session)
         std.sync.Shared.with(line) { on =>
             scope {
@@ -719,7 +719,7 @@ test "audio waits until the people in the call can hear it" {
         defer drop_line(move line)
         let waiting = dave(TEST_BOT, TEST_ROOM)?
         waiting.users.insert(TEST_SPEAKER)
-        let session = new_session(waiting)
+        let session = new_session(move waiting)
         defer drop_session(move session)
         let poller = watch_socket(listener)?
         defer { let _ = try std.sys.Poll.close(mut poller) }

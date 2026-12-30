@@ -92,7 +92,7 @@ pub fn Generator.enum_names(mut g: Generator) -> Set<str> {
 }
 
 pub fn Generator.add_struct(mut g: Generator, name: str, schema: Node) fails { Unhandled } {
-    let at = g.structs.ensure(name.clone(), Struct {})
+    let at = g.structs.ensure_str(name, Struct {})
     if g.structs.values_view()[at].schemas.contains(schema) { return }
     g.add_missing_fields(name, schema)?
     g.structs.with_value_mut(at) { mut known => known.schemas.push(schema) }
@@ -234,7 +234,7 @@ pub fn Generator.type_of_choices(mut g: Generator, choices: Vec<Node>, owner: st
 
 pub fn Generator.component_union(mut g: Generator, targets: Vec<str>, owner: str, field: str) -> str fails { Unhandled } {
     let name = g.rules.find(.SingleComponentField, "$owner.$field") ?? "Component"
-    let at = g.unions.ensure(name.clone(), Map.new<str, i64>())
+    let at = g.unions.ensure_str(name, Map.new<str, i64>())
     for target in targets {
         if g.rules.has(.SchemaWithoutContent, target) { continue }
         let member = g.struct_name(target)

@@ -54,7 +54,7 @@ pub fn Generator.check_documented_calls(mut g: Generator, pages: Map<str, str>) 
     }
     if documented.len() < 200 { fail Unhandled { problem: "the docs no longer list their calls the way this generator reads them" } }
     let missing: Vec<str> = []
-    for call in documented.items() { if !known.contains(call) && !g.rules.has(.RetiredCall, call) { missing.push(call.clone()) } }
+    for call in documented.items_view() { if !known.contains(call) && !g.rules.has(.RetiredCall, call) { missing.push(call.clone()) } }
     if !missing.is_empty() { fail Unhandled { problem: "the docs have calls that the OpenAPI file lacks; add them to missing_calls.json: ${listed(sorted(missing))}" } }
 }
 
@@ -72,10 +72,10 @@ pub fn Generator.read_types_used_by_hand(mut g: Generator) fails { Unhandled } {
 pub fn Generator.check_names_are_unique(mut g: Generator) fails { Unhandled } {
     let taken: Set<str> = Set.new()
     let names = g.structs.keys()
-    for schema in g.used_enums.items() { names.push(g.enum_name(schema)) }
-    names.append_cloned(g.used_ids.items())
-    names.append_cloned(g.used_flags.items())
-    names.append_cloned(g.unions.keys())
+    for schema in g.used_enums.items_view() { names.push(g.enum_name(schema)) }
+    names.append_move(g.used_ids.items())
+    names.append_move(g.used_flags.items())
+    names.append_move(g.unions.keys())
     for name in names { if !taken.insert(name.clone()) { fail Unhandled { problem: "two types share the name $name" } } }
 }
 

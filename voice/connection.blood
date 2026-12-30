@@ -26,9 +26,9 @@ priv struct Opened { socket: std.os.Fd, transport: TransportKey, ssrc: u32 }
 
 priv struct Session { media: std.sync.Shared<std.sync.Mutex<Media>>, ended: std.sync.Channel<SessionEnd>, is_over: std.sync.Atomic<bool> }
 
-priv fn new_session(dave: Dave) -> Session {
+priv fn new_session(move dave: Dave) -> Session {
     Session {
-        media: std.sync.Shared.new_mutex<Media>(Media { dave: dave.clone(), speakers: Map.new<u32, u64>() }),
+        media: std.sync.Shared.new_mutex<Media>(Media { dave, speakers: Map.new<u32, u64>() }),
         ended: std.sync.Channel.new<SessionEnd>(1),
         is_over: std.sync.Atomic.new(false),
     }
@@ -324,7 +324,7 @@ priv fn keep_session(
 priv fn voice_session(line: Line, me: bloodcord.UserId, mut trip: Trip) -> SessionEnd needs { CallNeeds } {
     let .Some(server) = trip.route.server.clone() else { return .Broken { why: "there is no voice server" } }
     let fresh = try { dave(me.value, trip.route.channel)? } catch { MlsError { why } => return .Broken { why } }
-    let session = new_session(fresh)
+    let session = new_session(move fresh)
     let talk = Talk { server, session: trip.route.session.clone() ?? "", guild: "${line.guild_id}", me }
     let end = connect_and_talk(line, session, mut trip, mut talk)
     drop_session(move session)

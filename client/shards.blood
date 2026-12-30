@@ -44,8 +44,8 @@ priv enum LoginSlot { Free, UsedBy { shard: u64 }, UsedAt { ms: u64 } }
 
 priv struct LoginSlots { slots: Vec<LoginSlot>, starting: Vec<u64>, sent: u64 = 0 }
 
-priv fn login_slots(max_concurrency: i64, starting: Vec<u64>) -> LoginSlots {
-    LoginSlots { slots: [LoginSlot.Free for _ in 0..std.num.max(max_concurrency, 1).to_u64()], starting: starting.clone() }
+priv fn login_slots(max_concurrency: i64, move starting: Vec<u64>) -> LoginSlots {
+    LoginSlots { slots: [LoginSlot.Free for _ in 0..std.num.max(max_concurrency, 1).to_u64()], starting }
 }
 
 priv fn take_login_slot(mut logins: LoginSlots, shard: Shard, now_ms: u64) -> Option<u64> {
@@ -72,6 +72,9 @@ priv fn login_unused(mut logins: LoginSlots, shard: Shard) {
 }
 
 priv fn logins_promised(logins: LoginSlots) -> u64 {
-    let again = logins.slots.filter { slot => slot is .UsedBy { shard } && !logins.starting.contains(shard) }
-    logins.starting.len() + again.len()
+    let promised = logins.starting.len()
+    for slot in logins.slots {
+        if slot is .UsedBy { shard } && !logins.starting.contains(shard) { promised += 1 }
+    }
+    promised
 }

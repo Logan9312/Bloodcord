@@ -39,7 +39,17 @@ priv fn starting_link(bot: Bot, resume: Vec<GatewaySession>, shard: Shard) -> Li
 }
 
 priv fn shards_to_login(bot: Bot, resume: Vec<GatewaySession>, range: ShardRange) -> Vec<u64> {
-    [index for index in range.first..range.first + range.count if next_opening(starting_link(bot, resume, Shard { index, count: range.total })) is .Identify]
+    let saved = Set.new<u64>()
+    for session in resume { if session.total == range.total { let _ = saved.insert(session.shard) } }
+    std.sync.Shared.with_mutex(bot.sessions) { mut open =>
+        let needed: Vec<u64> = []
+        for index in range.first..range.first + range.count {
+            if saved.contains(index) { continue }
+            if open.get_view(index) is .Some(session) && session.total == range.total { continue }
+            needed.push(index)
+        }
+        needed
+    }
 }
 
 priv fn link_from(session: GatewaySession) -> Link {
