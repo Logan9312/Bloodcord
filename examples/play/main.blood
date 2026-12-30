@@ -10,7 +10,7 @@ pub const PLAY: bloodcord.Command<Play> = bloodcord.Command {
 }
 
 pub fn play_song(frames: Vec<Vec<u8>>, guild_id: bloodcord.GuildId, channel_id: bloodcord.ChannelId) needs { bloodcord.voice.Voice } fails { bloodcord.voice.VoiceError } {
-    let call = bloodcord.voice.join(guild_id, channel_id)?
+    let call = bloodcord.voice.Voice.join(guild_id, channel_id)?
     defer call.leave()
     for frame in frames { call.send(frame)? }
 }
