@@ -4,11 +4,9 @@ priv const OUTPUT: str = "../api/generated"
 
 priv const EXTRA_ENUMS: [str; 4] = ["AvailableLocalesEnum", "InteractionTypes", "InteractionContextType", "InteractionCallbackTypes"]
 
-priv fn page(pages: Map<str, str>, name: str) -> str fails { Unhandled } {
-    match pages.get_cloned(name) {
-        .Some(found) => found,
-        .None => fail Unhandled { problem: "the docs have no page $name" },
-    }
+priv fn read_page<T>(pages: Map<str, str>, name: str, read: |str| -> T fails E) -> T fails { Unhandled, E } {
+    let at = pages.index_of_opt(name) ?? fail Unhandled { problem: "the docs have no page $name" }
+    read(pages.values_view()[at])?
 }
 
 pub fn Document.add_missing_calls(mut document: Document, paths: Node, schemas: Node, missing: Node) fails { Unhandled } {
@@ -48,7 +46,7 @@ pub fn Generator.check_documented_calls(mut g: Generator, pages: Map<str, str>) 
         for item in g.document.fields(path.1) { let _ = known.insert("${std.text.ascii_upper_str(item.0)} ${without_names(path.0)}") }
     }
     let documented: Set<str> = Set.new()
-    for text in pages.values() {
+    for text in pages.values_view() {
         for route in between(text, "<Route method=\"", "</Route>") {
             let parts = route.split("\">")
             if parts.len() == 2 { let _ = documented.insert("${parts[0]} ${without_names(without_links(parts[1]))}") }
@@ -111,7 +109,7 @@ priv fn generate_files(move g: Generator, pages: Map<str, str>) -> Vec<File> nee
     g.check_rules_are_needed()?
     std.sys.Stdio.eprintln("${calls.len()} calls, ${structs.len()} structs, ${enums.len()} enums")
     let skipped = g.rules.names(.SkippedCall)
-    skipped.append_cloned(g.rules.names(.SkippedEvent))
+    skipped.append_move(g.rules.names(.SkippedEvent))
     std.sys.Stdio.eprintln("skipped: ${listed(skipped)}")
     [
         file("enums.blood", enums), file("types.blood", structs), file("components.blood", unions), file("calls.blood", rendered_calls),

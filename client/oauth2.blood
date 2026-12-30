@@ -46,7 +46,7 @@ priv fn OAuth2Client.request_token(client: OAuth2Client, fields: Vec<(str, str)>
 priv fn OAuth2Client.post_form(client: OAuth2Client, path: str, fields: Vec<(str, str)>) -> str needs { CallsDiscord } fails { ApiError } {
     loop {
         let answer = client.send_form(path, fields)?
-        if answer.status >= 200 && answer.status <= 299 { return answer.body.clone() }
+        if answer.status >= 200 && answer.status <= 299 { return answer.body }
         if answer.status != 429 { fail oauth2_error_from(answer) }
         wait_until(now_ms() + block_ms(block_from(answer)), "POST $path")?
     }

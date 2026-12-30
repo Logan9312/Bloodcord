@@ -34,9 +34,9 @@ pub fn Document.page_names(document: Document, node: Node) -> Vec<str> {
     let names: Vec<str> = []
     for item in document.items(node) {
         let name = document.text(item)
-        if name.starts_with("developers/") { names.push(name) } else { names.append_cloned(document.page_names(item)) }
+        if name.starts_with("developers/") { names.push(name) } else { names.append_move(document.page_names(item)) }
     }
-    for field in document.fields(node) { names.append_cloned(document.page_names(field.1)) }
+    for field in document.fields(node) { names.append_move(document.page_names(field.1)) }
     names
 }
 
@@ -44,6 +44,6 @@ priv fn fetch_pages(source: Source, names: Vec<str>) -> Map<str, str>
     needs { std.sys.Fs, http.Client, std.sys.Clock, std.tasks.Tasks } fails { Unhandled } {
     let texts = std.tasks.all_n(names.len(), DOWNLOADS_AT_ONCE) { at => try fetch(source, "${names[at]}.mdx") }?
     let pages: Map<str, str> = Map.new()
-    for at in 0..names.len() { pages.insert(names[at].clone(), texts[at].clone()) }
+    for at in 0..names.len() { pages.insert(names[at].clone(), std.mem.take(mut texts[at])) }
     pages
 }

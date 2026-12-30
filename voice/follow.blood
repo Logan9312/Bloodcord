@@ -61,24 +61,25 @@ priv fn enter_guild(mut desk: Desk, line: Line) -> Entry {
 }
 
 priv fn take_guild(mut desk: Desk, line: Line) -> Option<u64> {
-    let guild = desk.guilds.lookup(line.guild_id) ?? GuildVoice {}
-    guild.line = .Some(line.id)
-    guild.news = []
-    let channel = guild.channel
-    let _ = desk.guilds.put(line.guild_id, guild)
+    let channel: Option<u64> = .None
+    desk_guild(mut desk, line.guild_id) { mut guild =>
+        guild.line = .Some(line.id)
+        guild.news = []
+        channel = guild.channel
+    }
     channel
 }
 
 priv fn current_channel(line: Line) -> Option<u64> {
-    std.sync.Shared.with_mutex(line.desk) { mut desk => if desk.guilds.lookup(line.guild_id) is .Some(guild) { guild.channel } else { .None } }
+    std.sync.Shared.with_mutex(line.desk) { mut desk => if desk.guilds.get_view(line.guild_id) is .Some(guild) { guild.channel } else { .None } }
 }
 
 priv fn unanswered_join(line: Line) -> Option<u64> {
-    std.sync.Shared.with_mutex(line.desk) { mut desk => if desk.guilds.lookup(line.guild_id) is .Some(guild) { guild.unanswered_join } else { .None } }
+    std.sync.Shared.with_mutex(line.desk) { mut desk => if desk.guilds.get_view(line.guild_id) is .Some(guild) { guild.unanswered_join } else { .None } }
 }
 
 priv fn holds_guild(desk: Desk, line: Line) -> bool {
-    desk.guilds.lookup(line.guild_id) is .Some(guild) && guild.line == .Some(line.id)
+    desk.guilds.get_view(line.guild_id) is .Some(guild) && guild.line == .Some(line.id)
 }
 
 priv fn give_up_guild(mut desk: Desk, line: Line) {

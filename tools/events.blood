@@ -251,8 +251,8 @@ priv fn wanted_intents(event: str, intents: Vec<Intent>) -> str {
 }
 
 pub fn Generator.render_events(mut g: Generator, pages: Map<str, str>) -> str fails { Unhandled } {
-    let events = Events.read(page(pages, "developers/events/gateway-events")?)?
-    let intents = read_intents(page(pages, "developers/events/gateway")?)?
+    let events = read_page(pages, "developers/events/gateway-events", Events.read)?
+    let intents = read_page(pages, "developers/events/gateway", read_intents)?
     let payloads: Vec<Payload> = []
     for event in events.names.clone() {
         if g.rules.has(.SkippedEvent, event) { continue }

@@ -312,3 +312,18 @@ priv layer LoginsLeft(left: std.sync.Channel<u64>): Exchange {
 priv fn logins_left_answer(remaining: u64) -> Answer {
     Answer { status: 200, body: "{\"url\":\"\",\"shards\":3,\"session_start_limit\":{\"total\":1000,\"remaining\":$remaining,\"reset_after\":1000,\"max_concurrency\":1}}" }
 }
+
+test "a live shard wins only when the total matches" {
+    let bot = bot("test-token")
+    defer bot.close()
+    let shard = Shard { index: 1, count: 2 }
+    let saved = GatewaySession { shard: 1, total: 2, id: "saved", sequence: 4 }
+    let live = GatewaySession { shard: 1, total: 2, id: "live", sequence: 7, resume_url: .Some("wss://example.com") }
+    note_session(bot, shard, link_from(live))
+    assert starting_link(bot, [saved.clone()], shard) == link_from(live)
+    let other = Shard { index: 1, count: 5 }
+    assert starting_link(bot, [saved.clone()], other) == Link {}
+    let fallback = GatewaySession { total: 5, ..saved }
+    assert starting_link(bot, [fallback.clone()], other) == link_from(fallback)
+    assert bot.sessions() == [live]
+}

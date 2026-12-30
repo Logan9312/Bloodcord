@@ -17,7 +17,7 @@ priv fn is_flag_name(cell: str) -> bool {
 
 priv fn flag_table(pages: Map<str, str>, title: str) -> Vec<Flag> {
     let found: Vec<Flag> = []
-    for page in pages.values() {
+    for page in pages.values_view() {
         let sections = page.split("###### $title\n")
         for i in 1..sections.len() {
             for line in sections[i].lines() {
@@ -78,7 +78,7 @@ priv fn is_locale_code(text: str) -> bool {
 
 pub fn Generator.name_locales(mut g: Generator, pages: Map<str, str>) fails { Unhandled } {
     let found = [(locale.0.clone(), locale.1.clone()) for locale in UNDOCUMENTED_LOCALES]
-    let sections = page(pages, "developers/reference")?.split("## Locales")
+    let sections = read_page(pages, "developers/reference") { page => page.split("## Locales") }?
     if sections.len() < 2 { fail Unhandled { problem: "the docs no longer list locales" } }
     for line in sections[1].lines() {
         let cells = line.split("|")

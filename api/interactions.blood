@@ -124,7 +124,7 @@ pub struct Interaction {
 
 pub fn Interaction.from_json_str(json: str) -> Interaction fails { std.json.Bad } {
     let interaction = std.json.decode<Interaction>(json)?
-    let .Unknown(data) = interaction.data.clone() else {
+    let .Unknown(data) = std.mem.replace(mut interaction.data, InteractionData.None) else {
         if interaction.type is .ApplicationCommand | .ApplicationCommandAutocomplete | .MessageComponent | .ModalSubmit {
             fail std.json.Bad { at: 0, field: .Some("data"), expected: "the interaction's data", found: .Missing }
         }

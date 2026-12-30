@@ -184,7 +184,7 @@ priv fn KnownGuild.find_channel(known: KnownGuild, id: ChannelId) -> Option<Chan
 }
 
 priv fn update_cache(mut cache: Known, event: Event, options: CacheOptions) {
-    let me = cache.me.clone().map { move user => user.id }
+    let me: Option<UserId> = if cache.me is .Some(user) { .Some(user.id) } else { .None }
     match event {
         .Ready(ready) => {
             let shard = shard_of(ready)
@@ -389,7 +389,7 @@ priv fn note_new_post(mut cache: Known, post: Channel) {
 }
 
 priv fn set_membership(mut threads: Vec<Channel>, thread_id: ChannelId, member: Option<ThreadMember>) {
-    for at in 0..threads.len() { if threads[at].id == thread_id { threads[at] = Channel { member: member.clone(), ..threads[at].clone() } } }
+    for at in 0..threads.len() { if threads[at].id == thread_id { threads[at].member = member.clone() } }
 }
 
 priv fn in_guild(channels: Vec<Channel>, guild_id: GuildId) -> Vec<Channel> {
@@ -402,7 +402,7 @@ priv fn replace_threads(mut threads: Vec<Channel>, sync: ThreadListSyncEvent) {
     } else {
         threads.clear()
     }
-    threads.append_cloned(in_guild(sync.threads, sync.guild_id))
+    threads.append_move(in_guild(sync.threads, sync.guild_id))
     for membership in sync.members { if membership.id is .Some(id) { set_membership(mut threads, id, .Some(membership.clone())) } }
 }
 
@@ -438,12 +438,7 @@ priv fn report_gap(mut cache: Known) -> bool {
 priv fn forget_role(mut roles: Vec<Role>, id: RoleId) { roles.retain { role => role.id != id } }
 
 priv fn take_role_from_members(mut members: Map<UserId, GuildMember>, id: RoleId) {
-    for user_id in members.keys() {
-        let .Some(member) = members.get_cloned(user_id) else { continue }
-        if !member.roles.contains(id) { continue }
-        member.roles.retain { role => role != id }
-        let _ = members.put(user_id, member)
-    }
+    members.for_each_mut { _, mut member => member.roles.retain { role => role != id } }
 }
 
 priv fn forget_channel(mut channels: Vec<Channel>, id: ChannelId) { channels.retain { channel => channel.id != id } }

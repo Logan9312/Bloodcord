@@ -64,8 +64,8 @@ priv fn hear_packet(mut media: Media, transport: TransportKey, packet: [u8], now
     let .Some(received) = open_packet(transport, packet) else { return .Undecryptable }
     let .Some(user) = media.speakers.lookup(received.ssrc) else { return .Nothing }
     let opus = try { dave_decrypt(mut media.dave, user, received.payload, now)? } catch { MlsError { .. } => .None }
-    if opus is .Some(heard) { return .Voice(VoicePacket { user_id: bloodcord.UserId { value: user }, opus: heard.clone() }) }
-    if dave_is_getting_ready(media.dave) { .Nothing } else { .Undecryptable }
+    let .Some(heard) = opus else { return if dave_is_getting_ready(media.dave) { .Nothing } else { .Undecryptable } }
+    .Voice(VoicePacket { user_id: bloodcord.UserId { value: user }, opus: heard })
 }
 
 priv fn keep_packet(incoming: std.sync.Channel<VoicePacket>, move packet: VoicePacket) -> bool {
@@ -94,13 +94,13 @@ priv fn hear(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket: 
             let now = now_ms()
             let heard = std.sync.Shared.with_mutex(media) { mut media => hear_packet(mut media, transport, packet, now) }
             let is_listening = line.is_listening.load(.Acquire)
-            match heard {
+            match move heard {
                 .Nothing => (),
                 .Undecryptable => if is_listening && !warned_undecryptable {
                     std.Log.warn("dropping voice packets that can't be decrypted")
                     warned_undecryptable = true
                 },
-                .Voice(voice) => if !keep_packet(line.incoming, voice.clone()) && is_listening && !warned_behind {
+                .Voice(voice) => if !keep_packet(line.incoming, move voice) && is_listening && !warned_behind {
                     std.Log.warn("the bot is $PACKETS_KEPT voice packets behind, dropping the oldest")
                     warned_behind = true
                 },
@@ -147,10 +147,11 @@ priv fn speak(line: Line, session: Session, socket: std.os.Fd, move sender: Pack
     let failed_sends: u64 = 0
     loop {
         let was_silent = silent_frames_left == 0
-        let Frame { opus, samples } = match next_frame(line, session, silent_frames_left) {
+        let next = next_frame(line, session, silent_frames_left)
+        let Frame { opus, samples } = match move next {
             .Ok(frame) => {
                 silent_frames_left = SILENT_FRAMES
-                frame.clone()
+                frame
             },
             .Err(why) => {
                 if session.is_over.load(.Acquire) || std.tasks.scope_cancelled() { return }
