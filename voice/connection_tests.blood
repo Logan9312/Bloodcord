@@ -818,3 +818,44 @@ test "a new session on one shard keeps the channels of servers on others" {
     let channels: Vec<Option<u64>> = [(desk.guilds.lookup(.{ value: id << 22 }) ?? GuildVoice {}).channel for id in [0u64, 1]]
     assert channels == [.Some(TEST_ROOM), .None]
 }
+
+test "a voice worker finishes after one call while more calls are waiting" {
+    provide { std.sys.Host, std.tasks.PoolTasks } { provide { LocalNames, tls.Disabled } {
+        let fake = silent_fake()
+        defer { let _ = drop_fake(move fake) }
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
+        defer std.sync.Shared.release_mutex(move desk)
+        let waiting = std.sync.Channel.new<std.sync.Shared<Line>>(0)
+        defer close_opened(move waiting)
+        let first = new_line(desk, .{ value: ELSEWHERE_GUILD }, .{ value: TEST_ROOM }, .{})
+        defer drop_line(move first)
+        let second = new_line(desk, .{ value: ELSEWHERE_GUILD }, .{ value: OTHER_ROOM }, .{})
+        defer drop_line(move second)
+        assert open_line(waiting, first) && open_line(waiting, second)
+        provide { FakeGateway(fake), FakeLog(fake) } {
+            with_timeout(std.time.millis(5_000)) {
+                run_next_call(waiting)
+                assert std.sync.Shared.with(first) { on => on.joined.try_recv() is .Err(.Closed) }
+                assert std.sync.Shared.with(second) { on => on.joined.try_recv() is .Err(.Empty) }
+                run_next_call(waiting)
+                assert std.sync.Shared.with(second) { on => on.joined.try_recv() is .Err(.Closed) }
+            }
+        }
+    } }
+}
+
+test "finished voice tasks are reclaimed without waiting on active calls" {
+    provide { std.tasks.Tasks.Deterministic } {
+        scope {
+            let workers = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+            workers.push_linear(fork { let _ = try std.tasks.sleep(std.time.millis(100)) })
+            for _ in 0..8 {
+                workers.push_linear(fork { () })
+                let _ = try std.tasks.sleep(std.time.millis(1))
+                join_finished_calls(mut workers)
+                assert workers.len() == 1 && !workers[0].is_finished()
+            }
+            for worker in move workers { std.tasks.Task.join_ok(move worker) }
+        }
+    }
+}

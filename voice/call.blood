@@ -251,25 +251,33 @@ priv bundle CallNeeds = {
 priv fn run_calls(opened: std.sync.Channel<std.sync.Shared<Line>>) needs { CallNeeds } {
     let waiting = std.sync.Channel.new<std.sync.Shared<Line>>(0)
     defer close_opened(move waiting)
-    let unfinished = std.sync.Atomic.new(0u64)
     scope {
         let workers = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
         loop {
             let line = try { opened.recv()? } catch { std.sync.ChannelClosed { .. } => break }
-            let every_worker_is_busy = unfinished.fetch_add(1, .AcqRel) >= workers.len()
-            if waiting.try_send(move line) is .Err(refused) { match move refused { .Full { item } | .Closed { item } => end_opened(move item) } }
-            if every_worker_is_busy {
-                workers.push_linear(fork {
-                    loop {
-                        let next = try { waiting.recv()? } catch { std.sync.ChannelClosed { .. } => break }
-                        std.sync.Shared.with(next) { on => run_call(on) }
-                        drop_line(move next)
-                        let _ = unfinished.fetch_sub(1, .AcqRel)
-                    }
-                })
+            if waiting.try_send(move line) is .Err(refused) {
+                match move refused { .Full { item } | .Closed { item } => end_opened(move item) }
+                continue
             }
+            if workers.len() == workers.cap() { join_finished_calls(mut workers) }
+            workers.push_linear(fork { run_next_call(waiting) })
         }
         std.sync.Channel.close(waiting)
         for worker in move workers { std.tasks.Task.cancel(move worker) }
+    }
+}
+
+priv fn run_next_call(waiting: std.sync.Channel<std.sync.Shared<Line>>) needs { CallNeeds } {
+    let .Ok(line) = try waiting.recv() else { return }
+    std.sync.Shared.with(line) { on => run_call(on) }
+    drop_line(move line)
+}
+
+priv fn join_finished_calls(mut workers: Vec<std.tasks.Task<(), std.tasks.NoError>>) needs { std.tasks.Tasks } {
+    let i: u64 = 0
+    while i < workers.len() {
+        if !workers[i].is_finished() { i += 1; continue }
+        let .Ok(worker) = try workers.swap_remove(i) else { assert false; return }
+        std.tasks.Task.join_ok(move worker)
     }
 }
