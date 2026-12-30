@@ -10,16 +10,19 @@ priv const SAMPLES_PER_MS: u64 = 48
 
 priv struct Media { dave: Dave, speakers: Map<u32, u64> }
 
-priv fn wait_for_packets(socket: std.os.Fd, mut poller: std.sys.Poller, ms: u64) -> Vec<Vec<u8>> needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
-    let ready: Vec<std.sys.PollEvent> = []
-    let packets: Vec<Vec<u8>> = []
-    if std.sys.Poll.wait(mut poller, mut ready, .Some(ms * 1_000_000))? == 0 { return packets }
-    let packet = std.bytes.Bytes.new()
-    loop {
-        packet.clear()
-        if (try std.sys.Net.recv_upto(socket, mut packet, LARGEST_PACKET)).is_err() { return packets }
-        packets.push(packet.view_of().to_vec())
-        if packets.len() == 64 { return packets }
+priv struct PacketReader {
+    ready: Vec<std.sys.PollEvent> = [],
+    packet: std.bytes.Bytes = std.bytes.Bytes.new(),
+}
+
+priv fn read_packets(mut reader: PacketReader, socket: std.os.Fd, mut poller: std.sys.Poller, ms: u64, receive: |[u8]| -> () from { receive })
+    needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    reader.ready.clear()
+    if std.sys.Poll.wait(mut poller, mut reader.ready, .Some(ms * 1_000_000))? == 0 { return }
+    for _ in 0..64 {
+        reader.packet.clear()
+        if (try std.sys.Net.recv_upto(socket, mut reader.packet, LARGEST_PACKET)).is_err() { return }
+        receive(reader.packet.view_of())
     }
 }
 
@@ -43,14 +46,20 @@ priv fn open_udp(ip: str, port: u16) -> std.os.Fd needs { std.sys.Net } fails { 
 priv fn discover(socket: std.os.Fd, ssrc: u32) -> PublicAddress needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } fails { SocketEnd } {
     let poller = try { watch_socket(socket)? } catch { err => fail .Dropped { why: "couldn't watch the UDP socket: $err" } }
     defer { let _ = try std.sys.Poll.close(mut poller) }
+    let reader = PacketReader {}
     for _ in 0..DISCOVERY_TRIES {
         if (try std.sys.Net.send(socket, discovery_request(ssrc))) is .Err(err) {
             std.Log.warn("couldn't send the voice IP discovery request: $err")
         }
         let until = now_ms() + DISCOVERY_WAIT_MS
         while now_ms() < until {
-            let packets = try { wait_for_packets(socket, mut poller, until - std.num.min(now_ms(), until))? } catch { std.sys.IoError { .. } => break }
-            for packet in packets { if discovery_answer(packet, ssrc) is .Some(found) { return found.clone() } }
+            let answer: Option<PublicAddress> = .None
+            try {
+                read_packets(mut reader, socket, mut poller, until - std.num.min(now_ms(), until)) { packet =>
+                    if answer is .None { answer = discovery_answer(packet, ssrc) }
+                }?
+            } catch { std.sys.IoError { .. } => break }
+            if answer is .Some(found) { return found.clone() }
         }
         if std.tasks.scope_cancelled() { break }
     }
@@ -86,11 +95,11 @@ priv fn hear(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket: 
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.Log } fails { std.sys.IoError } {
     let poller = watch_socket(socket)?
     defer { let _ = try std.sys.Poll.close(mut poller) }
+    let reader = PacketReader {}
     let warned_behind = false
     let warned_undecryptable = false
     while !std.tasks.scope_cancelled() {
-        let packets = wait_for_packets(socket, mut poller, CANCEL_CHECK_MS)?
-        for packet in packets {
+        read_packets(mut reader, socket, mut poller, CANCEL_CHECK_MS) { packet =>
             let now = now_ms()
             let heard = std.sync.Shared.with_mutex(media) { mut media => hear_packet(mut media, transport, packet, now) }
             let is_listening = line.is_listening.load(.Acquire)
@@ -105,7 +114,7 @@ priv fn hear(line: Line, media: std.sync.Shared<std.sync.Mutex<Media>>, socket: 
                     warned_behind = true
                 },
             }
-        }
+        }?
     }
 }
 
