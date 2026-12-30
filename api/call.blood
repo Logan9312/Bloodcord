@@ -74,9 +74,9 @@ priv fn form_parts(json: str) -> Vec<Part> {
     [Part { name: name.clone(), data: std.bytes.of_str(value) } for (name, value) in fields.entries()]
 }
 
-priv fn joined_parts(groups: Vec<Vec<Part>>) -> Vec<Part> {
+priv fn joined_parts(move groups: Vec<Vec<Part>>) -> Vec<Part> {
     let parts: Vec<Part> = []
-    for group in groups { for part in group { parts.push(part.clone()) } }
+    for group in move groups { parts.append_move(move group) }
     parts
 }
 

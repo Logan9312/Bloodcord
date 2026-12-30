@@ -121,7 +121,8 @@ priv fn open_packet(transport: TransportKey, packet: [u8]) -> Option<ReceivedPac
     let start = if has_extension { 4 * ((packet[extension_at + 2].to_u64() << 8) | packet[extension_at + 3].to_u64()) } else { 0 }
     let padding: u64 = if has_padding && !plain.is_empty() { plain[plain.len() - 1].to_u64() } else { 0 }
     if start + padding > plain.len() { return .None }
-    .Some(ReceivedPacket { ssrc: std.bytes.load_u32_be(packet, 8), payload: plain.view_of()[start..plain.len() - padding].to_vec() })
+    let payload = if start == 0 && padding == 0 { plain } else { plain.view_of()[start..plain.len() - padding].to_vec() }
+    .Some(ReceivedPacket { ssrc: std.bytes.load_u32_be(packet, 8), payload })
 }
 
 priv fn opus_samples(frame: [u8]) -> Option<u32> {

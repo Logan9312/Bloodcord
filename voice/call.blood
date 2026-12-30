@@ -150,8 +150,8 @@ priv fn desk_event(mut desk: Desk, event: bloodcord.Event) {
     match event {
         .Ready(ready) => {
             desk.me = .Some(ready.user.id)
-            for guild_id in desk.guilds.keys() {
-                if is_on_shard(guild_id, ready.shard) { desk_guild(mut desk, guild_id) { mut guild => guild.channel = .None; guild.unanswered_join = .None } }
+            desk.guilds.for_each_mut { guild_id, mut guild =>
+                if is_on_shard(guild_id, ready.shard) { guild.channel = .None; guild.unanswered_join = .None }
             }
         },
         .VoiceStateUpdate(state) => {

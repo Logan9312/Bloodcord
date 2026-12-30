@@ -630,6 +630,18 @@ test "a call whose audio can't be sent joins again" {
     }
 }
 
+test "a disconnect removes only the departing speaker's streams" {
+    provide { std.sys.Host, std.Log.Null } {
+        let media = Media { dave: dave(TEST_BOT, TEST_ROOM)?, speakers: Map.new<u32, u64>() }
+        media.speakers.insert(1, TEST_SPEAKER)
+        media.speakers.insert(2, TEST_BOT)
+        media.speakers.insert(3, TEST_SPEAKER)
+        let gone = VoiceMessage { op: OP_CLIENT_DISCONNECT, seq: .None, json: "{\"user_id\":\"$TEST_SPEAKER\"}" }
+        let _ = update_media(mut media, gone, 0)?
+        assert media.speakers.len() == 1 && media.speakers.lookup(2) == .Some(TEST_BOT)
+    }
+}
+
 test "voice that can't be decrypted is told apart from what isn't voice" {
     provide { std.sys.Host } {
         let media = Media { dave: dave(TEST_BOT, TEST_ROOM)?, speakers: Map.new<u32, u64>() }

@@ -378,3 +378,10 @@ test "an integration's app is read without flags" {
     let app = std.json.decode<IntegrationApplication>(r#"{"id":"5","name":"Bot","icon":null,"description":""}"#)?
     assert app.flags.bits == 0 && app.flags_new is .None
 }
+
+test "mixed multipart fields and files keep their order and bytes" {
+    let upload = Upload { filename: "a.bin", data: [0, 255, 1, 40] }
+    let parts = joined_parts([form_parts(r#"{"name":"sticker"}"#), [], [file_part("file", upload)], [file_part("more", upload)]])
+    assert parts == [Part { name: "name", data: std.bytes.of_str("sticker") }, file_part("file", upload), file_part("more", upload)]
+    assert joined_parts([]).is_empty()
+}

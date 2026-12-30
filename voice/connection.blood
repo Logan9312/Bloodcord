@@ -124,7 +124,7 @@ priv fn update_media(mut media: Media, message: VoiceMessage, now: u64) -> Vec<D
         OP_CLIENT_DISCONNECT => {
             let gone = body<ClientDisconnectBody>(message)?.user_id.value
             let _ = media.dave.users.remove(gone)
-            for ssrc in media.speakers.keys() { if media.speakers.lookup(ssrc) == .Some(gone) { let _ = media.speakers.remove(ssrc) } }
+            media.speakers.retain { _, user => user != gone }
             []
         },
         OP_PREPARE_TRANSITION => {
