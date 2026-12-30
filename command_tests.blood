@@ -137,7 +137,7 @@ priv fn received(type: u32, data: str) -> Event {
 priv fn reply_to(event: Event) -> str fails { HandleError } {
     let sent = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move sent)
-    provide { Recorded(sent) } { provide { TestBot } { handle(event)? } }
+    provide { Recorded(sent) } { provide { TestBot } { handle(event.clone())? } }
     sent.try_recv().ok() ?? "no reply"
 }
 

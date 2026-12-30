@@ -86,7 +86,7 @@ priv fn run_against(listener: std.os.Fd, bot: Bot, gateway: GatewayConfig, shard
             let servers = Vec.new_linear<std.tasks.Task<FakeDiscordLog, std.tasks.NoError>>()
             for _ in 0..shards { servers.push_linear(fork { serve_shard(listener, shards, all_ready, last_code) }) }
             let ended: Option<GatewayError> = try {
-                run_with([]) { event =>
+                run_with([]) { move event =>
                     if event is .Ready(_) { let _ = readies.fetch_add(1, .SeqCst) }
                     Result<(), ApiError>.Ok(())
                 }?
@@ -145,7 +145,7 @@ test "a bot that outgrows its shards starts again with more, unless you chose th
                 scope {
                     let discord = fork { serve_twice(listener, chosen is .Recommended, first, second) }
                     let started = now_ms()
-                    let ended: Option<GatewayError> = try { run_with([]) { _ => Result<(), ApiError>.Ok(()) }?; .None } catch { err => .Some(err) }
+                    let ended: Option<GatewayError> = try { run_with([]) { move _event => Result<(), ApiError>.Ok(()) }?; .None } catch { err => .Some(err) }
                     assert std.tasks.Task.join_ok(move discord) == ""
                     if chosen is .Recommended { assert ended == .Some(.DisallowedIntents) && now_ms() - started >= LOGIN_GAP_MS } else { assert ended is .Some(.Refused { code: 4011, .. }) }
                 }
@@ -166,7 +166,7 @@ test "a range runs only its own shards, numbered out of the total" {
             scope {
                 let one = fork { serve_shard(listener, 2, ready, 4014) }
                 let other = fork { serve_shard(listener, 2, ready, 4014) }
-                let running = fork { let _ = try run_with([]) { _ => Result<(), ApiError>.Ok(()) } }
+                let running = fork { let _ = try run_with([]) { move _event => Result<(), ApiError>.Ok(()) } }
                 assert wait_for_count(ready, 2, deadline_in(10_000))
                 bot.stop()
                 std.tasks.Task.join_ok(move running)
@@ -227,7 +227,7 @@ test "a bot without enough logins left waits for the reset, then asks Discord ag
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
             scope {
-                let running = fork { run_with([]) { _ => Result<(), ApiError>.Ok(()) }? }
+                let running = fork { run_with([]) { move _event => Result<(), ApiError>.Ok(()) }? }
                 assert answer_one_login_left(listener) == "/api/v10/gateway/bot"
                 let asked_at = now_ms()
                 assert answer_one_login_left(listener) == "/api/v10/gateway/bot"

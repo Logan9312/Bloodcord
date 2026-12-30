@@ -47,7 +47,7 @@ priv layer MenuBot: Handler needs { Rest } {
 priv fn menu_bot_sends(event: Event) -> str fails { HandleError } {
     let sent = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move sent)
-    provide { Recorded(sent) } { provide { MenuBot } { handle(event)? } }
+    provide { Recorded(sent) } { provide { MenuBot } { handle(event.clone())? } }
     sent.try_recv().ok() ?? "nothing"
 }
 
@@ -107,6 +107,27 @@ test "a bot that handles interactions itself isn't told they're unknown" {
         handle(received(2, r#"{"id":"9","type":1,"name":"gone"}"#))?
     }
     assert seen.try_recv() is .Ok(_) && seen.try_recv() is .Ok(_) && seen.try_recv() is .Err(_)
+}
+
+priv layer BothHandlers(seen: std.sync.Channel<str>): Handler {
+    fn events(mut on: Events) fails { ApiError } {
+        on.interaction_create { interaction => let _ = seen.try_send("event ${interaction.token}") }
+    }
+
+    fn commands(mut bot: Commands) fails { ApiError, BadCommand } {
+        bot.route(PING) { command => let _ = seen.try_send("command ${command.interaction.token}") }?
+    }
+}
+
+test "the event handler and then the command handler receive the same interaction" {
+    let seen = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move seen)
+    provide { BothHandlers(seen) } {
+        handle(received(2, r#"{"id":"9","type":1,"name":"ping"}"#))?
+    }
+    assert seen.try_recv()? == "event t"
+    assert seen.try_recv()? == "command t"
+    assert seen.try_recv() is .Err(.Empty)
 }
 
 test "handling an event asks Discord for that event and nothing else" {
