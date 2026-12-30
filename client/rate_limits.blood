@@ -194,7 +194,7 @@ priv fn is_id(part: str) -> bool {
 priv fn route_of(method: Method, path: str) -> Route {
     let without_query: str = try { path[..path.find("?")?].clone() } catch { std.NotFound {} => path.clone() }
     let parts: Vec<str> = [part.clone() for part in without_query.split("/") if part.len() > 0]
-    let first = if parts.len() > 0 { parts[0].clone() } else { "" }
+    let first = parts.get_view(0).cloned() ?? ""
     let verb = match method { .Get => "GET", .Post => "POST", .Put => "PUT", .Patch => "PATCH", .Delete => "DELETE" }
     if first == "interactions" { return Route { template: "$verb /interactions", resource: "", has_limits: false } }
 

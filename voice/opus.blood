@@ -59,7 +59,7 @@ pub fn opus_frames(file: [u8]) -> Vec<Vec<u8>> fails { BadOpusFile } {
                 1 => if !packet.view_of().starts_with(b"OpusTags") { fail .Damaged },
                 _ => {
                     if opus_samples(packet) is .None { fail .Damaged }
-                    frames.push(packet.clone())
+                    frames.push(move packet)
                 },
             }
             packets_seen += 1
