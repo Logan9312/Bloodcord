@@ -406,7 +406,7 @@ test "a cache that resumes without its servers says so" {
         defer std.sync.Channel.release(move warnings)
         provide { std.sys.Clock.Live, std.tasks.PoolTasks, WarnsOn(warnings) } {
             provide { Scripted(events, asked) } { provide { bloodcord.Cached(.{}) } {
-                let _ = try run_with([]) { _event => Result<(), ApiError>.Ok(()) }
+                let _ = try run_with([]) { move _event => Result<(), ApiError>.Ok(()) }
             } }
         }
         let seen: u64 = 0
@@ -459,7 +459,7 @@ test "a handler already finds what its event created, and errors still end the b
     let found = std.sync.Atomic.new(0u64)
     provide { std.sys.Clock.Live, std.tasks.PoolTasks, std.Log.Null } {
         provide { Scripted([home(), role_made], asked) } { provide { bloodcord.Cached(.{}) } {
-            let ended = try run_with(["MESSAGE_CREATE", "GUILD_CREATE"]) { event =>
+            let ended = try run_with(["MESSAGE_CREATE", "GUILD_CREATE"]) { move event =>
                 if event is .GuildRoleCreate(made) && Cache.role(made.guild_id, made.role.id) is .Some(_) { let _ = found.fetch_add(1, .SeqCst) }
                 Result<(), ApiError>.Ok(())
             }

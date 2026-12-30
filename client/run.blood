@@ -72,7 +72,7 @@ priv layer Stoppable(stop: std.tasks.CancelSource): Gateway needs { Gateway, std
     ..
 }
 
-priv fn run_with<E: std.Show>(handled_events: Vec<str>, handle: |Event| -> Result<(), E> from {})
+priv fn run_with<E: std.Show>(handled_events: Vec<str>, handle: |move Event| -> Result<(), E> from {})
     needs { Gateway, std.tasks.Tasks, std.Log } fails { GatewayError } {
     let incoming = std.sync.Channel.new<Event>(0)
     defer std.sync.Channel.release(move incoming)
@@ -87,7 +87,7 @@ priv fn run_with<E: std.Show>(handled_events: Vec<str>, handle: |Event| -> Resul
 }
 
 // Blood gives every waiting task its own thread, so idle workers leave. If https://github.com/anomalyco/blood/issues/6506 lands, fork per event instead.
-priv fn handle_concurrently<E: std.Show>(incoming: std.sync.Channel<Event>, handle: |Event| -> Result<(), E> from {})
+priv fn handle_concurrently<E: std.Show>(incoming: std.sync.Channel<Event>, handle: |move Event| -> Result<(), E> from {})
     needs { std.tasks.Tasks, std.Log } {
     let ready = std.sync.Channel.new<Event>(0)
     defer std.sync.Channel.release(move ready)
@@ -102,14 +102,14 @@ priv fn handle_concurrently<E: std.Show>(incoming: std.sync.Channel<Event>, hand
                 if workers.len() == workers.cap() { join_finished(mut workers) }
                 workers.push_linear(fork {
                     loop {
-                        match ready.recv_timeout(IDLE_WORKER_NS) {
-                            .Ok(next) => {
-                                if handle(next) is .Err(err) { std.Log.error("event handler failed: $err") }
-                                let _ = idle.fetch_add(1, .AcqRel)
-                            },
-                            .Err(.Timeout) => if claim_idle(idle) { break },
-                            .Err(.Closed) => break,
+                        let received = ready.recv_timeout(IDLE_WORKER_NS)
+                        if received is .Err(.Closed) { break }
+                        let .Ok(next) = received else {
+                            if claim_idle(idle) { break }
+                            continue
                         }
+                        if handle(move next) is .Err(err) { std.Log.error("event handler failed: $err") }
+                        let _ = idle.fetch_add(1, .AcqRel)
                     }
                 })
             }

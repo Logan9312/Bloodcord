@@ -8,7 +8,7 @@ priv fn local_gateway(listener: std.os.Fd, shards: Shards = .Recommended) -> Gat
     GatewayConfig { extra_intents: [.Guilds, .GuildModeration], shards, gateway_url: "ws://127.0.0.1:${std.sys.Net.local_port(listener)?}/?v=10&encoding=json" }
 }
 
-priv fn play(listener: std.os.Fd, script: FakeDiscordScript, handle: |Event| -> Result<(), ApiError> from {}) -> (FakeDiscordLog, Option<GatewayError>)
+priv fn play(listener: std.os.Fd, script: FakeDiscordScript, handle: |move Event| -> Result<(), ApiError> from {}) -> (FakeDiscordLog, Option<GatewayError>)
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll, tls.Tls, std.tasks.Tasks, std.Log, Gateway } {
     scope {
         let everything = std.tasks.scope_token()
@@ -37,7 +37,7 @@ test "a slash command gets a reply" {
         let bot = local_bot(listener)?
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
-            let (seen, ended) = play(listener, ping_script()) { event =>
+            let (seen, ended) = play(listener, ping_script()) { move event =>
                 match event {
                     .InteractionCreate(interaction) => try interaction.reply("Pong!")
                     _ => .Ok(())
@@ -65,7 +65,7 @@ test "heartbeats continue while a handler is slow" {
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
             let script = FakeDiscordScript { heartbeat_ms: 50, heartbeats_before_reply: 6, ..ping_script() }
-            let (seen, ended) = play(listener, script) { event =>
+            let (seen, ended) = play(listener, script) { move event =>
                 if event is .InteractionCreate(interaction) { try interaction.reply("Pong!") } else { .Ok(()) }
             }
             assert seen.problem == ""
@@ -89,7 +89,7 @@ test "slash commands are handled at the same time" {
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
             let script = FakeDiscordScript { events: [("INTERACTION_CREATE", PING_COMMAND) for _ in 0..commands], calls: commands, heartbeat_ms: 2_000 }
-            let (seen, _) = play(listener, script) { event =>
+            let (seen, _) = play(listener, script) { move event =>
                 match event {
                     .InteractionCreate(interaction) => {
                         let _ = running.fetch_add(1, .SeqCst)
@@ -111,7 +111,7 @@ priv const RESUMED_AT_1: str = r#"/resume/?v=10&encoding=json 6 {"token":"test-t
 
 priv fn openings_after(listener: std.os.Fd, move interruption: Interruption) -> Vec<str>
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll, tls.Tls, std.tasks.Tasks, std.Log, Gateway, Rest, std.test.Asserts } {
-    let (seen, ended) = play(listener, FakeDiscordScript { heartbeat_ms: 50, interruptions: [interruption], ..ping_script() }) { event =>
+    let (seen, ended) = play(listener, FakeDiscordScript { heartbeat_ms: 50, interruptions: [interruption], ..ping_script() }) { move event =>
         match event {
             .InteractionCreate(interaction) => try interaction.reply("Pong!")
             _ => .Ok(())
@@ -207,7 +207,7 @@ test "unknown and malformed events reach the handler without stopping the bot" {
             let script = FakeDiscordScript {
                 events: [("BRAND_NEW", r#"{"a":[1]}"#), ("READY", "7"), ("INTERACTION_CREATE", PING_COMMAND)],
             }
-            let (seen, _) = play(listener, script) { event =>
+            let (seen, _) = play(listener, script) { move event =>
                 match event {
                     .Unknown { name, json } => { let _ = names.try_send("unknown $name $json"); .Ok(()) }
                     .Malformed { name, json, .. } => { let _ = names.try_send("malformed $name $json"); .Ok(()) }
@@ -234,7 +234,7 @@ test "a refused reply reports Discord's error and the bot keeps running" {
             let errors = std.sync.Channel.new<ApiError>(0)
             defer std.sync.Channel.release(move errors)
             let script = FakeDiscordScript { status: 404, reply: r#"{"message":"Unknown interaction","code":10062}"#, ..ping_script() }
-            let (_, ended) = play(listener, script) { event =>
+            let (_, ended) = play(listener, script) { move event =>
                 match event {
                     .InteractionCreate(interaction) => {
                         let result = try interaction.reply("Pong!")
@@ -283,7 +283,7 @@ test "a bot that is waiting to reconnect can still be stopped" {
         provide { WarnsOn(waiting) } { provide { bloodcord.Live(bot, gateway) } {
             let started = std.sys.Clock.now()
             let stopped = race {
-                { let _ = try run_with([]) { _event => Result<(), ApiError>.Ok(()) }; false },
+                { let _ = try run_with([]) { move _event => Result<(), ApiError>.Ok(()) }; false },
                 { waiting.recv()?; true },
             }
             assert stopped
@@ -373,7 +373,7 @@ test "the bot logs in with its status, and a newer one replaces it" {
             defer bot.close()
             provide { bloodcord.Live(bot, gateway) } {
                 if changed { Gateway.send_command(.UpdatePresence(PresenceEdit { status: .Dnd })) }
-                let (seen, _) = play(listener, ping_script()) { event =>
+                let (seen, _) = play(listener, ping_script()) { move event =>
                     if event is .InteractionCreate(interaction) { try interaction.reply("Pong!") } else { .Ok(()) }
                 }
                 let status = if changed { "dnd" } else { "idle" }
@@ -402,7 +402,7 @@ test "gateway commands over Discord's size limit aren't sent" {
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
             Gateway.send_command(.RequestSoundboardSounds(SoundboardSoundsRequest { guild_ids: [.{ value: 1 }] }))
-            let (seen, _) = play(listener, ping_script()) { event =>
+            let (seen, _) = play(listener, ping_script()) { move event =>
                 if event is .InteractionCreate(interaction) { try interaction.reply("Pong!") } else { .Ok(()) }
             }
             assert seen.openings.len() == 1 && !seen.openings[0].d.contains("presence")

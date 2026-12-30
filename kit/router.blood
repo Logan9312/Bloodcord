@@ -198,24 +198,33 @@ pub fn command_definitions() -> Vec<ApplicationCommandCreate> needs { Handler } 
     commands.definitions
 }
 
-priv fn handle(event: Event) needs { Handler } fails { HandleError } {
-    let events = Events { received: .Some(event.clone()) }
+priv fn handle(move event: Event) needs { Handler } fails { HandleError } {
+    let interaction: Option<Interaction> = if event is .InteractionCreate(received) { .Some(received.clone()) } else { .None }
+    let events = Events { received: .Some(move event) }
     read_events(mut events)?
-    if event is .InteractionCreate(interaction) { route_interaction(interaction)? }
+    let .Some(received) = interaction else { return }
+    route_interaction(move received)?
 }
 
-priv fn route_interaction(interaction: Interaction) needs { Handler } fails { HandleError } {
-    let (incoming, unknown): (Incoming, BadCommand) = match interaction.data {
-        .ApplicationCommand(data) => (
-            .Command(ReceivedCommand { interaction: interaction.clone(), data: data.clone(), suggesting: false }),
-            .UnknownCommand { name: data.name.clone() },
-        ),
-        .ApplicationCommandAutocomplete(data) => (
-            .Command(ReceivedCommand { interaction: interaction.clone(), data: data.clone(), suggesting: true }),
-            .UnknownCommand { name: data.name.clone() },
-        ),
-        .MessageComponent(data) => (.Component(interaction.clone(), data.clone()), .UnknownComponent { custom_id: data.custom_id.clone() }),
-        .ModalSubmit(data) => (.Modal(interaction.clone(), data.clone()), .UnknownComponent { custom_id: data.custom_id.clone() }),
+priv fn route_interaction(move interaction: Interaction) needs { Handler } fails { HandleError } {
+    let data = interaction.data.clone()
+    let (incoming, unknown): (Incoming, BadCommand) = match move data {
+        .ApplicationCommand(command) => {
+            let name = command.name.clone()
+            (.Command(ReceivedCommand { interaction, data: command, suggesting: false }), .UnknownCommand { name })
+        },
+        .ApplicationCommandAutocomplete(command) => {
+            let name = command.name.clone()
+            (.Command(ReceivedCommand { interaction, data: command, suggesting: true }), .UnknownCommand { name })
+        },
+        .MessageComponent(component) => {
+            let custom_id = component.custom_id.clone()
+            (.Component(interaction, component), .UnknownComponent { custom_id })
+        },
+        .ModalSubmit(modal) => {
+            let custom_id = modal.custom_id.clone()
+            (.Modal(interaction, modal), .UnknownComponent { custom_id })
+        },
         .None | .Unknown(_) => return,
     }
     let commands = Commands { incoming }
@@ -234,7 +243,7 @@ priv fn handled_events() -> Vec<str> needs { Handler, std.Log } {
     events.wanted
 }
 
-priv fn dispatch(event: Event) -> Result<(), HandleError> needs { Handler, std.Log } {
+priv fn dispatch(move event: Event) -> Result<(), HandleError> needs { Handler, std.Log } {
     if event is .Malformed { name, error, .. } { std.Log.warn("couldn't read a $name event: $error") }
-    try handle(event)
+    try handle(move event)
 }
