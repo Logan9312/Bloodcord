@@ -661,7 +661,14 @@ test "voice that can't be decrypted is told apart from what isn't voice" {
     }
 }
 
-test "a long packet is received whole" {
+priv fn wait_for_packets(socket: std.os.Fd, mut poller: std.sys.Poller, ms: u64) -> Vec<Vec<u8>> needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    let reader = PacketReader {}
+    let packets: Vec<Vec<u8>> = []
+    read_packets(mut reader, socket, mut poller, ms) { packet => packets.push(packet.to_vec()) }?
+    packets
+}
+
+test "a reused voice buffer delivers whole packets in order without leftover bytes" {
     provide { std.sys.Host } {
         let listener = std.sys.bind_udp(std.sys.SocketAddr.localhost(0))?
         defer std.sys.Net.close_quiet(move listener)
@@ -670,10 +677,18 @@ test "a long packet is received whole" {
         defer std.sys.Net.close_quiet(move socket)
         let poller = watch_socket(listener)?
         defer { let _ = try std.sys.Poll.close(mut poller) }
-        for length in [2_460u64, 10] { let _ = std.sys.Net.send(socket, long_frame(length))? }
+        let reader = PacketReader {}
         let packets: Vec<Vec<u8>> = []
-        while packets.len() < 2 { for packet in wait_for_packets(listener, mut poller, 1_000)? { packets.push(packet.clone()) } }
-        assert packets == [long_frame(2_460), long_frame(10)]
+        for lengths in [[2_460u64, 10], [4_000u64, 1]] {
+            for length in lengths { let _ = std.sys.Net.send(socket, long_frame(length))? }
+            for _ in 0..2 {
+                let before = packets.len()
+                read_packets(mut reader, listener, mut poller, 1_000) { packet => packets.push(packet.to_vec()) }?
+                assert packets.len() > before
+                if packets.len() % 2 == 0 { break }
+            }
+        }
+        assert packets == [long_frame(2_460), long_frame(10), long_frame(4_000), long_frame(1)]
     }
 }
 
