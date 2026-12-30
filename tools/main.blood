@@ -147,7 +147,7 @@ priv fn run(check: bool, latest: bool) -> bool
 priv fn is_current(file: File) -> bool needs { std.sys.Fs } { (std.sys.Fs.read_text("$OUTPUT/${file.name}") ?? "") == file.text }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup } {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup, tls.Unaudited } {
         provide { http.ClientFetch(http.ClientFetchConfig {}) } {
             let options = std.os.args()
             if options.any({ option => option != "--check" && option != "--latest" }) {

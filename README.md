@@ -95,7 +95,7 @@ In `package.blood`:
 Package {
     name: "mybot"
     entry: "mybot.main"
-    toolchain: "0.0.26"
+    toolchain: "0.0.27"
     deps: [
         Dep {
             name: "bloodcord"
@@ -104,10 +104,10 @@ Package {
         }
     ]
     grants: [
-        Grant { via: ["bloodcord", "http"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
-        Grant { via: ["bloodcord", "http", "schedule"], caps: [.Clock] }
-        Grant { via: ["bloodcord", "http", "tls"], caps: [.Fs] }
-        Grant { via: ["bloodcord", "http", "tls.io"], caps: [.Fs, .Net] }
+        Grant { source: .Blood, via: ["bloodcord", "http"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Grant { source: .Blood, via: ["bloodcord", "http", "schedule"], caps: [.Clock] }
+        Grant { source: .Blood, via: ["bloodcord", "http", "tls"], caps: [.Fs] }
+        Grant { source: .Blood, via: ["bloodcord", "http", "tls.io"], caps: [.Fs, .Net] }
     ]
 }
 ```
@@ -115,6 +115,8 @@ Package {
 `caps` and `grants` are the permissions Bloodcord and Blood's `http` package need.
 
 Run `blood pkg lock` to save the current commit, and `blood pkg update bloodcord` to move to the newest one.
+
+When upgrading from Blood 0.0.26, update your toolchain and add `source:` to your grants as shown above before running `blood pkg update bloodcord`. `bloodcord.Host` provides TLS. If you wire your own host, provide a `tls.Tls` layer for HTTP and WebSocket connections.
 
 ## Good to know
 

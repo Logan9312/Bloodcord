@@ -3,7 +3,7 @@ namespace bloodcord
 priv const GRANTED: str = r#"{"access_token":"access","token_type":"Bearer","expires_in":604800,"refresh_token":"refresh","scope":"identify email"}"#
 
 priv fn answer_forms(listener: std.os.Fd, answers: Vec<(u16, str)>) -> Vec<FakeDiscordCall>
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    needs { std.sys.Net, std.sys.Poll, tls.Tls, std.sys.Clock, std.tasks.Tasks } {
     let calls: Vec<FakeDiscordCall> = []
     for (status, body) in answers {
         let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return calls }

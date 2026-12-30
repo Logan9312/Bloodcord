@@ -9,7 +9,7 @@ priv fn local_gateway(listener: std.os.Fd, shards: Shards = .Recommended) -> Gat
 }
 
 priv fn play(listener: std.os.Fd, script: FakeDiscordScript, handle: |Event| -> Result<(), ApiError> from {}) -> (FakeDiscordLog, Option<GatewayError>)
-    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks, std.Log, Gateway } {
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, tls.Tls, std.tasks.Tasks, std.Log, Gateway } {
     scope {
         let everything = std.tasks.scope_token()
         let server = fork {
@@ -23,7 +23,7 @@ priv fn play(listener: std.os.Fd, script: FakeDiscordScript, handle: |Event| -> 
 }
 
 priv const LOCAL_HTTP: http.ClientReactorConfig = http.ClientReactorConfig { allow_http: true, allow_private_ips: true }
-priv bundle TestHost = { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.sys.TlsRoots.Empty, http.LiteralLookup, std.tasks.PoolTasks, std.Log.Null }
+priv bundle TestHost = { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.sys.Random.Live, std.sys.TlsRoots.Empty, http.LiteralLookup, tls.Disabled, std.tasks.PoolTasks, std.Log.Null }
 
 priv fn ping_script() -> FakeDiscordScript {
     FakeDiscordScript { events: [("READY", READY), ("INTERACTION_CREATE", PING_COMMAND)] }
@@ -110,7 +110,7 @@ priv const IDENTIFIED: str = "/?v=10&encoding=json 2 "
 priv const RESUMED_AT_1: str = r#"/resume/?v=10&encoding=json 6 {"token":"test-token","session_id":"session","seq":1}"#
 
 priv fn openings_after(listener: std.os.Fd, move interruption: Interruption) -> Vec<str>
-    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks, std.Log, Gateway, Rest, std.test.Asserts } {
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, tls.Tls, std.tasks.Tasks, std.Log, Gateway, Rest, std.test.Asserts } {
     let (seen, ended) = play(listener, FakeDiscordScript { heartbeat_ms: 50, interruptions: [interruption], ..ping_script() }) { event =>
         match event {
             .InteractionCreate(interaction) => try interaction.reply("Pong!")
@@ -293,7 +293,7 @@ test "a bot that is waiting to reconnect can still be stopped" {
 }
 
 priv fn answer_on_one_connection(listener: std.os.Fd, requests: u64) -> Vec<str>
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    needs { std.sys.Net, std.sys.Poll, tls.Tls, std.sys.Clock, std.tasks.Tasks } {
     let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return ["no connection"] }
     let sock = move accepted
     let paths: Vec<str> = []
@@ -331,7 +331,7 @@ test "large uploads get the time they need" {
     assert allowed.headers_ms == 130_000 && allowed.total_ms == 0
 }
 
-priv fn answer_with(listener: std.os.Fd, body: str) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+priv fn answer_with(listener: std.os.Fd, body: str) -> str needs { std.sys.Net, std.sys.Poll, tls.Tls, std.sys.Clock, std.tasks.Tasks } {
     let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return "no bot connected" }
     let sock = move accepted
     defer sock.close_before(deadline_in(1_000))
