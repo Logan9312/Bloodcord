@@ -72,7 +72,7 @@ priv fn link_disconnected(mut link: Link, why: Disconnect, lasted: Lasted) fails
     }
     if ends_session { forget_session(mut link); return }
 
-    let .Some(session) = link.session.clone() else { forget_session(mut link); return }
+    let .Some(session) = std.mem.replace(mut link.session, .None) else { forget_session(mut link); return }
     if lasted is .NothingReceived {
         session.resume_url = .None
         if !(why is .Unreachable { .. }) { session.failed_resumes += 1 }

@@ -75,3 +75,10 @@ test "a file that is damaged, isn't opus or isn't stereo says so" {
     no_channels.set(28 + 9, 0)?
     assert (try opus_frames(no_channels)) is .Err(.NotOpus)
 }
+
+test "a zero stream serial still needs a beginning of stream page" {
+    let file = test_file([test_page(4, [1], [0xfc], 0)], 0)
+    assert opus_frames(file)? == [[0xfc]]
+    file.set(5, 0)?
+    assert (try opus_frames(file)) is .Err(.Damaged)
+}

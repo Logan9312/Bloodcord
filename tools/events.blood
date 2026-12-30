@@ -18,7 +18,7 @@ pub fn Events.read(page: str) -> Events fails { Unhandled } {
     let parts = page.split("## Receive Events")
     if parts.len() < 2 { fail Unhandled { problem: "the docs no longer list the events" } }
     let texts = parts[1].split("\n#### ")
-    let sections = [Section { title: texts[i].lines()[0].trim(), text: texts[i].clone() } for i in 1..texts.len()]
+    let sections = [Section { title: texts[i].lines()[0].trim(), text: std.mem.take(mut texts[i]) } for i in 1..texts.len()]
     let names: Set<str> = Set.new()
     for line in parts[1].lines() {
         if line.starts_with("| [") && (try line.find("](/developers/events/gateway-events#")) is .Ok(end) { let _ = names.insert(event_name(line[3..end].clone())) }
@@ -39,15 +39,13 @@ priv fn tables(text: str) -> Vec<Table> {
     for line in lines {
         if line.starts_with("######") { heading = line.trim_matches("#").trim() }
         else if line.starts_with("| Field") { rows = .Some([]) }
-        else if rows is .Some(known) {
+        else if !line.starts_with("|-") {
+            let .Some(known) = std.mem.replace(mut rows, .None) else { continue }
             if line.starts_with("|") {
-                if line.starts_with("|-") { continue }
-                let more = known.clone()
-                more.push([cell.trim().replace("\\", "") for cell in line.trim().trim_matches("|").split("|")])
-                rows = .Some(more)
+                known.push([cell.trim().replace("\\", "") for cell in line.trim().trim_matches("|").split("|")])
+                rows = .Some(known)
             } else {
-                found.push(Table { heading: heading.clone(), rows: known.clone() })
-                rows = .None
+                found.push(Table { heading: heading.clone(), rows: known })
             }
         }
     }
@@ -96,22 +94,29 @@ pub fn Events.linked_type(mut events: Events, mut g: Generator, target: str) -> 
 
 priv fn as_anchor(title: str) -> str { std.text.ascii_lower_str(title).replace(" ", "-") }
 
-pub fn Events.local_struct(mut events: Events, mut g: Generator, anchor: str) -> str fails { Unhandled } {
-    for section in events.sections.clone() {
+priv fn event_table(sections: Vec<Section>, anchor: str) -> (str, Vec<Vec<str>>) fails { Unhandled } {
+    for section in sections {
         let start = as_anchor(section.title)
-        for table in tables(section.text) {
+        if anchor != start && !anchor.starts_with("$start-") { continue }
+        let all = tables(section.text)
+        for table in move all {
             if anchor != start && (table.heading == "" || anchor != "$start-${as_anchor(table.heading)}") { continue }
-            let title = if table.heading == "" { section.title.clone() } else { table.heading.clone() }
+            let title = if table.heading == "" { section.title.clone() } else { table.heading }
             let name = pascal(without_end(without_end(title, " Structure"), " Object"))
-            if !events.structs.contains(name) {
-                events.structs.insert(name.clone(), [])
-                let fields = events.fields(mut g, name, table.rows)?
-                events.structs.insert(name.clone(), fields)
-            }
-            return name
+            return (name, table.rows)
         }
     }
     fail Unhandled { problem: "the event docs have no table for #$anchor" }
+}
+
+pub fn Events.local_struct(mut events: Events, mut g: Generator, anchor: str) -> str fails { Unhandled } {
+    let (name, rows) = event_table(events.sections, anchor)?
+    if !events.structs.contains(name) {
+        events.structs.insert(name.clone(), [])
+        let fields = events.fields(mut g, name, rows)?
+        events.structs.insert(name.clone(), fields)
+    }
+    name
 }
 
 pub fn Events.fields(mut events: Events, mut g: Generator, owner: str, rows: Vec<Vec<str>>) -> Vec<EventField> fails { Unhandled } {
@@ -254,9 +259,11 @@ pub fn Generator.render_events(mut g: Generator, pages: Map<str, str>) -> str fa
     let events = read_page(pages, "developers/events/gateway-events", Events.read)?
     let intents = read_page(pages, "developers/events/gateway", read_intents)?
     let payloads: Vec<Payload> = []
-    for event in events.names.clone() {
+    let names = std.mem.take(mut events.names)
+    for event in move names {
         if g.rules.has(.SkippedEvent, event) { continue }
-        payloads.push(Payload { event: event.clone(), kind: events.payload(mut g, event)? })
+        let kind = events.payload(mut g, event)?
+        payloads.push(Payload { event, kind })
     }
     for intent in intents {
         for event in intent.events {

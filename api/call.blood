@@ -89,19 +89,19 @@ priv fn optional_file(name: str, file: Option<Upload>) -> Vec<Part> {
 priv fn multipart_body(request: Request, boundary: str) -> Vec<u8> {
     let body = std.bytes.Bytes.new()
     if request.body is .Some(json) {
-        push_part(mut body, boundary, Part { name: "payload_json", content_type: "application/json", data: std.bytes.of_str(json) })
+        push_part(mut body, boundary, "payload_json", json, "", "application/json")
     }
-    for part in request.parts { push_part(mut body, boundary, part) }
+    for part in request.parts { push_part(mut body, boundary, part.name, part.data, part.filename, part.content_type) }
     body.push_str("--$boundary--\r\n")
     body.into_vec()
 }
 
-priv fn push_part(mut body: std.bytes.Bytes, boundary: str, part: Part) {
-    body.push_str("--$boundary\r\nContent-Disposition: form-data; name=\"${quoted_header_text(part.name)}\"")
-    if part.filename != "" { body.push_str("; filename=\"${quoted_header_text(part.filename)}\"") }
-    if part.content_type != "" { body.push_str("\r\nContent-Type: ${quoted_header_text(part.content_type)}") }
+priv fn push_part(mut body: std.bytes.Bytes, boundary: str, name: str, data: [u8], filename: str, content_type: str) {
+    body.push_str("--$boundary\r\nContent-Disposition: form-data; name=\"${quoted_header_text(name)}\"")
+    if filename != "" { body.push_str("; filename=\"${quoted_header_text(filename)}\"") }
+    if content_type != "" { body.push_str("\r\nContent-Type: ${quoted_header_text(content_type)}") }
     body.push_str("\r\n\r\n")
-    body.push_bytes(part.data)
+    body.push_bytes(data)
     body.push_str("\r\n")
 }
 

@@ -221,6 +221,16 @@ test "a command routed twice can't be registered" {
     }
 }
 
+test "only the first matching handler receives a command" {
+    let sent = std.sync.Channel.new<str>(0)
+    defer std.sync.Channel.release(move sent)
+    provide { Recorded(sent) } { provide { RepeatedCommand } {
+        handle(received(2, r#"{"id":"9","type":1,"name":"ping"}"#))?
+    } }
+    assert sent.try_recv()?.contains("Pong!")
+    assert sent.try_recv() is .Err(.Empty)
+}
+
 test "permissions on a subcommand are refused, because Discord ignores them" {
     let sent = std.sync.Channel.new<str>(0)
     defer std.sync.Channel.release(move sent)

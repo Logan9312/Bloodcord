@@ -327,3 +327,38 @@ test "a live shard wins only when the total matches" {
     assert starting_link(bot, [fallback.clone()], other) == link_from(fallback)
     assert bot.sessions() == [live]
 }
+
+test "session updates keep the latest sequence, shard count and resume address" {
+    let bot = bot("test-token")
+    defer bot.close()
+    let first = GatewaySession { shard: 0, total: 1, id: "first", sequence: 1, resume_url: .Some("wss://first.example.com") }
+    let link = link_from(first)
+    note_session(bot, Shard {}, link)
+    event_received(mut link, 2)
+    note_session(bot, Shard {}, link)
+    assert bot.sessions() == [GatewaySession { sequence: 2, ..first }]
+    let next = GatewaySession { shard: 0, total: 2, id: "new", sequence: 9 }
+    note_session(bot, Shard { count: 2 }, link_from(next))
+    assert bot.sessions() == [next]
+    assert shards_to_login(bot, [], ShardRange { first: 0, count: 2, total: 2 }) == [1]
+    assert shards_to_login(bot, [], ShardRange { first: 0, count: 1, total: 1 }) == [0]
+}
+
+test "filtering a shard range keeps command order across dropped and split requests" {
+    let queue = CommandQueue {}
+    let local = guild(FIRST_ON[1])
+    let remote = guild(FIRST_ON[0])
+    queue_command(mut queue, members_of(remote.value))
+    queue_command(mut queue, members_of(local.value))
+    queue_command(mut queue, .RequestSoundboardSounds(SoundboardSoundsRequest { guild_ids: [remote, local, remote] }))
+    queue_command(mut queue, members_of(remote.value))
+    queue_command(mut queue, .RequestChannelInfo(ChannelInfoRequest { guild_id: local }))
+    let range = ShardRange { first: 0, count: 1, total: 2 }
+    assert drop_unreachable(mut queue, range) == 3
+    assert drop_unreachable(mut queue, range) == 0
+    let shard = Shard { index: 0, count: 2 }
+    assert take_command(mut queue.waiting, shard) == .Some(command_payload(members_of(local.value)))
+    assert take_command(mut queue.waiting, shard) == .Some(command_payload(.RequestSoundboardSounds(SoundboardSoundsRequest { guild_ids: [local] })))
+    assert take_command(mut queue.waiting, shard) == .Some(command_payload(.RequestChannelInfo(ChannelInfoRequest { guild_id: local })))
+    assert queue.waiting.is_empty()
+}
