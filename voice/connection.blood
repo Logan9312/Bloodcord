@@ -40,7 +40,7 @@ priv fn drop_session(move session: Session) {
     std.sync.Channel.release(move ended)
 }
 
-priv bundle SocketNeeds = { bloodcord.Gateway, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log }
+priv bundle SocketNeeds = { bloodcord.Gateway, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls, std.Log }
 
 priv fn socket_error(err: http.WsConnError) -> SocketEnd { .Dropped { why: "$err" } }
 

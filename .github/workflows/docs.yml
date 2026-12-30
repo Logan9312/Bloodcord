@@ -23,7 +23,7 @@ jobs:
           repository: Logan9312/bloody-docs
           ref: 394670f08a223f29e4aaa5991870a8ed5c82d935
           path: bloody-docs
-      - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.26
+      - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.27
         with:
           working-directory: bloodcord
       - name: Build Bloody Docs

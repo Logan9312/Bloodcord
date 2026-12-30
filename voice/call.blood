@@ -174,7 +174,7 @@ priv fn desk_event(mut desk: Desk, event: bloodcord.Event) {
 
 pub layer Live: Voice, bloodcord.Gateway
     needs {
-        bloodcord.Gateway, bloodcord.Rest, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots,
+        bloodcord.Gateway, bloodcord.Rest, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls, std.sys.TlsRoots,
         http.HostLookup, std.tasks.Tasks, std.Log
     } {
     let desk: std.sync.Shared<std.sync.Mutex<Desk>> = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
@@ -244,7 +244,7 @@ priv fn end_opened(move line: std.sync.Shared<Line>) {
 }
 
 priv bundle CallNeeds = {
-    bloodcord.Gateway, bloodcord.Rest, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots,
+    bloodcord.Gateway, bloodcord.Rest, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls, std.sys.TlsRoots,
     http.HostLookup, std.tasks.Tasks, std.Log
 }
 

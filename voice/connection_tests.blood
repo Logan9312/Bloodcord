@@ -122,17 +122,17 @@ priv fn fake_transport(key: u8) -> TransportKey { TransportKey { mode: .AesGcm, 
 
 priv fn fake_deadline(ms: u64) -> u64 needs { std.sys.Clock } { http.read_deadline(std.sys.Clock.now(), ms) }
 
-priv fn fake_text(mut ws: http.Socket, json: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+priv fn fake_text(mut ws: http.Socket, json: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error } {
     ws.write_all(http.ws_encode_frame(true, http.WS_OPCODE_TEXT, json, .None).view_of(), fake_deadline(1_000))?
 }
 
-priv fn fake_close(mut ws: http.Socket, code: u16) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+priv fn fake_close(mut ws: http.Socket, code: u16) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error } {
     let bytes: Vec<u8> = []
     bytes.push_u16_be(code)
     ws.write_all(http.ws_encode_frame(true, http.WS_OPCODE_CLOSE, bytes, .None).view_of(), fake_deadline(1_000))?
 }
 
-priv fn fake_upgrade(mut ws: http.Socket) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+priv fn fake_upgrade(mut ws: http.Socket) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error } {
     let rx = std.bytes.Bytes.new()
     let scanned: u64 = 0
     loop {
@@ -169,7 +169,7 @@ priv fn fake_udp(fake: Fake, udp: std.os.Fd, mut heard: u64, mut echo: PacketSen
     }
 }
 
-priv fn fake_trouble(fake: Fake, mut ws: http.Socket, trouble: Trouble) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+priv fn fake_trouble(fake: Fake, mut ws: http.Socket, trouble: Trouble) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error } {
     fake_log(fake, "$trouble")
     match trouble {
         .DropConnection => return true,
@@ -190,7 +190,7 @@ priv fn fake_trouble(fake: Fake, mut ws: http.Socket, trouble: Trouble) -> bool 
     false
 }
 
-priv fn fake_connection(fake: Fake, udp: std.os.Fd, mut ws: http.Socket) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error, std.json.Bad } {
+priv fn fake_connection(fake: Fake, udp: std.os.Fd, mut ws: http.Socket) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error, std.json.Bad } {
     fake_upgrade(mut ws)?
     fake_text(mut ws, r#"{"op":8,"d":{"heartbeat_interval":60.5,"v":8}}"#)?
     let rx = std.bytes.Bytes.new()
@@ -263,7 +263,7 @@ priv fn fake_accept(listener: std.os.Fd) -> Option<http.Socket> needs { std.sys.
     try { .Some(http.Socket.from_fd(std.sys.Net.accept_nonblocking(listener)?)?) } catch { std.sys.IoError { .. } => .None }
 }
 
-priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+priv fn fake_serve(fake: Fake, listener: std.os.Fd, udp: std.os.Fd) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls, std.tasks.Tasks } {
     let late_since: Option<u64> = .None
     while !std.tasks.scope_cancelled() {
         let late_move = std.sync.Shared.with_mutex(fake.state) { mut state => state.late_move }
@@ -366,7 +366,7 @@ priv fn play_in_time(fake: Fake, guest: Guest) needs { Voice, std.tasks.Tasks } 
 
 priv fn in_fake_call(guest: Guest, troubles: Vec<Trouble> = [], can_resume: bool = true) -> (Vec<str>, Option<VoiceError>)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.tasks.Tasks } fails { std.sys.IoError } {
-    provide { LocalNames } {
+    provide { LocalNames, tls.Disabled } {
         let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
         defer std.sys.Net.close_quiet(move listener)
         std.sys.Net.set_nonblocking(listener, true)?
@@ -738,7 +738,7 @@ priv fn drop_fake(move fake: Fake) -> Vec<str> {
 }
 
 test "joining while the bot stops fails instead of keeping it from stopping" {
-    provide { std.sys.Host, std.tasks.PoolTasks } { provide { LocalNames } {
+    provide { std.sys.Host, std.tasks.PoolTasks } { provide { LocalNames, tls.Disabled } {
         let fake = silent_fake()
         let ended = std.sync.Channel.new<VoiceError>(0)
         defer std.sync.Channel.release(move ended)
@@ -782,7 +782,7 @@ test "a call that was replaced can't move or disconnect the bot" {
 }
 
 test "a join given up before it starts leaves the current call alone" {
-    provide { std.sys.Host, std.tasks.PoolTasks } { provide { LocalNames } {
+    provide { std.sys.Host, std.tasks.PoolTasks } { provide { LocalNames, tls.Disabled } {
         let fake = silent_fake()
         let desk = std.sync.Shared.new_mutex<Desk>(Desk { guilds: Map.new<bloodcord.GuildId, GuildVoice>() })
         let current = new_line(desk, .{ value: TEST_GUILD }, .{ value: TEST_ROOM }, .{})

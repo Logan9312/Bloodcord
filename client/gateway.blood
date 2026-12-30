@@ -75,14 +75,14 @@ priv fn dropped(err: http.WsConnError) -> Disconnect {
 }
 
 priv fn gateway_send(mut conn: http.WsConn, text: str)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Disconnect } {
     try { conn.send_text(text, http.read_deadline(std.sys.Clock.now(), SEND_TIMEOUT_MS))? } catch {
         err => fail dropped(err),
     }
 }
 
 priv fn gateway_receive(mut conn: http.WsConn, mut unpacker: Unpacker, deadline: u64) -> Option<Payload>
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Disconnect } {
     loop {
         let event = try { conn.next_event(deadline)? } catch {
             http.WsConnError.Transport(http.FetchError.Timeout {}) => return .None,
@@ -105,12 +105,12 @@ priv fn payload_from(text: str) -> Payload fails { Disconnect } {
 }
 
 priv fn heartbeat_send(mut conn: http.WsConn, seq: Option<u64>)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Disconnect } {
     gateway_send(mut conn, std.json.encode(Outgoing<Option<u64>> { op: OP_HEARTBEAT, d: seq }))?
 }
 
 priv fn receive_hello(mut conn: http.WsConn, mut unpacker: Unpacker) -> u64
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Disconnect } {
     let first = gateway_receive(mut conn, mut unpacker, http.read_deadline(std.sys.Clock.now(), HELLO_TIMEOUT_MS))?
     let .Some(hello) = first else { fail .Unresponsive }
     if hello.op == OP_RECONNECT { fail .ReconnectRequested }
@@ -146,7 +146,7 @@ priv fn identify_payload(token: str, login: Login, presence: Option<PresenceEdit
 }
 
 priv fn send_opening(mut conn: http.WsConn, bot: Bot, login: Login, opening: Opening, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>, mut progress: Progress, mut sent: SentCommands)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Disconnect } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Disconnect } {
     match opening {
         .Identify => {
             sent.presence = std.sync.Shared.with_mutex(bot.commands) { mut queue => queue.presence.clone() }
@@ -166,7 +166,7 @@ priv fn send_opening(mut conn: http.WsConn, bot: Bot, login: Login, opening: Ope
 priv fn gateway_session(
     mut conn: http.WsConn, bot: Bot, login: Login, sink: std.sync.Channel<Event>,
     logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>, opening: Opening, mut link: Link, mut progress: Progress, mut sent: SentCommands,
-) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { Disconnect } {
+) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls, std.Log } fails { Disconnect } {
     let unpacker = unpacker()
     let interval_ms = receive_hello(mut conn, mut unpacker)?
     let random_first_delay_ms = random_below(interval_ms) catch { std.os.Errno { .. } => fail .Dropped { detail: NO_RANDOMNESS } }
@@ -203,7 +203,7 @@ priv fn gateway_session(
 }
 
 priv fn send_waiting_commands(mut conn: http.WsConn, commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>, login: Login, mut sent: SentCommands)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.Log } fails { Disconnect } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls, std.Log } fails { Disconnect } {
     let dropped = std.sync.Shared.with_mutex(commands) { mut queue => drop_unreachable(mut queue, login.range) }
     if dropped > 0 { std.Log.warn("dropped $dropped gateway commands for servers whose shards run in another process") }
     loop {
@@ -251,7 +251,7 @@ priv fn resume_address(resume_url: str, gateway_url: str) -> str {
 priv fn gateway_connection(
     bot: Bot, login: Login, sink: std.sync.Channel<Event>,
     logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>, opening: Opening, mut link: Link, mut progress: Progress, mut sent: SentCommands,
-) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.Log }
+) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls, std.sys.TlsRoots, http.HostLookup, std.Log }
     fails { Disconnect } {
     let url = match opening {
         .Resume { url: .Some(resume_url), .. } => resume_address(resume_url, login.url),
@@ -332,7 +332,7 @@ priv fn run_shard(
     bot: Bot, login: Login, logins: std.sync.Shared<std.sync.Mutex<LoginSlots>>,
     move link: Link, sink: std.sync.Channel<Event>,
 )
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange }
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange }
     fails { GatewayError } {
     errdefer note_no_session(bot, login.shard)
     let name = if login.shard.count == 1 { "" } else { "shard ${login.shard.index}: " }
@@ -365,7 +365,7 @@ priv fn run_shard(
 priv fn run_shards(
     bot: Bot, config: GatewayConfig, intents: u64, range: ShardRange, max_concurrency: i64, starting: Vec<u64>, sink: std.sync.Channel<Event>,
 ) -> Option<GatewayError>
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange } {
     let logins = std.sync.Shared.new_mutex<LoginSlots>(login_slots(max_concurrency, starting))
     defer std.sync.Shared.release_mutex(move logins)
     let url = compressed_url(config.gateway_url, config.compression)
@@ -390,7 +390,7 @@ priv fn run_shards(
 priv const NEEDS_MORE_SHARDS: u16 = 4011
 
 priv fn gateway_listen(bot: Bot, config: GatewayConfig, intents: u64, sink: std.sync.Channel<Event>)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange }
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks, std.Log, Exchange }
     fails { GatewayError } {
     std.sync.Shared.with_mutex(bot.commands) { mut queue => if queue.presence is .None { queue.presence = config.presence.clone() } }
     let too_few: u64 = 0

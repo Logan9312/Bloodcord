@@ -1,8 +1,8 @@
 Workspace {
-    toolchain: "0.0.26"
+    toolchain: "0.0.27"
     members: [".", "examples/ping", "examples/options", "examples/subcommands", "examples/autocomplete", "examples/components", "examples/context_menus", "examples/echo", "examples/embeds", "examples/events", "examples/followups", "examples/http_interactions", "examples/oauth2", "examples/permissions", "examples/play", "examples/replies", "examples/resuming", "examples/several_bots", "examples/sharding", "examples/voice", "examples/widget"]
     grants: [
-        Grant { via: ["http", "schedule"], caps: [.Clock] }
-        Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
+        Grant { source: .Blood, via: ["http", "schedule"], caps: [.Clock] }
+        Grant { source: .Blood, via: ["http", "tls.io"], caps: [.Fs, .Net] }
     ]
 }

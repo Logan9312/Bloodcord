@@ -1,6 +1,6 @@
 namespace bloodcord
 
-pub bundle Host = { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup, http.Client.Live, bloodcord.StderrLog }
+pub bundle Host = { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup, tls.Unaudited, http.Client.Live, bloodcord.StderrLog }
 
 pub layer StderrLog: std.Log needs { std.sys.Stdio } {
     fn enabled(level: std.log.Level, _target: str) -> bool { level >= .Warn }

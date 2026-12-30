@@ -87,7 +87,7 @@ layer WarnsOn(warnings: std.sync.Channel<str>): std.Log {
 }
 
 fn read_request(mut sock: http.Socket) -> FakeRequest
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error, std.Malformed } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error, std.Malformed } {
     let deadline = deadline_in(2_000)
     let rx = std.bytes.Bytes.new()
     let scanned: u64 = 0
@@ -113,19 +113,19 @@ fn read_request(mut sock: http.Socket) -> FakeRequest
 }
 
 fn respond(mut sock: http.Socket, status: u16, json: str, closes: bool = true)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error } {
     let tx = std.bytes.Bytes.new()
     http.write_response(mut tx, http.Response.text(status, json.clone()), HTTP_DATE, closes, .Full)
     sock.write_all(tx.view_of(), deadline_in(1_000))?
 }
 
 fn send_frame(mut ws: http.Socket, opcode: u8, payload: [u8])
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error } {
     ws.write_all(http.ws_encode_frame(true, opcode, payload, .None).view_of(), deadline_in(1_000))?
 }
 
 fn accept_bot(listener: std.os.Fd, deadline: u64, shards: u64, mut log: FakeDiscordLog, logins_left: Vec<u64> = []) -> Option<(http.Socket, str)>
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks }
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls, std.tasks.Tasks }
     fails { std.sys.IoError, tls.Error, std.Malformed } {
     while accept_before(listener, deadline) is .Some(accepted) {
         let sock = move accepted
@@ -139,7 +139,7 @@ fn accept_bot(listener: std.os.Fd, deadline: u64, shards: u64, mut log: FakeDisc
 }
 
 fn answer_setup(mut sock: http.Socket, shards: u64, mut log: FakeDiscordLog, logins_left: Vec<u64>) -> Option<str>
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error, std.Malformed } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error, std.Malformed } {
     let FakeRequest { call, websocket_key } = read_request(mut sock)?
     if websocket_key != "" {
         let tx = std.bytes.Bytes.new()
@@ -159,7 +159,7 @@ fn answer_setup(mut sock: http.Socket, shards: u64, mut log: FakeDiscordLog, log
 }
 
 fn fake_discord_serve(listener: std.os.Fd, script: FakeDiscordScript, timeout_ms: u64) -> FakeDiscordLog
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls, std.tasks.Tasks } {
     let log = FakeDiscordLog {}
     try { play_script(listener, script, timeout_ms, mut log)? } catch {
         std.sys.IoError { path, kind } => log.problem = "socket error: $kind $path",
@@ -170,12 +170,12 @@ fn fake_discord_serve(listener: std.os.Fd, script: FakeDiscordScript, timeout_ms
 }
 
 fn send_text(mut ws: http.Socket, json: str)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error } {
     send_frame(mut ws, http.WS_OPCODE_TEXT, json)?
 }
 
 fn send_close(mut ws: http.Socket, code: u16, reason: str)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error } {
     let close = std.bytes.Bytes.new()
     close.push_u16_be(code)
     close.push_str(reason)
@@ -183,7 +183,7 @@ fn send_close(mut ws: http.Socket, code: u16, reason: str)
 }
 
 fn send_event(mut ws: http.Socket, seq: u64, name: str, json: str)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error } {
     send_text(mut ws, event_text(seq, name, json))?
 }
 
@@ -192,7 +192,7 @@ fn event_text(seq: u64, name: str, json: str) -> str { "{\"op\":0,\"s\":$seq,\"t
 struct Packer { encoder: std.compress.zstd.Encoder, packs: bool }
 
 fn send_payload(mut ws: http.Socket, mut packer: Packer, json: str)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error } {
     if !packer.packs { return send_text(mut ws, json)? }
     let packed: Vec<u8> = []
     packer.encoder.push(std.bytes.of_str(json), mut packed)
@@ -201,7 +201,7 @@ fn send_payload(mut ws: http.Socket, mut packer: Packer, json: str)
 }
 
 fn play_script(listener: std.os.Fd, script: FakeDiscordScript, timeout_ms: u64, mut log: FakeDiscordLog)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks }
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls, std.tasks.Tasks }
     fails { std.sys.IoError, tls.Error, std.Malformed } {
     let deadline = deadline_in(timeout_ms)
     for i in 0..script.interruptions.len() + 1 {
@@ -216,7 +216,7 @@ fn play_script(listener: std.os.Fd, script: FakeDiscordScript, timeout_ms: u64, 
 fn play_connection(
     listener: std.os.Fd, mut ws: http.Socket, path: str, script: FakeDiscordScript,
     interruption: Option<Interruption>, deadline: u64, mut log: FakeDiscordLog,
-) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, tls.Error, std.Malformed } {
+) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } fails { std.sys.IoError, tls.Error, std.Malformed } {
     let packer = Packer { encoder: std.compress.zstd.Encoder.new(), packs: path.contains("compress=zstd-stream") }
     send_payload(mut ws, mut packer, "{\"op\":10,\"d\":{\"heartbeat_interval\":${script.heartbeat_ms}}}")?
     let resume_url = "ws://127.0.0.1:${std.sys.Net.local_port(listener)?}/resume"

@@ -47,14 +47,14 @@ test "a shard coming back only forgets its own servers" {
 }
 
 priv fn serve_shard(listener: std.os.Fd, shards: u64, all_ready: std.sync.Atomic<u64>, last_code: u16) -> FakeDiscordLog
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls, std.tasks.Tasks } {
     let log = FakeDiscordLog {}
     try { serve_one_shard(listener, shards, all_ready, last_code, mut log)? } catch { std.sys.IoError { .. } | std.Malformed { .. } => log.problem = "connection failed", err => log.problem = "tls error: $err" }
     log
 }
 
 priv fn serve_one_shard(listener: std.os.Fd, shards: u64, all_ready: std.sync.Atomic<u64>, last_code: u16, mut log: FakeDiscordLog)
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } fails { std.sys.IoError, tls.Error, std.Malformed } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls, std.tasks.Tasks } fails { std.sys.IoError, tls.Error, std.Malformed } {
     let deadline = deadline_in(15_000)
     let .Some((sock, path)) = accept_bot(listener, deadline, shards, mut log)? else { log.problem = "no bot connected"; return }
     let ws = move sock
@@ -78,7 +78,7 @@ priv fn serve_one_shard(listener: std.os.Fd, shards: u64, all_ready: std.sync.At
 priv struct ShardRun { identities: Vec<str>, readies: u64, ended: Option<GatewayError>, problems: Vec<str> }
 
 priv fn run_against(listener: std.os.Fd, bot: Bot, gateway: GatewayConfig, shards: u64, last_code: u16) -> ShardRun
-    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, http.Client, std.tasks.Tasks, std.Log } {
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, tls.Tls, std.sys.TlsRoots, http.HostLookup, http.Client, std.tasks.Tasks, std.Log } {
     let all_ready = std.sync.Atomic.new(0u64)
     let readies = std.sync.Atomic.new(0u64)
     provide { bloodcord.Live(bot, gateway) } {
@@ -121,7 +121,7 @@ test "as many shards connect as Discord recommends, and one fatal error stops th
 }
 
 priv fn serve_twice(listener: std.os.Fd, comes_back: bool, first: std.sync.Atomic<u64>, second: std.sync.Atomic<u64>) -> str
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls, std.tasks.Tasks } {
     let before = serve_shard(listener, 1, first, 4011)
     if !comes_back { return before.problem }
     scope {
@@ -206,7 +206,7 @@ test "a bot knows which servers another process handles once it knows its shards
     assert is_elsewhere(bot, guild(FIRST_ON[0])) && !is_elsewhere(bot, guild(FIRST_ON[1]))
 }
 
-priv fn answer_one_login_left(listener: std.os.Fd) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+priv fn answer_one_login_left(listener: std.os.Fd) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls, std.tasks.Tasks } {
     let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return "no request" }
     let sock = move accepted
     let path = try {
