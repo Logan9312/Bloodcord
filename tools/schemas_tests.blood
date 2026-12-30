@@ -1,0 +1,21 @@
+namespace generate
+
+test "a field is required only when every schema requires it, including inherited fields" {
+    let document = Document { contents: [] }
+    let root = document.object([])
+    let first = document.parse(r#"{
+        "properties":{"title":{"type":"string"}},
+        "required":["title"],
+        "allOf":[{"properties":{"enabled":{"type":"boolean"}},"required":["enabled"]}]
+    }"#)?
+    let second = document.parse(r#"{
+        "properties":{"title":{"type":"string"},"enabled":{"type":"boolean"}},
+        "required":["enabled"]
+    }"#)?
+    let g = Generator { document, paths: root, schemas: root, rules: Rules.new() }
+    g.structs.insert("Example", Struct { schemas: [first, second] })
+    let fields = g.struct_rows("Example")?
+    assert fields.len() == 2
+    assert fields[0].field == "title" && !fields[0].always
+    assert fields[1].field == "enabled" && fields[1].always
+}

@@ -134,7 +134,7 @@ pub fn Generator.read_reply(mut g: Generator, call: Node, name: str) -> Reply fa
         }
     }
     if kinds.len() > 1 { fail Unhandled { problem: "$name replies with one of ${listed(kinds.items())}; add them to OneType" } }
-    let kind = if kinds.is_empty() { "" } else { kinds.items()[0].clone() }
+    let kind = if kinds.is_empty() { "" } else { kinds.items_view()[0].clone() }
     let maybe_empty = kind != "" && can_be_empty && !g.rules.has(.AlwaysHasReply, name)
     Reply { kind, maybe_empty, is_csv }
 }
