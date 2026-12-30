@@ -16,7 +16,7 @@ pub fn Document.add(mut document: Document, move content: Content) -> Node {
 }
 
 pub fn Document.parse(mut document: Document, json: str) -> Node fails { Unhandled } {
-    try { document.read(std.json.Cursor.new(std.bytes.of_str(json)))? } catch {
+    try { document.read(std.json.Cursor.new(json))? } catch {
         std.json.Bad { at, .. } => fail Unhandled { problem: "unreadable JSON at byte $at" },
     }
 }
@@ -55,11 +55,10 @@ pub fn Document.object(mut document: Document, fields: Vec<(str, Node)>) -> Node
 }
 
 pub fn Document.set(mut document: Document, node: Node, name: str, value: Node) {
-    if document.contents[node.at] is .Object(fields) {
-        let changed = fields.clone()
-        changed.insert(name.clone(), value)
-        document.contents[node.at] = .Object(changed)
-    }
+    if !document.is_object(node) { return }
+    let .Object(fields) = std.mem.replace(mut document.contents[node.at], Content.Object(Map.new())) else { assert false; return }
+    fields.insert(name.clone(), value)
+    document.contents[node.at] = .Object(fields)
 }
 
 pub fn Document.fields(document: Document, node: Node) -> Vec<(str, Node)> {
@@ -68,6 +67,11 @@ pub fn Document.fields(document: Document, node: Node) -> Vec<(str, Node)> {
 
 pub fn Document.items(document: Document, node: Node) -> Vec<Node> {
     if document.contents[node.at] is .List(items) { items.clone() } else { [] }
+}
+
+pub fn Document.only_description(document: Document, node: Node) -> bool {
+    let .Object(fields) = document.contents[node.at] else { return true }
+    fields.is_empty() || fields.len() == 1 && fields.contains("description")
 }
 
 pub fn Document.is_object(document: Document, node: Node) -> bool { document.contents[node.at] is .Object(_) }
@@ -134,6 +138,9 @@ pub fn Document.referenced(document: Document, node: Node) -> Option<str> {
 pub fn Document.kinds(document: Document, node: Node) -> Vec<str> {
     match document.get(node, "type") {
         .None => [],
-        .Some(found) => if document.items(found).is_empty() { [document.text(found)] } else { [document.text(item) for item in document.items(found)] },
+        .Some(found) => {
+            if document.contents[found.at] is .List(items) && !items.is_empty() { return [document.text(item) for item in items] }
+            [document.text(found)]
+        },
     }
 }
