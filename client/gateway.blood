@@ -16,6 +16,7 @@ priv const OP_HELLO: u32 = 10
 priv const OP_HEARTBEAT_ACK: u32 = 11
 
 priv const HELLO_TIMEOUT_MS: u64 = 20_000
+priv const LOGIN_ANSWER_MS: u64 = 60_000
 priv const SEND_TIMEOUT_MS: u64 = 10_000
 priv const COMMAND_CHECK_MS: u64 = 100
 priv const LARGEST_SENT_BYTES: u64 = 4_096
@@ -173,9 +174,11 @@ priv fn gateway_session(
     let beat = Heartbeat { interval_ms, next_at: http.read_deadline(std.sys.Clock.now(), random_first_delay_ms), acked: true }
     connection_opened(mut sent)
     send_opening(mut conn, bot, login, opening, logins, mut progress, mut sent)?
+    let answer_by = http.read_deadline(std.sys.Clock.now(), bot.login_answer_ms)
 
     while !std.tasks.scope_cancelled() {
         if progress.ready_at is .Some(_) { send_waiting_commands(mut conn, bot.commands, login, mut sent)? }
+        if progress.ready_at is .None && std.sys.Clock.now() >= answer_by { fail .Unresponsive }
         if std.sys.Clock.now() >= beat.next_at {
             if !beat.acked { fail .Unresponsive }
             heartbeat_send(mut conn, link.last_seq)?

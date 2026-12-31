@@ -109,9 +109,9 @@ test "slash commands are handled at the same time" {
 priv const IDENTIFIED: str = "/?v=10&encoding=json 2 "
 priv const RESUMED_AT_1: str = r#"/resume/?v=10&encoding=json 6 {"token":"test-token","session_id":"session","seq":1}"#
 
-priv fn openings_after(listener: std.os.Fd, move interruption: Interruption) -> Vec<str>
+priv fn openings_after(listener: std.os.Fd, move interruptions: Vec<Interruption>) -> Vec<str>
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll, tls.Tls, std.tasks.Tasks, std.Log, Gateway, Rest, std.test.Asserts } {
-    let (seen, ended) = play(listener, FakeDiscordScript { heartbeat_ms: 50, interruptions: [interruption], ..ping_script() }) { move event =>
+    let (seen, ended) = play(listener, FakeDiscordScript { heartbeat_ms: 50, interruptions, ..ping_script() }) { move event =>
         match event {
             .InteractionCreate(interaction) => try interaction.reply("Pong!")
             _ => .Ok(())
@@ -131,7 +131,7 @@ test "a dropped connection resumes and receives what it missed" {
         let bot = local_bot(listener)?
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
-            std.test.assert_eq("openings", openings_after(listener, .Drop), [IDENTIFIED, RESUMED_AT_1])
+            std.test.assert_eq("openings", openings_after(listener, [.Drop]), [IDENTIFIED, RESUMED_AT_1])
         }
     }
 }
@@ -145,7 +145,7 @@ test "a compressed connection reads events, and resumes compressed" {
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
             let compressed: Vec<str> = [opening.replace("json ", "json&compress=zstd-stream ") for opening in [IDENTIFIED, RESUMED_AT_1]]
-            std.test.assert_eq("openings", openings_after(listener, .Drop), compressed)
+            std.test.assert_eq("openings", openings_after(listener, [.Drop]), compressed)
         }
     }
 }
@@ -163,7 +163,7 @@ test "a connection that ignores heartbeats is replaced and resumed" {
         let bot = local_bot(listener)?
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
-            std.test.assert_eq("openings", openings_after(listener, .IgnoreHeartbeats), [IDENTIFIED, RESUMED_AT_1])
+            std.test.assert_eq("openings", openings_after(listener, [.IgnoreHeartbeats]), [IDENTIFIED, RESUMED_AT_1])
         }
     }
 }
@@ -176,7 +176,35 @@ test "a reconnect request resumes" {
         let bot = local_bot(listener)?
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
-            std.test.assert_eq("openings", openings_after(listener, .AskToReconnect), [IDENTIFIED, RESUMED_AT_1])
+            std.test.assert_eq("openings", openings_after(listener, [.AskToReconnect]), [IDENTIFIED, RESUMED_AT_1])
+        }
+    }
+}
+
+test "a login that Discord never answers is tried again" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let gateway = local_gateway(listener)?
+        let bot = local_bot(listener)?
+        defer bot.close()
+        bot.login_answer_ms = 300
+        provide { bloodcord.Live(bot, gateway) } {
+            std.test.assert_eq("openings", openings_after(listener, [.IgnoreLogin]), [IDENTIFIED, IDENTIFIED])
+        }
+    }
+}
+
+test "a resume that Discord never answers is tried again at the usual address" {
+    provide { TestHost, http.Client.Reactor(LOCAL_HTTP) } {
+        let listener = fake_discord_listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let gateway = local_gateway(listener)?
+        let bot = local_bot(listener)?
+        defer bot.close()
+        bot.login_answer_ms = 300
+        provide { bloodcord.Live(bot, gateway) } {
+            std.test.assert_eq("openings", openings_after(listener, [.Drop, .IgnoreLogin]), [IDENTIFIED, RESUMED_AT_1, RESUMED_AT_1.replace("/resume/", "/")])
         }
     }
 }
@@ -189,7 +217,7 @@ test "a session that timed out is replaced by a new one" {
         let bot = local_bot(listener)?
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
-            std.test.assert_eq("openings", openings_after(listener, .Close { code: 4009 }), [IDENTIFIED, IDENTIFIED])
+            std.test.assert_eq("openings", openings_after(listener, [.Close { code: 4009 }]), [IDENTIFIED, IDENTIFIED])
         }
     }
 }
