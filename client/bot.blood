@@ -9,6 +9,7 @@ pub struct Bot {
     priv commands: std.sync.Shared<std.sync.Mutex<CommandQueue>>,
     priv sessions: std.sync.Shared<std.sync.Mutex<Map<u64, GatewaySession>>>,
     priv stopped: std.sync.Channel<()>,
+    priv login_answer_ms: u64,
 }
 
 pub fn bot(token: str, config: Config = Config {}) -> Bot {
@@ -19,6 +20,7 @@ pub fn bot(token: str, config: Config = Config {}) -> Bot {
         commands: std.sync.Shared.new_mutex<CommandQueue>(CommandQueue {}),
         sessions: std.sync.Shared.new_mutex<Map<u64, GatewaySession>>(Map.new<u64, GatewaySession>()),
         stopped: std.sync.Channel.new<()>(0),
+        login_answer_ms: LOGIN_ANSWER_MS,
     }
 }
 
