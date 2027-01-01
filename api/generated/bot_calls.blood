@@ -240,7 +240,7 @@ pub fn Bot.delete_channel_permission_overwrite(bot: Bot, channel_id: ChannelId, 
     provide { CallsFrom(bot) } { delete_channel_permission_overwrite(channel_id, overwrite_id)? }
 }
 
-pub fn Bot.get_answer_voters(bot: Bot, channel_id: ChannelId, message_id: MessageId, answer_id: i64, query: GetAnswerVotersQuery = GetAnswerVotersQuery {}) -> PollAnswerDetails needs { CallsDiscord } fails { ApiError } {
+pub fn Bot.get_answer_voters(bot: Bot, channel_id: ChannelId, message_id: MessageId, answer_id: Range1To10, query: GetAnswerVotersQuery = GetAnswerVotersQuery {}) -> PollAnswerDetails needs { CallsDiscord } fails { ApiError } {
     provide { CallsFrom(bot) } { get_answer_voters(channel_id, message_id, answer_id, query)? }
 }
 

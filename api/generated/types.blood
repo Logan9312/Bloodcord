@@ -375,8 +375,8 @@ pub struct AutoModerationTriggerMetadata {
 
 @derive(std.Json, Eq, std.Show)
 pub struct BanUserFromGuild {
-    @std.Json(omit_empty) pub delete_message_seconds: Option<i64> = .None,
-    @std.Json(omit_empty) pub delete_message_days: Option<i64> = .None,
+    @std.Json(omit_empty) pub delete_message_seconds: Option<AtMost604800> = .None,
+    @std.Json(omit_empty) pub delete_message_days: Option<AtMost7> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -430,7 +430,7 @@ pub struct BulkBanResult {
 @derive(std.Json, Eq, std.Show)
 pub struct BulkBanUsers {
     pub user_ids: Vec<UserId>,
-    @std.Json(omit_empty) pub delete_message_seconds: Option<i64> = .None,
+    @std.Json(omit_empty) pub delete_message_seconds: Option<AtMost604800> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -455,7 +455,7 @@ pub struct BulkRemoveInviteTargetUsers {
 @derive(std.Json, Eq, std.Show)
 pub struct BulkUpdateGuildChannelsBody {
     @std.Json(omit_empty) pub id: std.FieldPatch<ChannelId> = .Unchanged,
-    @std.Json(omit_empty) pub position: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub position: std.FieldPatch<u64> = .Unchanged,
     @std.Json(omit_empty) pub parent_id: std.FieldPatch<ChannelId> = .Unchanged,
     @std.Json(omit_empty) pub lock_permissions: std.FieldPatch<bool> = .Unchanged,
 }
@@ -520,19 +520,19 @@ pub struct ChannelEdit {
     @std.Json(omit_empty) pub name: std.FieldPatch<str> = .Unchanged,
     @std.Json(omit_empty) pub icon: std.FieldPatch<str> = .Unchanged,
     @std.Json(omit_empty) pub type: std.FieldPatch<ChannelType> = .Unchanged,
-    @std.Json(omit_empty) pub position: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub position: std.FieldPatch<u64> = .Unchanged,
     @std.Json(omit_empty) pub topic: std.FieldPatch<str> = .Unchanged,
-    @std.Json(omit_empty) pub bitrate: std.FieldPatch<i64> = .Unchanged,
-    @std.Json(omit_empty) pub user_limit: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub bitrate: std.FieldPatch<AtLeast8000> = .Unchanged,
+    @std.Json(omit_empty) pub user_limit: std.FieldPatch<u64> = .Unchanged,
     @std.Json(omit_empty) pub nsfw: std.FieldPatch<bool> = .Unchanged,
-    @std.Json(omit_empty) pub rate_limit_per_user: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub rate_limit_per_user: std.FieldPatch<AtMost21600> = .Unchanged,
     @std.Json(omit_empty) pub parent_id: std.FieldPatch<ChannelId> = .Unchanged,
     @std.Json(omit_empty) pub permission_overwrites: std.FieldPatch<Vec<PermissionOverwrite>> = .Unchanged,
     @std.Json(omit_empty) pub rtc_region: std.FieldPatch<str> = .Unchanged,
     @std.Json(omit_empty) pub video_quality_mode: std.FieldPatch<VideoQualityMode> = .Unchanged,
     @std.Json(omit_empty) pub default_auto_archive_duration: std.FieldPatch<ThreadAutoArchiveDuration> = .Unchanged,
     @std.Json(omit_empty) pub default_reaction_emoji: std.FieldPatch<DefaultReactionEmoji> = .Unchanged,
-    @std.Json(omit_empty) pub default_thread_rate_limit_per_user: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub default_thread_rate_limit_per_user: std.FieldPatch<AtMost21600> = .Unchanged,
     @std.Json(omit_empty) pub default_sort_order: std.FieldPatch<ThreadSortOrder> = .Unchanged,
     @std.Json(omit_empty) pub default_forum_layout: std.FieldPatch<ForumLayout> = .Unchanged,
     @std.Json(omit_empty) pub default_tag_setting: std.FieldPatch<ThreadSearchTagSetting> = .Unchanged,
@@ -568,7 +568,7 @@ pub struct ChannelSelect {
 @derive(std.Json, Eq, std.Show)
 pub struct Checkbox {
     pub type: ComponentType = .Checkbox,
-    @std.Json(omit_empty) pub id: Option<i64> = .None,
+    @std.Json(omit_empty) pub id: Option<u64> = .None,
     pub custom_id: str,
     @std.Json(omit_empty) pub default: Option<bool> = .None,
 }
@@ -576,10 +576,10 @@ pub struct Checkbox {
 @derive(std.Json, Eq, std.Show)
 pub struct CheckboxGroup {
     pub type: ComponentType = .CheckboxGroup,
-    @std.Json(omit_empty) pub id: Option<i64> = .None,
+    @std.Json(omit_empty) pub id: Option<u64> = .None,
     pub custom_id: str,
-    @std.Json(omit_empty) pub min_values: Option<i64> = .None,
-    @std.Json(omit_empty) pub max_values: Option<i64> = .None,
+    @std.Json(omit_empty) pub min_values: Option<AtMost10> = .None,
+    @std.Json(omit_empty) pub max_values: Option<Range1To10> = .None,
     @std.Json(omit_empty) pub required: Option<bool> = .None,
     pub options: Vec<CheckboxGroupOption>,
 }
@@ -595,7 +595,7 @@ pub struct CheckboxGroupOption {
 @derive(std.Json, Eq, std.Show)
 pub struct Collapsible {
     pub type: ComponentType = .Collapsible,
-    @std.Json(omit_empty) pub id: Option<i64> = .None,
+    @std.Json(omit_empty) pub id: Option<u64> = .None,
     pub items: Vec<CollapsibleItem>,
 }
 
@@ -610,10 +610,10 @@ pub struct CollapsibleItem {
 @derive(std.Json, Eq, std.Show)
 pub struct ColorPicker {
     pub type: ComponentType = .ColorPicker,
-    @std.Json(omit_empty) pub id: Option<i64> = .None,
+    @std.Json(omit_empty) pub id: Option<u64> = .None,
     pub custom_id: str,
     @std.Json(omit_empty) pub required: Option<bool> = .None,
-    @std.Json(omit_empty) pub default: Option<i64> = .None,
+    @std.Json(omit_empty) pub default: Option<AtMost16777215> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -687,7 +687,7 @@ pub struct CreateGuildTemplate {
 
 @derive(std.Json, Eq, std.Show)
 pub struct CreateLobby {
-    @std.Json(omit_empty) pub idle_timeout_seconds: Option<i64> = .None,
+    @std.Json(omit_empty) pub idle_timeout_seconds: Option<Range5To604800> = .None,
     @std.Json(omit_empty) pub members: Vec<LobbyMember> = [],
     @std.Json(omit_empty) pub metadata: Map<str, str> = Map.new<str, str>(),
     @std.Json(omit_empty) pub flags: Option<i64> = .None,
@@ -697,7 +697,7 @@ pub struct CreateLobby {
 
 @derive(std.Json, Eq, std.Show)
 pub struct CreateOrJoinLobby {
-    @std.Json(omit_empty) pub idle_timeout_seconds: Option<i64> = .None,
+    @std.Json(omit_empty) pub idle_timeout_seconds: Option<Range5To604800> = .None,
     @std.Json(omit_empty) pub lobby_metadata: Map<str, str> = Map.new<str, str>(),
     @std.Json(omit_empty) pub member_metadata: Map<str, str> = Map.new<str, str>(),
     pub secret: str,
@@ -745,8 +745,8 @@ pub struct CustomClientTheme {
 @derive(std.Json, Eq, std.Show)
 pub struct CustomClientThemeShare {
     pub colors: Vec<str>,
-    pub gradient_angle: i64,
-    pub base_mix: i64,
+    pub gradient_angle: AtMost360,
+    pub base_mix: AtMost100,
     @std.Json(omit_empty) pub base_theme: Option<MessageShareCustomUserThemeBaseTheme> = .None,
 }
 
@@ -770,7 +770,7 @@ pub struct DynamicProfileField {
 
 @derive(std.Json, Eq, std.Show)
 pub struct EditLobby {
-    @std.Json(omit_empty) pub idle_timeout_seconds: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub idle_timeout_seconds: std.FieldPatch<Range5To604800> = .Unchanged,
     @std.Json(omit_empty) pub metadata: std.FieldPatch<Map<str, str>> = .Unchanged,
     @std.Json(omit_empty) pub members: std.FieldPatch<Vec<LobbyMember>> = .Unchanged,
     @std.Json(omit_empty) pub flags: std.FieldPatch<i64> = .Unchanged,
@@ -926,10 +926,10 @@ pub struct FileComponent {
 @derive(std.Json, Eq, std.Show)
 pub struct FileUpload {
     pub type: ComponentType = .FileUpload,
-    @std.Json(omit_empty) pub id: Option<i64> = .None,
+    @std.Json(omit_empty) pub id: Option<u64> = .None,
     pub custom_id: str,
-    @std.Json(omit_empty) pub min_values: Option<i64> = .None,
-    @std.Json(omit_empty) pub max_values: Option<i64> = .None,
+    @std.Json(omit_empty) pub min_values: Option<AtMost10> = .None,
+    @std.Json(omit_empty) pub max_values: Option<Range1To10> = .None,
     @std.Json(omit_empty) pub required: Option<bool> = .None,
     @std.Json(omit_empty) pub file_types: Vec<str> = [],
 }
@@ -1183,19 +1183,19 @@ pub struct GuildBan {
 pub struct GuildChannelCreate {
     @std.Json(omit_empty) pub type: Option<ChannelType> = .None,
     pub name: str,
-    @std.Json(omit_empty) pub position: Option<i64> = .None,
+    @std.Json(omit_empty) pub position: Option<u64> = .None,
     @std.Json(omit_empty) pub topic: str = "",
-    @std.Json(omit_empty) pub bitrate: Option<i64> = .None,
-    @std.Json(omit_empty) pub user_limit: Option<i64> = .None,
+    @std.Json(omit_empty) pub bitrate: Option<AtLeast8000> = .None,
+    @std.Json(omit_empty) pub user_limit: Option<u64> = .None,
     @std.Json(omit_empty) pub nsfw: Option<bool> = .None,
-    @std.Json(omit_empty) pub rate_limit_per_user: Option<i64> = .None,
+    @std.Json(omit_empty) pub rate_limit_per_user: Option<AtMost21600> = .None,
     @std.Json(omit_empty) pub parent_id: Option<ChannelId> = .None,
     @std.Json(omit_empty) pub permission_overwrites: Vec<PermissionOverwrite> = [],
     @std.Json(omit_empty) pub rtc_region: str = "",
     @std.Json(omit_empty) pub video_quality_mode: Option<VideoQualityMode> = .None,
     @std.Json(omit_empty) pub default_auto_archive_duration: Option<ThreadAutoArchiveDuration> = .None,
     @std.Json(omit_empty) pub default_reaction_emoji: Option<DefaultReactionEmoji> = .None,
-    @std.Json(omit_empty) pub default_thread_rate_limit_per_user: Option<i64> = .None,
+    @std.Json(omit_empty) pub default_thread_rate_limit_per_user: Option<AtMost21600> = .None,
     @std.Json(omit_empty) pub default_sort_order: Option<ThreadSortOrder> = .None,
     @std.Json(omit_empty) pub default_forum_layout: Option<ForumLayout> = .None,
     @std.Json(omit_empty) pub default_tag_setting: Option<ThreadSearchTagSetting> = .None,
@@ -1659,9 +1659,9 @@ pub struct InviteChannelRecipient {
 
 @derive(std.Json, Eq, std.Show)
 pub struct InviteCreate {
-    @std.Json(omit_empty) pub max_age: Option<i64> = .None,
+    @std.Json(omit_empty) pub max_age: Option<AtMost5184000> = .None,
     @std.Json(omit_empty) pub temporary: Option<bool> = .None,
-    @std.Json(omit_empty) pub max_uses: Option<i64> = .None,
+    @std.Json(omit_empty) pub max_uses: Option<AtMost100> = .None,
     @std.Json(omit_empty) pub unique: Option<bool> = .None,
     @std.Json(omit_empty) pub target_user_id: Option<UserId> = .None,
     @std.Json(omit_empty) pub target_application_id: Option<ApplicationId> = .None,
@@ -1702,7 +1702,7 @@ pub struct InviteGuildRole {
 @derive(std.Json, Eq, std.Show)
 pub struct Label {
     pub type: ComponentType = .Label,
-    @std.Json(omit_empty) pub id: Option<i64> = .None,
+    @std.Json(omit_empty) pub id: Option<u64> = .None,
     pub label: str,
     @std.Json(omit_empty) pub description: str = "",
     pub component: LabelComponent,
@@ -1804,7 +1804,7 @@ pub struct MentionableSelect {
 @derive(std.Json, Eq, std.Show)
 pub struct MenuActionItem {
     pub type: ComponentType = .MenuActionItem,
-    @std.Json(omit_empty) pub id: Option<i64> = .None,
+    @std.Json(omit_empty) pub id: Option<u64> = .None,
     pub label: str,
     @std.Json(omit_empty) pub custom_id: str = "",
     @std.Json(omit_empty) pub url: str = "",
@@ -2104,7 +2104,7 @@ pub struct OnboardingPromptOptionEdit {
 @derive(std.Json, Eq, std.Show)
 pub struct OverflowMenu {
     pub type: ComponentType = .OverflowMenu,
-    @std.Json(omit_empty) pub id: Option<i64> = .None,
+    @std.Json(omit_empty) pub id: Option<u64> = .None,
     pub groups: Vec<OverflowMenuGroup>,
 }
 
@@ -2213,7 +2213,7 @@ pub struct PollCreate {
     pub answers: Vec<PollAnswer>,
     @std.Json(omit_empty) pub allow_multiselect: Option<bool> = .None,
     @std.Json(omit_empty) pub layout_type: Option<PollLayoutType> = .None,
-    @std.Json(omit_empty) pub duration: Option<i64> = .None,
+    @std.Json(omit_empty) pub duration: Option<Range1To768> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)
@@ -2289,7 +2289,7 @@ pub struct ProvisionalToken {
 
 @derive(std.Json, Eq, std.Show)
 pub struct PruneGuild {
-    @std.Json(omit_empty) pub days: Option<i64> = .None,
+    @std.Json(omit_empty) pub days: Option<Range1To30> = .None,
     @std.Json(omit_empty) pub compute_prune_count: Option<bool> = .None,
     @std.Json(omit_empty) pub include_roles: Vec<RoleId> = [],
 }
@@ -2303,7 +2303,7 @@ pub struct PurchaseNotification {
 @derive(std.Json, Eq, std.Show)
 pub struct RadioGroup {
     pub type: ComponentType = .RadioGroup,
-    @std.Json(omit_empty) pub id: Option<i64> = .None,
+    @std.Json(omit_empty) pub id: Option<u64> = .None,
     pub custom_id: str,
     @std.Json(omit_empty) pub required: Option<bool> = .None,
     pub options: Vec<RadioGroupOption>,
@@ -2382,7 +2382,7 @@ pub struct RoleColors {
 pub struct RoleCreate {
     @std.Json(omit_empty) pub name: str = "",
     @std.Json(omit_empty) pub permissions: Option<Flags<Permission>> = .None,
-    @std.Json(omit_empty) pub color: Option<i64> = .None,
+    @std.Json(omit_empty) pub color: Option<AtMost16777215> = .None,
     @std.Json(omit_empty) pub colors: Option<RoleColors> = .None,
     @std.Json(omit_empty) pub hoist: Option<bool> = .None,
     @std.Json(omit_empty) pub mentionable: Option<bool> = .None,
@@ -2394,7 +2394,7 @@ pub struct RoleCreate {
 pub struct RoleEdit {
     @std.Json(omit_empty) pub name: std.FieldPatch<str> = .Unchanged,
     @std.Json(omit_empty) pub permissions: std.FieldPatch<Flags<Permission>> = .Unchanged,
-    @std.Json(omit_empty) pub color: std.FieldPatch<i64> = .Unchanged,
+    @std.Json(omit_empty) pub color: std.FieldPatch<AtMost16777215> = .Unchanged,
     @std.Json(omit_empty) pub colors: std.FieldPatch<RoleColors> = .Unchanged,
     @std.Json(omit_empty) pub hoist: std.FieldPatch<bool> = .Unchanged,
     @std.Json(omit_empty) pub mentionable: std.FieldPatch<bool> = .Unchanged,
@@ -2687,7 +2687,7 @@ pub struct TextInput {
 pub struct ThreadCreate {
     pub name: str,
     @std.Json(omit_empty) pub auto_archive_duration: Option<ThreadAutoArchiveDuration> = .None,
-    @std.Json(omit_empty) pub rate_limit_per_user: Option<i64> = .None,
+    @std.Json(omit_empty) pub rate_limit_per_user: Option<AtMost21600> = .None,
     @std.Json(omit_empty) pub applied_tags: Vec<ForumTagId> = [],
     @std.Json(omit_empty) pub message: Option<MessageCreate> = .None,
     @std.Json(omit_empty) pub type: Option<ChannelType> = .None,
@@ -2698,7 +2698,7 @@ pub struct ThreadCreate {
 pub struct ThreadFromMessageCreate {
     pub name: str,
     @std.Json(omit_empty) pub auto_archive_duration: Option<ThreadAutoArchiveDuration> = .None,
-    @std.Json(omit_empty) pub rate_limit_per_user: Option<i64> = .None,
+    @std.Json(omit_empty) pub rate_limit_per_user: Option<AtMost21600> = .None,
 }
 
 @derive(std.Json, Eq, std.Show)

@@ -379,6 +379,28 @@ test "an integration's app is read without flags" {
     assert app.flags.bits == 0 && app.flags_new is .None
 }
 
+test "bounded request fields enforce Discord's integer ranges" {
+    assert Range1To100.check(0) is .None && Range1To100.check(1) is .Some(_) && Range1To100.check(100) is .Some(_) && Range1To100.check(101) is .None
+    assert AtMost16777215.check(0) is .Some(_) && AtMost16777215.check(16_777_215) is .Some(_) && AtMost16777215.check(16_777_216) is .None
+    assert AtLeast8000.check(7999) is .None && AtLeast8000.check(8000) is .Some(_)
+    let count: u64 = 25
+    let query = if count >= 1 && count <= 100 { ListMessagesQuery { limit: .Some(count) } } else { ListMessagesQuery {} }
+    assert query == ListMessagesQuery { limit: .Some(25) }
+    let edit = ChannelEdit { bitrate: .Set(64_000), rate_limit_per_user: .Set(60) }
+    assert std.json.encode(edit) == r#"{"bitrate":64000,"rate_limit_per_user":60}"#
+    assert std.json.decode<ChannelEdit>(r#"{"bitrate":64000,"rate_limit_per_user":60}"#)? == edit
+    assert (try std.json.decode<ChannelEdit>(r#"{"bitrate":7999}"#)).is_err()
+    assert (try std.json.decode<ChannelEdit>(r#"{"rate_limit_per_user":21601}"#)).is_err()
+    assert std.json.encode(RoleCreate { color: .Some(0xCC2233) }) == r#"{"color":13378099}"#
+    assert (try std.json.decode<RoleCreate>(r#"{"color":16777216}"#)).is_err()
+    let seen = std.sync.Channel.new<Request>(0)
+    defer std.sync.Channel.release(move seen)
+    provide { Answers(r#"{"users":[]}"#, seen) } {
+        let _ = get_answer_voters(.{ value: 5 }, .{ value: 6 }, 1, GetAnswerVotersQuery { limit: .Some(50) })?
+        assert seen.try_recv()? == Request { method: .Get, path: "/channels/5/polls/6/answers/1?limit=50" }
+    }
+}
+
 test "mixed multipart fields and files keep their order and bytes" {
     let upload = Upload { filename: "a.bin", data: [0, 255, 1, 40] }
     let parts = joined_parts([form_parts(r#"{"name":"sticker"}"#), [], [file_part("file", upload)], [file_part("more", upload)]])

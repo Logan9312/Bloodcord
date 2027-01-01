@@ -45,9 +45,14 @@ pub fn Generator.read_call(mut g: Generator, path: str, method: str, call: Node,
         let field = g.document.text_of(parameter, "name")
         let schema = g.document.need(parameter, "schema")?
         match g.document.text_of(parameter, "in") {
-            "path" => arguments.push(Argument { name: field.clone(), kind: g.type_of(schema, type_name, field)?.name }),
+            "path" => {
+                let kind = g.type_of(schema, type_name, field)?.name
+                if kind == "i64" { if g.bounded_integer([schema])? is .Some(bounded) { kind = bounded } }
+                arguments.push(Argument { name: field.clone(), kind })
+            },
             "query" => {
                 let kind = g.type_of(schema, "${type_name}Query", field)?.name
+                if kind == "i64" { if g.bounded_integer([schema])? is .Some(bounded) { kind = bounded } }
                 query.push(QueryField { name: field, kind, required: g.document.is_true(parameter, "required") })
             },
             _ => (),
