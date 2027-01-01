@@ -22,7 +22,7 @@ priv struct OAuth2Refusal { error: str, error_description: str = "" }
 pub fn OAuth2Client.exchange_code(client: OAuth2Client, code: str, redirect_uri: str, code_verifier: str = "") -> AccessToken needs { CallsDiscord } fails { ApiError } {
     let fields: Vec<(str, str)> = [("grant_type", "authorization_code"), ("code", code.clone()), ("redirect_uri", redirect_uri.clone())]
     if code_verifier != "" { fields.push(("code_verifier", code_verifier.clone())) }
-    client.request_token(fields)?
+    client.request_token(move fields)?
 }
 
 pub fn OAuth2Client.refresh(client: OAuth2Client, refresh_token: str) -> AccessToken needs { CallsDiscord } fails { ApiError } {
@@ -33,9 +33,9 @@ pub fn OAuth2Client.revoke(client: OAuth2Client, token: str) needs { CallsDiscor
     let _ = client.post_form("/oauth2/token/revoke", [("token", token.clone())])?
 }
 
-priv fn OAuth2Client.request_token(client: OAuth2Client, fields: Vec<(str, str)>) -> AccessToken needs { CallsDiscord } fails { ApiError } {
+priv fn OAuth2Client.request_token(client: OAuth2Client, move fields: Vec<(str, str)>) -> AccessToken needs { CallsDiscord } fails { ApiError } {
     let path = "/oauth2/token"
-    let reply = client.post_form(path, fields)?
+    let reply = client.post_form(path, move fields)?
     try { std.json.decode<AccessToken>(reply)? } catch {
         std.json.Bad { at, field, expected, found } => fail .UnexpectedReply {
             path, problem: "expected $expected, found $found at byte $at in ${field ?? "the reply"}", reply: "",
@@ -43,31 +43,32 @@ priv fn OAuth2Client.request_token(client: OAuth2Client, fields: Vec<(str, str)>
     }
 }
 
-priv fn OAuth2Client.post_form(client: OAuth2Client, path: str, fields: Vec<(str, str)>) -> str needs { CallsDiscord } fails { ApiError } {
+priv fn OAuth2Client.post_form(client: OAuth2Client, path: str, move fields: Vec<(str, str)>) -> str needs { CallsDiscord } fails { ApiError } {
+    if client.secret == "" { fields.push(("client_id", "${client.id}")) }
     loop {
         let answer = client.send_form(path, fields)?
-        if answer.status >= 200 && answer.status <= 299 { return answer.body.clone() }
+        if answer.status >= 200 && answer.status <= 299 { return answer.body }
         if answer.status != 429 { fail oauth2_error_from(answer) }
         wait_until(now_ms() + block_ms(block_from(answer)), "POST $path")?
     }
 }
 
 priv fn OAuth2Client.send_form(client: OAuth2Client, path: str, fields: Vec<(str, str)>) -> Answer needs { CallsDiscord } fails { ApiError } {
-    let is_public = client.secret == ""
-    let sent = fields.clone()
-    if is_public { sent.push(("client_id", "${client.id}")) }
     let form = ""
-    for (name, value) in sent {
+    for (name, value) in fields {
         if form != "" { form.push("&") }
         std.url.push_query(mut form, name, value)
     }
-    let credentials = std.enc.base64_str("${client.id}:${client.secret}", .Standard)
     try {
         let request = http.ClientRequest.new(.Post, "${client.api_url}$path")
             .with_header("User-Agent", USER_AGENT)?
             .with_header("Content-Type", "application/x-www-form-urlencoded")?
             .with_bytes_body(std.text.into_bytes(move form).into_vec())
-        answer_to(if is_public { request } else { request.with_header("Authorization", "Basic $credentials")? })?
+        if client.secret != "" {
+            let credentials = std.enc.base64_str("${client.id}:${client.secret}", .Standard)
+            request = request.with_header("Authorization", "Basic $credentials")?
+        }
+        answer_to(move request)?
     } catch {
         http.InvalidHeader.EmptyName
             | http.InvalidHeader.EmptyBearerToken

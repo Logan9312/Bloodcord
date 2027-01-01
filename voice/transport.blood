@@ -72,7 +72,7 @@ priv fn transport_seal(transport: TransportKey, counter: [u8], header: [u8], pla
             (try std.crypto.chacha20_poly1305_seal(key, short, header, plain, mut out)).is_ok()
         },
     }
-    if sealed { .Some(out.view_of().to_vec()) } else { .None }
+    if sealed { .Some(out.into_vec()) } else { .None }
 }
 
 priv fn transport_open(transport: TransportKey, counter: [u8], header: [u8], sealed: [u8]) -> Option<Vec<u8>> {
@@ -85,7 +85,7 @@ priv fn transport_open(transport: TransportKey, counter: [u8], header: [u8], sea
             (try std.crypto.chacha20_poly1305_open(key, short, header, sealed, mut out)).is_ok()
         },
     }
-    if opened { .Some(out.view_of().to_vec()) } else { .None }
+    if opened { .Some(out.into_vec()) } else { .None }
 }
 
 priv fn next_packet(mut sender: PacketSender, payload: [u8], samples: u32) -> Option<Vec<u8>> {
@@ -121,7 +121,8 @@ priv fn open_packet(transport: TransportKey, packet: [u8]) -> Option<ReceivedPac
     let start = if has_extension { 4 * ((packet[extension_at + 2].to_u64() << 8) | packet[extension_at + 3].to_u64()) } else { 0 }
     let padding: u64 = if has_padding && !plain.is_empty() { plain[plain.len() - 1].to_u64() } else { 0 }
     if start + padding > plain.len() { return .None }
-    .Some(ReceivedPacket { ssrc: std.bytes.load_u32_be(packet, 8), payload: plain.view_of()[start..plain.len() - padding].to_vec() })
+    let payload = if start == 0 && padding == 0 { plain } else { plain.view_of()[start..plain.len() - padding].to_vec() }
+    .Some(ReceivedPacket { ssrc: std.bytes.load_u32_be(packet, 8), payload })
 }
 
 priv fn opus_samples(frame: [u8]) -> Option<u32> {

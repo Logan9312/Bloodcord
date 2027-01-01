@@ -3,12 +3,12 @@ namespace bloodcord
 priv const ONLY_READY: FakeDiscordScript = FakeDiscordScript { events: [("READY", READY)], heartbeat_ms: 50 }
 
 priv fn sessions_after_stopping(listener: std.os.Fd, keep_sessions: bool) -> Vec<GatewaySession>
-    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, http.Client, std.tasks.Tasks, std.Log } fails { std.sys.IoError } {
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, tls.Tls, std.sys.Random, std.sys.TlsRoots, http.HostLookup, http.Client, std.tasks.Tasks, std.Log } fails { std.sys.IoError } {
     let gateway = GatewayConfig { keep_sessions, ..local_gateway(listener)? }
     let bot = local_bot(listener)?
     defer bot.close()
     provide { bloodcord.Live(bot, gateway) } {
-        let _ = play(listener, ONLY_READY) { event =>
+        let _ = play(listener, ONLY_READY) { move event =>
             if event is .Ready(_) { bot.stop() }
             .Ok(())
         }
@@ -29,7 +29,7 @@ test "a new process resumes a kept session and gets what it missed" {
         let bot = local_bot(listener)?
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
-            let (seen, ended) = play(listener, ping_script()) { event =>
+            let (seen, ended) = play(listener, ping_script()) { move event =>
                 match event { .InteractionCreate(interaction) => try interaction.reply("Pong!"), _ => .Ok(()) }
             }
             assert seen.problem == ""
@@ -58,7 +58,7 @@ test "a session Discord refuses is replaced by a new login, once Discord allows 
         let bot = local_bot(listener)?
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
-            let (seen, _) = play(listener, FakeDiscordScript { interruptions: [.EndSession], logins_left: [0, 0, 1], ..ping_script() }) { event =>
+            let (seen, _) = play(listener, FakeDiscordScript { interruptions: [.EndSession], logins_left: [0, 0, 1], ..ping_script() }) { move event =>
                 match event { .InteractionCreate(interaction) => try interaction.reply("Pong!"), _ => .Ok(()) }
             }
             assert seen.problem == ""

@@ -27,19 +27,29 @@ priv fn note_session(bot: Bot, shard: Shard, link: Link) {
 
 priv fn note_no_session(bot: Bot, shard: Shard) { note_session(bot, shard, Link {}) }
 
-priv fn session_for(sessions: Vec<GatewaySession>, shard: Shard) -> Option<GatewaySession> {
-    sessions.find { session => session.shard == shard.index && session.total == shard.count }
-}
-
 priv fn starting_link(bot: Bot, resume: Vec<GatewaySession>, shard: Shard) -> Link {
-    for sessions in [bot.sessions(), resume.clone()] {
-        if session_for(sessions, shard) is .Some(session) { return link_from(session) }
+    let live: Option<Link> = std.sync.Shared.with_mutex(bot.sessions) { mut open =>
+        if open.get_view(shard.index) is .Some(session) && session.total == shard.count { .Some(link_from(session)) } else { .None }
+    }
+    if live is .Some(link) { return link }
+    for session in resume {
+        if session.shard == shard.index && session.total == shard.count { return link_from(session) }
     }
     Link {}
 }
 
 priv fn shards_to_login(bot: Bot, resume: Vec<GatewaySession>, range: ShardRange) -> Vec<u64> {
-    [index for index in range.first..range.first + range.count if next_opening(starting_link(bot, resume, Shard { index, count: range.total })) is .Identify]
+    let saved = Set.new<u64>()
+    for session in resume { if session.total == range.total { let _ = saved.insert(session.shard) } }
+    std.sync.Shared.with_mutex(bot.sessions) { mut open =>
+        let needed: Vec<u64> = []
+        for index in range.first..range.first + range.count {
+            if saved.contains(index) { continue }
+            if open.get_view(index) is .Some(session) && session.total == range.total { continue }
+            needed.push(index)
+        }
+        needed
+    }
 }
 
 priv fn link_from(session: GatewaySession) -> Link {

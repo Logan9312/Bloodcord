@@ -130,13 +130,12 @@ priv fn test_leave(mut call: TestCall, user: u64, winner: u64) -> Dave needs { s
 priv fn check_everyone_hears_everyone(mut call: TestCall) needs { std.test.Asserts } fails { MlsError } {
     for speaker in 0..call.people.len() {
         let user = call.people[speaker].me
-        let frame = dave_encrypt(mut call.people[speaker], b"hello") catch { MlsError { .. } => .None }
-        assert frame is .Some(_)
+        let .Some(frame) = dave_encrypt(mut call.people[speaker], b"hello")? else { fail MlsError { why: "no audio frame for $user" } }
         for listener in 0..call.people.len() {
             if listener == speaker { continue }
-            let heard = dave_decrypt(mut call.people[listener], user, frame.clone() ?? [], call.time)?
+            let heard = dave_decrypt(mut call.people[listener], user, frame, call.time)?
             assert heard == .Some(b"hello")
-            assert dave_decrypt(mut call.people[listener], user, frame.clone() ?? [], call.time)? is .None
+            assert dave_decrypt(mut call.people[listener], user, frame, call.time)? is .None
         }
     }
 }

@@ -21,7 +21,7 @@ priv fn apply_overwrites(mut permissions: Flags<Permission>, overwrites: Vec<Per
     permissions.bits = (permissions.bits & ~deny) | allow
 }
 
-priv fn channel_permissions(guild: Guild, channel: Channel, user_id: UserId, member: GuildMember, now: Timestamp) -> Flags<Permission> {
+priv fn channel_permissions(guild: Guild, channel: Channel, user_id: UserId, member: GuildMember, now: Option<Timestamp>) -> Flags<Permission> {
     let found = guild_permissions(guild, user_id, member.roles)
     if found.has(.Administrator) { return found }
     let overwrites = channel.permission_overwrites
@@ -29,7 +29,7 @@ priv fn channel_permissions(guild: Guild, channel: Channel, user_id: UserId, mem
     apply_overwrites(mut found, overwrites) { overwrite => overwrite.id.value != guild.id.value && member.roles.contains(RoleId { value: overwrite.id.value }) }
     apply_overwrites(mut found, overwrites) { overwrite => overwrite.id.value == user_id.value }
     if !found.has(.ViewChannel) { return Flags<Permission> {} }
-    if member.communication_disabled_until is .Some(until) && until > now { found.bits &= Flags.of<Permission>([.ViewChannel, .ReadMessageHistory]).bits }
+    if now is .Some(at) && member.communication_disabled_until is .Some(until) && until > at { found.bits &= Flags.of<Permission>([.ViewChannel, .ReadMessageHistory]).bits }
     found
 }
 

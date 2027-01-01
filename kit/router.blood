@@ -13,6 +13,7 @@ priv struct ReceivedCommand {
 
 priv enum Incoming {
     Nothing,
+    Handled,
     Command(ReceivedCommand),
     Component(Interaction, MessageComponentData),
     Modal(Interaction, ModalSubmitData),
@@ -22,7 +23,6 @@ pub struct Commands {
     incoming: Incoming = .Nothing,
     definitions: Vec<ApplicationCommandCreate> = [],
     problem: Option<BadCommand> = .None,
-    handled: bool = false,
 }
 
 pub struct Events {
@@ -43,7 +43,7 @@ pub shareable service Handler {
 @inline
 pub fn Commands.route<C: Options>(mut x: Commands, command: Command<C>, run: |SlashCommand<C>| -> () from { run } fails E) fails { BadCommand, E } {
     if x.incoming is .Nothing { x.define(command.definition()) }
-    if x.chosen(command.name, .Chat) is .Some(received) {
+    if x.chosen(command.name, .Chat) is .Command(received) {
         let options = Options.read<C>(received.data)?
         run(SlashCommand<C> { interaction: received.interaction, options })?
     }
@@ -52,7 +52,7 @@ pub fn Commands.route<C: Options>(mut x: Commands, command: Command<C>, run: |Sl
 @inline
 pub fn Commands.user_command(mut x: Commands, name: str, run: |UserCommand| -> () from { run } fails E) fails { BadCommand, E } {
     if x.incoming is .Nothing { x.define(ApplicationCommandCreate { name: name.clone(), type: .Some(.User) }) }
-    if x.chosen(name, .User) is .Some(received) {
+    if x.chosen(name, .User) is .Command(received) {
         let id = target_id(received.data)?
         let user = received.data.resolved.users.get_cloned(id) ?? fail BadCommand.MissingOption { name: "target user" }
         run(UserCommand { interaction: received.interaction, user, member: received.data.resolved.members.get_cloned(id) })?
@@ -62,7 +62,7 @@ pub fn Commands.user_command(mut x: Commands, name: str, run: |UserCommand| -> (
 @inline
 pub fn Commands.message_command(mut x: Commands, name: str, run: |MessageCommand| -> () from { run } fails E) fails { BadCommand, E } {
     if x.incoming is .Nothing { x.define(ApplicationCommandCreate { name: name.clone(), type: .Some(.Message) }) }
-    if x.chosen(name, .Message) is .Some(received) {
+    if x.chosen(name, .Message) is .Command(received) {
         let id = target_id(received.data)?
         let message = received.data.resolved.messages.get_cloned(id) ?? fail BadCommand.MissingOption { name: "target message" }
         run(MessageCommand { interaction: received.interaction, message })?
@@ -71,32 +71,30 @@ pub fn Commands.message_command(mut x: Commands, name: str, run: |MessageCommand
 
 @inline
 pub fn Commands.component(mut x: Commands, custom_id: str, run: |ComponentUse| -> () from { run } fails E) fails E {
-    if x.handled { return }
-    let .Component(interaction, data) = x.incoming else { return }
-    if argument_after(data.custom_id, custom_id) is .Some(argument) {
-        x.handled = true
-        run(ComponentUse { interaction: interaction.clone(), argument, values: data.values.clone(), resolved: data.resolved.clone() })?
+    let .Component(_, incoming) = x.incoming else { return }
+    if argument_after(incoming.custom_id, custom_id) is .Some(argument) {
+        let .Component(interaction, data) = x.take_incoming() else { assert false; return }
+        run(ComponentUse { interaction, argument, values: data.values, resolved: data.resolved })?
     }
 }
 
 @inline
 pub fn Commands.modal(mut x: Commands, custom_id: str, run: |ModalSubmit| -> () from { run } fails E) fails E {
-    if x.handled { return }
-    let .Modal(interaction, data) = x.incoming else { return }
-    if argument_after(data.custom_id, custom_id) is .Some(argument) {
-        x.handled = true
-        run(ModalSubmit { interaction: interaction.clone(), argument, fields: submitted_fields(data.components), resolved: data.resolved.clone() })?
+    let .Modal(_, incoming) = x.incoming else { return }
+    if argument_after(incoming.custom_id, custom_id) is .Some(argument) {
+        let .Modal(interaction, data) = x.take_incoming() else { assert false; return }
+        run(ModalSubmit { interaction, argument, fields: submitted_fields(data.components), resolved: data.resolved })?
     }
 }
 
 @inline
 pub fn Commands.autocomplete<C>(mut x: Commands, command: Command<C>, suggest: |Typing| -> Vec<Choice> from { suggest } fails E)
     needs { Rest } fails { ApiError, E } {
-    let .Command(received) = x.incoming else { return }
-    if x.handled || !received.suggesting || received.data.name != command.name { return }
+    let .Command(incoming) = x.incoming else { return }
+    if !incoming.suggesting || incoming.data.name != command.name || !incoming.data.options.any({ option => option.focused }) { return }
+    let .Command(received) = x.take_incoming() else { assert false; return }
     for option in received.data.options {
         if option.focused {
-            x.handled = true
             let choices = suggest(Typing { option: option.name.clone(), text: typed_text(option.value) })?
             create_interaction_response(received.interaction.id, received.interaction.token, .ApplicationCommandAutocompleteResult(AutocompleteChoices { choices }))?
         }
@@ -112,12 +110,12 @@ pub fn Commands.group(mut x: Commands, group: Group, run: |mut Commands| -> () f
     }
 }
 
-priv fn Commands.chosen(mut x: Commands, name: str, type: ApplicationCommandType) -> Option<ReceivedCommand> {
-    if x.handled { return .None }
-    let .Command(received) = x.incoming else { return .None }
-    if received.suggesting || received.data.name != name || received.data.type != type { return .None }
-    x.handled = true
-    .Some(received.clone())
+priv fn Commands.take_incoming(mut x: Commands) -> Incoming { std.mem.replace(mut x.incoming, Incoming.Handled) }
+
+priv fn Commands.chosen(mut x: Commands, name: str, type: ApplicationCommandType) -> Incoming {
+    let .Command(received) = x.incoming else { return .Nothing }
+    if received.suggesting || received.data.name != name || received.data.type != type { return .Nothing }
+    x.take_incoming()
 }
 
 priv fn target_id(data: ApplicationCommandData) -> str fails { BadCommand } {
@@ -134,16 +132,16 @@ priv fn typed_text(typed: Option<Scalar>) -> str {
     }
 }
 
-priv fn Commands.define(mut x: Commands, definition: ApplicationCommandCreate) {
+priv fn Commands.define(mut x: Commands, move definition: ApplicationCommandCreate) {
     for known in x.definitions {
         if known.name == definition.name && known.type == definition.type { x.problem = .Some(.DuplicateCommand { name: definition.name.clone() }) }
     }
-    x.definitions.push(definition.clone())
+    x.definitions.push(move definition)
 }
 
 priv fn Commands.enter(x: Commands, group: Group) -> Option<Commands> {
     let .Command(received) = x.incoming else { return if x.incoming is .Nothing { .Some(Commands {}) } else { .None } }
-    if x.handled || received.data.name != group.name || !(received.data.type is .Chat) { return .None }
+    if received.data.name != group.name || !(received.data.type is .Chat) { return .None }
     let .Some(chosen) = received.data.options.get_view(0) else { return .None }
     let data = ApplicationCommandData { name: chosen.name.clone(), options: chosen.options.clone(), ..received.data.clone() }
     .Some(Commands { incoming: .Command(ReceivedCommand { interaction: received.interaction.clone(), data, suggesting: received.suggesting }) })
@@ -155,7 +153,7 @@ priv fn ApplicationCommandCreate.has_top_level_settings(x: ApplicationCommandCre
 
 priv fn Commands.leave(mut x: Commands, group: Group, inner: Commands) {
     if !(x.incoming is .Nothing) {
-        x.handled = inner.handled
+        if inner.incoming is .Handled { x.incoming = .Handled }
         return
     }
     if inner.problem is .Some(problem) { x.problem = .Some(problem.clone()) }
@@ -198,29 +196,38 @@ pub fn command_definitions() -> Vec<ApplicationCommandCreate> needs { Handler } 
     commands.definitions
 }
 
-priv fn handle(event: Event) needs { Handler } fails { HandleError } {
-    let events = Events { received: .Some(event.clone()) }
+priv fn handle(move event: Event) needs { Handler } fails { HandleError } {
+    let interaction: Option<Interaction> = if event is .InteractionCreate(received) { .Some(received.clone()) } else { .None }
+    let events = Events { received: .Some(move event) }
     read_events(mut events)?
-    if event is .InteractionCreate(interaction) { route_interaction(interaction)? }
+    let .Some(received) = interaction else { return }
+    route_interaction(move received)?
 }
 
-priv fn route_interaction(interaction: Interaction) needs { Handler } fails { HandleError } {
-    let (incoming, unknown): (Incoming, BadCommand) = match interaction.data {
-        .ApplicationCommand(data) => (
-            .Command(ReceivedCommand { interaction: interaction.clone(), data: data.clone(), suggesting: false }),
-            .UnknownCommand { name: data.name.clone() },
-        ),
-        .ApplicationCommandAutocomplete(data) => (
-            .Command(ReceivedCommand { interaction: interaction.clone(), data: data.clone(), suggesting: true }),
-            .UnknownCommand { name: data.name.clone() },
-        ),
-        .MessageComponent(data) => (.Component(interaction.clone(), data.clone()), .UnknownComponent { custom_id: data.custom_id.clone() }),
-        .ModalSubmit(data) => (.Modal(interaction.clone(), data.clone()), .UnknownComponent { custom_id: data.custom_id.clone() }),
+priv fn route_interaction(move interaction: Interaction) needs { Handler } fails { HandleError } {
+    let data = interaction.data.clone()
+    let (incoming, unknown): (Incoming, BadCommand) = match move data {
+        .ApplicationCommand(command) => {
+            let name = command.name.clone()
+            (.Command(ReceivedCommand { interaction, data: command, suggesting: false }), .UnknownCommand { name })
+        },
+        .ApplicationCommandAutocomplete(command) => {
+            let name = command.name.clone()
+            (.Command(ReceivedCommand { interaction, data: command, suggesting: true }), .UnknownCommand { name })
+        },
+        .MessageComponent(component) => {
+            let custom_id = component.custom_id.clone()
+            (.Component(interaction, component), .UnknownComponent { custom_id })
+        },
+        .ModalSubmit(modal) => {
+            let custom_id = modal.custom_id.clone()
+            (.Modal(interaction, modal), .UnknownComponent { custom_id })
+        },
         .None | .Unknown(_) => return,
     }
     let commands = Commands { incoming }
     read_commands(mut commands)?
-    if commands.handled { return }
+    if commands.incoming is .Handled { return }
     let events = Events {}
     read_events(mut events)?
     if !events.wanted.contains("INTERACTION_CREATE") { fail .Command(unknown) }
@@ -234,7 +241,7 @@ priv fn handled_events() -> Vec<str> needs { Handler, std.Log } {
     events.wanted
 }
 
-priv fn dispatch(event: Event) -> Result<(), HandleError> needs { Handler, std.Log } {
+priv fn dispatch(move event: Event) -> Result<(), HandleError> needs { Handler, std.Log } {
     if event is .Malformed { name, error, .. } { std.Log.warn("couldn't read a $name event: $error") }
-    try handle(event)
+    try handle(move event)
 }

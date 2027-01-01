@@ -1,7 +1,7 @@
 namespace bloodcord
 
 priv fn answer_with_limits(listener: std.os.Fd, requests: u64) -> Vec<str>
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } {
+    needs { std.sys.Net, std.sys.Poll, tls.Tls, std.sys.Clock, std.tasks.Tasks } {
     let callers: Vec<str> = []
     for _ in 0..requests {
         let .Some(accepted) = accept_before(listener, deadline_in(5_000)) else { return callers }
@@ -89,14 +89,14 @@ test "a bot that failed can run again, and a stopped one can't" {
         defer bot.close()
         provide { bloodcord.Live(bot, gateway) } {
             for _ in 0..2u64 {
-                let (seen, ended) = play(listener, ping_script()) { event =>
+                let (seen, ended) = play(listener, ping_script()) { move event =>
                     match event { .InteractionCreate(interaction) => try interaction.reply("Pong!"), _ => .Ok(()) }
                 }
                 assert seen.problem == ""
                 assert ended == .Some(.InvalidToken)
             }
             bot.stop()
-            assert (try run_with([]) { _event => Result<(), ApiError>.Ok(()) }) is .Ok(_)
+            assert (try run_with([]) { move _event => Result<(), ApiError>.Ok(()) }) is .Ok(_)
         }
     }
 }
@@ -105,6 +105,14 @@ test "a bot can choose how much it logs" {
     provide { Host } {
         assert std.Log.enabled(.Warn, "") && !std.Log.enabled(.Info, "")
         provide { StderrLogFrom(.Info) } { assert std.Log.enabled(.Info, "") && !std.Log.enabled(.Debug, "") }
+    }
+}
+
+test "Discord text cannot start a new log line or control the terminal" {
+    provide { std.sys.Stdio.Capture } {
+        provide { StderrLog } { std.Log.warn("hello\nworld") }
+        provide { StderrLogFrom(.Info) } { std.Log.info("café\x1b[0m") }
+        assert std.sys.Stdio.Capture.stderr_text()? == "warn: hello\\nworld\ninfo: café\\x1b[0m\n"
     }
 }
 

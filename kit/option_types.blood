@@ -30,17 +30,14 @@ pub fn chosen_text(data: ApplicationCommandData, name: str) -> str fails { BadCo
     OptionType.read<str>(data, name)?
 }
 
-priv fn find_option(data: ApplicationCommandData, name: str) -> Option<CommandOptionValue> {
-    for option in data.options {
-        if option.name == name { return .Some(option.clone()) }
-    }
-    .None
+priv fn find_option(data: ApplicationCommandData, name: str) -> Option<u64> {
+    data.options.find_index { option => option.name == name }
 }
 
 priv fn given_value(data: ApplicationCommandData, name: str, type: ApplicationCommandOptionType) -> Scalar fails { BadCommand } {
-    let option = find_option(data, name) ?? fail BadCommand.MissingOption { name: name.clone() }
-    if option.type != type { fail BadCommand.WrongOptionType { name: name.clone() } }
-    option.value ?? fail BadCommand.MissingOption { name: name.clone() }
+    let at = find_option(data, name) ?? fail BadCommand.MissingOption { name: name.clone() }
+    if data.options[at].type != type { fail BadCommand.WrongOptionType { name: name.clone() } }
+    data.options[at].value.clone() ?? fail BadCommand.MissingOption { name: name.clone() }
 }
 
 priv fn given_text(data: ApplicationCommandData, name: str, type: ApplicationCommandOptionType) -> str fails { BadCommand } {
@@ -110,7 +107,7 @@ impl OptionType for Mentionable {
     fn discord_type() -> ApplicationCommandOptionType { .Mentionable }
     fn read(data: ApplicationCommandData, name: str) -> Mentionable fails { BadCommand } {
         let id = given_text(data, name, .Mentionable)?
-        if data.resolved.users.get_view(id) is .Some(user) { return .User(user.to_owned()) }
+        if data.resolved.users.get_cloned(id) is .Some(user) { return .User(user) }
         .Role(read_resolved<Role>(data, name, .Mentionable, data.resolved.roles)?)
     }
 }

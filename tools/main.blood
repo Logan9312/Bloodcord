@@ -4,11 +4,9 @@ priv const OUTPUT: str = "../api/generated"
 
 priv const EXTRA_ENUMS: [str; 4] = ["AvailableLocalesEnum", "InteractionTypes", "InteractionContextType", "InteractionCallbackTypes"]
 
-priv fn page(pages: Map<str, str>, name: str) -> str fails { Unhandled } {
-    match pages.get_cloned(name) {
-        .Some(found) => found,
-        .None => fail Unhandled { problem: "the docs have no page $name" },
-    }
+priv fn read_page<T>(pages: Map<str, str>, name: str, read: |str| -> T fails E) -> T fails { Unhandled, E } {
+    let at = pages.index_of_opt(name) ?? fail Unhandled { problem: "the docs have no page $name" }
+    read(pages.values_view()[at])?
 }
 
 pub fn Document.add_missing_calls(mut document: Document, paths: Node, schemas: Node, missing: Node) fails { Unhandled } {
@@ -48,7 +46,7 @@ pub fn Generator.check_documented_calls(mut g: Generator, pages: Map<str, str>) 
         for item in g.document.fields(path.1) { let _ = known.insert("${std.text.ascii_upper_str(item.0)} ${without_names(path.0)}") }
     }
     let documented: Set<str> = Set.new()
-    for text in pages.values() {
+    for text in pages.values_view() {
         for route in between(text, "<Route method=\"", "</Route>") {
             let parts = route.split("\">")
             if parts.len() == 2 { let _ = documented.insert("${parts[0]} ${without_names(without_links(parts[1]))}") }
@@ -56,7 +54,7 @@ pub fn Generator.check_documented_calls(mut g: Generator, pages: Map<str, str>) 
     }
     if documented.len() < 200 { fail Unhandled { problem: "the docs no longer list their calls the way this generator reads them" } }
     let missing: Vec<str> = []
-    for call in documented.items() { if !known.contains(call) && !g.rules.has(.RetiredCall, call) { missing.push(call.clone()) } }
+    for call in documented.items_view() { if !known.contains(call) && !g.rules.has(.RetiredCall, call) { missing.push(call.clone()) } }
     if !missing.is_empty() { fail Unhandled { problem: "the docs have calls that the OpenAPI file lacks; add them to missing_calls.json: ${listed(sorted(missing))}" } }
 }
 
@@ -74,11 +72,11 @@ pub fn Generator.read_types_used_by_hand(mut g: Generator) fails { Unhandled } {
 pub fn Generator.check_names_are_unique(mut g: Generator) fails { Unhandled } {
     let taken: Set<str> = Set.new()
     let names = g.structs.keys()
-    for schema in g.used_enums.items() { names.push(g.enum_name(schema)) }
-    names.append_cloned(g.used_ids.items())
-    names.append_cloned(g.used_flags.items())
-    names.append_cloned(g.used_ranges.keys())
-    names.append_cloned(g.unions.keys())
+    for schema in g.used_enums.items_view() { names.push(g.enum_name(schema)) }
+    names.append_move(g.used_ids.items())
+    names.append_move(g.used_flags.items())
+    names.append_move(g.used_ranges.keys())
+    names.append_move(g.unions.keys())
     for name in names { if !taken.insert(name.clone()) { fail Unhandled { problem: "two types share the name $name" } } }
 }
 
@@ -116,7 +114,7 @@ priv fn generate_files(move g: Generator, pages: Map<str, str>) -> Vec<File> nee
     g.check_rules_are_needed()?
     std.sys.Stdio.eprintln("${calls.len()} calls, ${structs.len()} structs, ${enums.len()} enums, ${ranges.len()} ranges")
     let skipped = g.rules.names(.SkippedCall)
-    skipped.append_cloned(g.rules.names(.SkippedEvent))
+    skipped.append_move(g.rules.names(.SkippedEvent))
     std.sys.Stdio.eprintln("skipped: ${listed(skipped)}")
     [
         file("enums.blood", enums), file("types.blood", structs), file("components.blood", unions), file("calls.blood", rendered_calls),
@@ -152,7 +150,7 @@ priv fn run(check: bool, latest: bool) -> bool
 priv fn is_current(file: File) -> bool needs { std.sys.Fs } { (std.sys.Fs.read_text("$OUTPUT/${file.name}") ?? "") == file.text }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup } {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup, tls.Unaudited } {
         provide { http.ClientFetch(http.ClientFetchConfig {}) } {
             let options = std.os.args()
             if options.any({ option => option != "--check" && option != "--latest" }) {

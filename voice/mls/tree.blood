@@ -105,6 +105,7 @@ priv fn add_leaf(mut tree: Tree, move leaf: LeafNode) -> u64 {
     while place < leaf_count(tree) && tree.nodes[place * 2] is .Some(_) { place += 1 }
     if place == leaf_count(tree) {
         let width = tree.nodes.len() * 2 + 1
+        tree.nodes.reserve(width - tree.nodes.len())
         while tree.nodes.len() < width { tree.nodes.push(.None) }
     }
     tree.nodes[place * 2] = .Some(.Leaf(move leaf))
@@ -365,6 +366,7 @@ priv fn read_tree(data: [u8]) -> Tree fails { MlsError } {
     if nodes.is_empty() || nodes[nodes.len() - 1] is .None { fail MlsError { why: "the tree ends with an empty place" } }
     let width: u64 = 1
     while width < nodes.len() { width = width * 2 + 1 }
+    nodes.reserve(width - nodes.len())
     while nodes.len() < width { nodes.push(.None) }
     Tree { nodes }
 }

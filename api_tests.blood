@@ -400,3 +400,10 @@ test "bounded request fields enforce Discord's integer ranges" {
         assert seen.try_recv()? == Request { method: .Get, path: "/channels/5/polls/6/answers/1?limit=50" }
     }
 }
+
+test "mixed multipart fields and files keep their order and bytes" {
+    let upload = Upload { filename: "a.bin", data: [0, 255, 1, 40] }
+    let parts = joined_parts([form_parts(r#"{"name":"sticker"}"#), [], [file_part("file", upload)], [file_part("more", upload)]])
+    assert parts == [Part { name: "name", data: std.bytes.of_str("sticker") }, file_part("file", upload), file_part("more", upload)]
+    assert joined_parts([]).is_empty()
+}

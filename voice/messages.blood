@@ -80,7 +80,7 @@ priv struct PrepareEpochBody { epoch: u64, protocol_version: u16 }
 
 priv fn text_message(text: str) -> VoiceMessage fails { std.json.Bad } {
     let message = std.json.decode<IncomingText>(text)?
-    VoiceMessage { op: message.op, seq: message.seq, json: message.d.clone() }
+    VoiceMessage { op: message.op, seq: message.seq, json: message.d }
 }
 
 priv fn binary_message(bytes: [u8]) -> VoiceMessage fails { MlsError } {

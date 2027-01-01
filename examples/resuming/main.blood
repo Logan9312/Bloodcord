@@ -3,7 +3,7 @@ namespace resuming
 priv const SAVED_SESSIONS: str = "sessions.json"
 
 pub fn log_message(event: bloodcord.MessageCreateEvent) needs { std.sys.Stdio } {
-    std.sys.Stdio.eprintln("${event.message.author.username} wrote a message")
+    std.sys.Stdio.eprintln("${std.text.escape_term_hazards(event.message.author.username)} wrote a message")
 }
 
 pub layer MyBot: bloodcord.Handler needs { std.sys.Stdio } {
